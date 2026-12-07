@@ -37,6 +37,13 @@ export default function ProductsPage() {
     });
   }, [search, statusFilter]);
 
+  async function deleteProduct(id: string) {
+    if (!confirm("Delete this product? This cannot be undone.")) return;
+    await api(`/api/admin/products/${id}`, { method: "DELETE" });
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+    setTotal((t) => t - 1);
+  }
+
   async function toggleAiTryOn(product: Product) {
     await api(`/api/admin/products/${product.id}`, {
       method: "PUT",
@@ -155,9 +162,15 @@ export default function ProductsPage() {
                   </td>
                   <td className="p-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <button className="p-1.5 rounded hover:bg-gray-100"><Eye size={14} className="text-gray-400" /></button>
-                      <button className="p-1.5 rounded hover:bg-gray-100"><Edit size={14} className="text-gray-400" /></button>
-                      <button className="p-1.5 rounded hover:bg-red-50"><Trash2 size={14} className="text-red-400" /></button>
+                      <a href={`http://localhost:3000/products/${product.slug}`} target="_blank" className="p-1.5 rounded hover:bg-gray-100" title="View on storefront">
+                        <Eye size={14} className="text-gray-400" />
+                      </a>
+                      <Link href={`/products/${product.slug}`} className="p-1.5 rounded hover:bg-gray-100" title="Edit">
+                        <Edit size={14} className="text-gray-400" />
+                      </Link>
+                      <button onClick={() => deleteProduct(product.id)} className="p-1.5 rounded hover:bg-red-50" title="Delete">
+                        <Trash2 size={14} className="text-red-400" />
+                      </button>
                     </div>
                   </td>
                 </tr>
