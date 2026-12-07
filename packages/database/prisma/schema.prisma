@@ -188,6 +188,7 @@ model Product {
   variants    ProductVariant[]
   collections CollectionProduct[]
   orderItems  OrderItem[]
+  wishlistItems WishlistItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -239,6 +240,7 @@ model Order {
   id              String   @id @default(cuid())
   orderNumber     String   @unique
   status          String   @default("pending") // pending | confirmed | processing | shipped | delivered | cancelled | refunded
+  customerId      String?
   customerName    String
   customerEmail   String
   customerPhone   String?
@@ -252,11 +254,14 @@ model Order {
   notes           String?
   items           OrderItem[]
 
+  customer  Customer? @relation(fields: [customerId], references: [id])
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status])
   @@index([customerEmail])
+  @@index([customerId])
   @@map("orders")
 }
 
@@ -330,14 +335,32 @@ model AiSetting {
 // ─── Users & Access ──────────────────────────────────────────
 
 model Customer {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  phone     String?
-  addresses Json?
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  addresses    Json?
+  createdAt    DateTime @default(now())
+
+  orders   Order[]
+  wishlist WishlistItem[]
 
   @@map("customers")
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  customerId String
+  productId  String
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@index([customerId])
+  @@map("wishlist_items")
 }
 
 model AdminUser {

@@ -5,6 +5,8 @@ import { productsRouter } from "./routes/products";
 import { ordersRouter } from "./routes/orders";
 import { mediaRouter } from "./routes/media";
 import { authRouter } from "./routes/auth";
+import { customerAuthRouter } from "./routes/customer-auth";
+import { checkoutRouter } from "./routes/checkout";
 import { settingsRouter } from "./routes/settings";
 import { authMiddleware } from "./middleware/auth";
 
@@ -21,6 +23,10 @@ app.use("/api/products", productsRouter);
 
 // Auth routes
 app.use("/api/auth", authRouter);
+app.use("/api/customer", customerAuthRouter);
+
+// Checkout & customer routes (public + authenticated)
+app.use("/api/checkout", checkoutRouter);
 
 // Protected admin routes
 app.use("/api/admin/settings", authMiddleware, settingsRouter);

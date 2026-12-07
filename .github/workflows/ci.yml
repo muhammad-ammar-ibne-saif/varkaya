@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: varkaya_test
+          POSTGRES_USER: varkaya
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: cd packages/database && npx prisma generate
+
+      - name: Push schema to test database
+        env:
+          DATABASE_URL: postgresql://varkaya:test_password@localhost:5432/varkaya_test
+        run: cd packages/database && npx prisma db push --accept-data-loss
+
+      - name: Build all packages
+        run: pnpm turbo build
+
+      - name: Type check
+        run: pnpm turbo typecheck

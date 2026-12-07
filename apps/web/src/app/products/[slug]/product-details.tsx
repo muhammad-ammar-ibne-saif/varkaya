@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useCart } from "@/lib/cart-context";
 
 interface Variant {
   id: string;
@@ -32,6 +33,7 @@ interface Product {
 }
 
 export function ProductDetails({ product }: { product: Product }) {
+  const { addItem } = useCart();
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
@@ -85,6 +87,16 @@ export function ProductDetails({ product }: { product: Product }) {
   }
 
   function handleAddToCart() {
+    addItem({
+      productId: product.id,
+      name: product.name,
+      slug: product.slug,
+      price: Number(product.price),
+      image: product.images[0]?.url || "",
+      size: selectedSize || undefined,
+      color: selectedColor || undefined,
+      designer: product.designer?.name || undefined,
+    });
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 2000);
   }

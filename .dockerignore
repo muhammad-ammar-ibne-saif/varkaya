@@ -1,0 +1,9 @@
+node_modules
+.next
+dist
+*.db
+*.db-journal
+uploads
+.git
+.env.local
+.turbo
