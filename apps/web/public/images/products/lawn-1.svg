@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="lbg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F0F5ED"/>
+      <stop offset="100%" stop-color="#E5EDE0"/>
+    </linearGradient>
+    <pattern id="floral" x="0" y="0" width="50" height="50" patternUnits="userSpaceOnUse">
+      <circle cx="25" cy="25" r="3" fill="none" stroke="#5B6B4A" stroke-width="0.4" opacity="0.15"/>
+      <circle cx="25" cy="25" r="8" fill="none" stroke="#5B6B4A" stroke-width="0.2" opacity="0.1"/>
+      <path d="M25 17 Q28 21 25 25 Q22 21 25 17Z" fill="#5B6B4A" opacity="0.06"/>
+      <path d="M25 33 Q28 29 25 25 Q22 29 25 33Z" fill="#5B6B4A" opacity="0.06"/>
+      <path d="M17 25 Q21 22 25 25 Q21 28 17 25Z" fill="#5B6B4A" opacity="0.06"/>
+      <path d="M33 25 Q29 22 25 25 Q29 28 33 25Z" fill="#5B6B4A" opacity="0.06"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="800" fill="url(#lbg)"/>
+  <rect width="600" height="800" fill="url(#floral)"/>
+  <!-- Lawn suit - kameez -->
+  <g transform="translate(300, 80)">
+    <!-- V-neckline -->
+    <path d="M-50 0 L0 40 L50 0" fill="none" stroke="#5B6B4A" stroke-width="2"/>
+    <!-- Shoulders -->
+    <path d="M-50 0 L-110 20" fill="none" stroke="#5B6B4A" stroke-width="1.5"/>
+    <path d="M50 0 L110 20" fill="none" stroke="#5B6B4A" stroke-width="1.5"/>
+    <!-- Short sleeves -->
+    <path d="M-110 20 L-125 100 L-85 95 L-80 35" fill="#5B6B4A" opacity="0.06" stroke="#5B6B4A" stroke-width="1"/>
+    <path d="M110 20 L125 100 L85 95 L80 35" fill="#5B6B4A" opacity="0.06" stroke="#5B6B4A" stroke-width="1"/>
+    <!-- Kameez body -->
+    <path d="M-80 35 Q-85 150 -90 300 Q-95 420 -100 520 L100 520 Q95 420 90 300 Q85 150 80 35" fill="#5B6B4A" opacity="0.05" stroke="#5B6B4A" stroke-width="1.2"/>
+    <!-- Print pattern -->
+    <g opacity="0.3">
+      <circle cx="-30" cy="150" r="12" fill="none" stroke="#5B6B4A" stroke-width="0.8"/>
+      <circle cx="30" cy="180" r="12" fill="none" stroke="#5B6B4A" stroke-width="0.8"/>
+      <circle cx="-10" cy="250" r="12" fill="none" stroke="#5B6B4A" stroke-width="0.8"/>
+      <circle cx="40" cy="280" r="12" fill="none" stroke="#5B6B4A" stroke-width="0.8"/>
+      <circle cx="-40" cy="320" r="12" fill="none" stroke="#5B6B4A" stroke-width="0.8"/>
+      <circle cx="10" cy="380" r="12" fill="none" stroke="#5B6B4A" stroke-width="0.8"/>
+    </g>
+    <!-- Hem border -->
+    <path d="M-100 490 L100 490" stroke="#B8956A" stroke-width="1.2" opacity="0.4"/>
+    <path d="M-100 500 L100 500" stroke="#B8956A" stroke-width="0.5" opacity="0.3"/>
+    <path d="M-100 510 L100 510" stroke="#B8956A" stroke-width="1.2" opacity="0.4"/>
+  </g>
+  <!-- Dupatta suggestion -->
+  <g opacity="0.15">
+    <path d="M380 120 Q400 300 420 500 Q430 600 440 700" fill="none" stroke="#7B2332" stroke-width="2"/>
+    <path d="M390 120 Q410 300 430 500 Q440 600 450 700" fill="none" stroke="#7B2332" stroke-width="1"/>
+    <text x="430" y="400" font-family="Georgia, serif" font-size="10" fill="#7B2332" transform="rotate(85, 430, 400)" letter-spacing="3">CHIFFON DUPATTA</text>
+  </g>
+  <text x="300" y="760" text-anchor="middle" font-family="Georgia, 'Cormorant Garamond', serif" font-size="12" letter-spacing="4" fill="#5B6B4A" opacity="0.4">LAWN COLLECTION</text>
+</svg>

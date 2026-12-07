@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="kbg2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5EDE6"/>
+      <stop offset="100%" stop-color="#EDE3D9"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#kbg2)"/>
+  <!-- Kurta back view -->
+  <g transform="translate(300, 100)">
+    <!-- Back neckline -->
+    <path d="M-60 0 Q0 10 60 0" fill="none" stroke="#7B2332" stroke-width="2"/>
+    <!-- Shoulders -->
+    <path d="M-60 0 L-120 30" fill="none" stroke="#7B2332" stroke-width="1.5"/>
+    <path d="M60 0 L120 30" fill="none" stroke="#7B2332" stroke-width="1.5"/>
+    <!-- Sleeves -->
+    <path d="M-120 30 L-140 180 L-100 175 L-90 50" fill="#7B2332" opacity="0.06" stroke="#7B2332" stroke-width="1"/>
+    <path d="M120 30 L140 180 L100 175 L90 50" fill="#7B2332" opacity="0.06" stroke="#7B2332" stroke-width="1"/>
+    <!-- Body -->
+    <path d="M-90 50 Q-95 200 -100 400 Q-105 500 -110 580 L110 580 Q105 500 100 400 Q95 200 90 50" fill="#7B2332" opacity="0.05" stroke="#7B2332" stroke-width="1.2"/>
+    <!-- Back embroidery - central motif -->
+    <g opacity="0.4">
+      <circle cx="0" cy="300" r="80" fill="none" stroke="#B8956A" stroke-width="0.8"/>
+      <circle cx="0" cy="300" r="60" fill="none" stroke="#B8956A" stroke-width="0.5"/>
+      <circle cx="0" cy="300" r="40" fill="none" stroke="#B8956A" stroke-width="0.3"/>
+      <path d="M0 240 Q20 270 0 300 Q-20 270 0 240Z" fill="none" stroke="#B8956A" stroke-width="1"/>
+      <path d="M0 300 Q20 330 0 360 Q-20 330 0 300Z" fill="none" stroke="#B8956A" stroke-width="1"/>
+      <path d="M-60 300 Q-30 280 0 300 Q-30 320 -60 300Z" fill="none" stroke="#B8956A" stroke-width="1"/>
+      <path d="M60 300 Q30 280 0 300 Q30 320 60 300Z" fill="none" stroke="#B8956A" stroke-width="1"/>
+      <!-- Border -->
+      <path d="M-100 540 L100 540" stroke="#B8956A" stroke-width="1.5"/>
+      <path d="M-100 560 L100 560" stroke="#B8956A" stroke-width="1.5"/>
+    </g>
+    <!-- Seam line -->
+    <path d="M0 10 L0 580" fill="none" stroke="#7B2332" stroke-width="0.3" opacity="0.15"/>
+  </g>
+  <text x="300" y="760" text-anchor="middle" font-family="Georgia, 'Cormorant Garamond', serif" font-size="12" letter-spacing="4" fill="#7B2332" opacity="0.4">BACK VIEW</text>
+</svg>

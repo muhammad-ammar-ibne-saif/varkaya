@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
+  <defs>
+    <linearGradient id="kbg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5EDE6"/>
+      <stop offset="100%" stop-color="#EDE3D9"/>
+    </linearGradient>
+    <pattern id="embroidery" x="0" y="0" width="30" height="30" patternUnits="userSpaceOnUse">
+      <circle cx="15" cy="15" r="1" fill="#B8956A" opacity="0.15"/>
+      <path d="M5 5 Q15 0 25 5 Q30 15 25 25 Q15 30 5 25 Q0 15 5 5Z" fill="none" stroke="#B8956A" stroke-width="0.3" opacity="0.08"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="800" fill="url(#kbg)"/>
+  <rect width="600" height="800" fill="url(#embroidery)"/>
+  <!-- Kurta outline -->
+  <g transform="translate(300, 100)">
+    <!-- Neckline -->
+    <path d="M-60 0 Q-30 -10 0 20 Q30 -10 60 0" fill="none" stroke="#7B2332" stroke-width="2"/>
+    <!-- Shoulders -->
+    <path d="M-60 0 L-120 30" fill="none" stroke="#7B2332" stroke-width="1.5"/>
+    <path d="M60 0 L120 30" fill="none" stroke="#7B2332" stroke-width="1.5"/>
+    <!-- Sleeves -->
+    <path d="M-120 30 L-140 180 L-100 175 L-90 50" fill="#7B2332" opacity="0.08" stroke="#7B2332" stroke-width="1"/>
+    <path d="M120 30 L140 180 L100 175 L90 50" fill="#7B2332" opacity="0.08" stroke="#7B2332" stroke-width="1"/>
+    <!-- Body -->
+    <path d="M-90 50 Q-95 200 -100 400 Q-105 500 -110 580 L110 580 Q105 500 100 400 Q95 200 90 50" fill="#7B2332" opacity="0.06" stroke="#7B2332" stroke-width="1.2"/>
+    <!-- Embroidery details -->
+    <g opacity="0.5">
+      <path d="M-40 60 Q0 50 40 60" fill="none" stroke="#B8956A" stroke-width="1.5"/>
+      <path d="M-35 80 Q0 70 35 80" fill="none" stroke="#B8956A" stroke-width="1"/>
+      <path d="M-30 100 Q0 90 30 100" fill="none" stroke="#B8956A" stroke-width="0.8"/>
+      <!-- Paisley motifs -->
+      <path d="M-20 150 Q-10 130 0 150 Q-10 170 -20 150Z" fill="none" stroke="#B8956A" stroke-width="0.8"/>
+      <path d="M20 150 Q30 130 40 150 Q30 170 20 150Z" fill="none" stroke="#B8956A" stroke-width="0.8"/>
+      <!-- Border detail -->
+      <path d="M-100 540 L100 540" stroke="#B8956A" stroke-width="1.5"/>
+      <path d="M-100 550 L100 550" stroke="#B8956A" stroke-width="0.5"/>
+      <path d="M-100 560 L100 560" stroke="#B8956A" stroke-width="1.5"/>
+    </g>
+    <!-- Center line -->
+    <path d="M0 20 L0 580" fill="none" stroke="#7B2332" stroke-width="0.3" opacity="0.2" stroke-dasharray="4 4"/>
+  </g>
+  <!-- Label -->
+  <text x="300" y="760" text-anchor="middle" font-family="Georgia, 'Cormorant Garamond', serif" font-size="12" letter-spacing="4" fill="#7B2332" opacity="0.4">VARKAYA COLLECTION</text>
+</svg>

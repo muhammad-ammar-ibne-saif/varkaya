@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 700">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E0F0A"/>
+      <stop offset="50%" stop-color="#7B2332"/>
+      <stop offset="100%" stop-color="#1E0F0A"/>
+    </linearGradient>
+    <linearGradient id="gold1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B8956A"/>
+      <stop offset="100%" stop-color="#D4B896"/>
+    </linearGradient>
+    <pattern id="pattern1" x="0" y="0" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M30 0 L60 30 L30 60 L0 30Z" fill="none" stroke="#B8956A" stroke-width="0.3" opacity="0.15"/>
+    </pattern>
+  </defs>
+  <rect width="1400" height="700" fill="url(#bg1)"/>
+  <rect width="1400" height="700" fill="url(#pattern1)"/>
+  <circle cx="1050" cy="350" r="280" fill="none" stroke="#B8956A" stroke-width="0.5" opacity="0.2"/>
+  <circle cx="1050" cy="350" r="220" fill="none" stroke="#B8956A" stroke-width="0.3" opacity="0.15"/>
+  <circle cx="1050" cy="350" r="160" fill="#FFFAF5" opacity="0.03"/>
+  <!-- Mannequin silhouette -->
+  <g transform="translate(980, 120)" opacity="0.6">
+    <ellipse cx="70" cy="40" rx="28" ry="35" fill="none" stroke="#FFFAF5" stroke-width="1.5"/>
+    <path d="M42 75 Q30 120 25 200 Q22 280 30 380 L50 380 Q55 300 55 240 L85 240 Q85 300 90 380 L110 380 Q118 280 115 200 Q110 120 98 75" fill="none" stroke="#FFFAF5" stroke-width="1.5"/>
+    <path d="M25 130 Q-10 160 -20 200" fill="none" stroke="#FFFAF5" stroke-width="1.2"/>
+    <path d="M115 130 Q150 160 160 200" fill="none" stroke="#FFFAF5" stroke-width="1.2"/>
+    <!-- Dress detail -->
+    <path d="M35 180 Q70 170 105 180 Q120 250 125 380 L15 380 Q20 250 35 180Z" fill="#FFFAF5" opacity="0.05" stroke="#B8956A" stroke-width="0.8"/>
+    <path d="M42 200 Q70 195 98 200" fill="none" stroke="#B8956A" stroke-width="0.5" opacity="0.4"/>
+    <path d="M38 220 Q70 215 102 220" fill="none" stroke="#B8956A" stroke-width="0.5" opacity="0.3"/>
+  </g>
+  <!-- Text area -->
+  <text x="120" y="280" font-family="Georgia, 'Cormorant Garamond', serif" font-size="16" letter-spacing="8" fill="#B8956A" opacity="0.8">AI-POWERED</text>
+  <text x="120" y="360" font-family="Georgia, 'Cormorant Garamond', serif" font-size="72" font-weight="300" fill="#FFFAF5" letter-spacing="2">Pakistani</text>
+  <text x="120" y="440" font-family="Georgia, 'Cormorant Garamond', serif" font-size="72" font-weight="300" fill="#FFFAF5" letter-spacing="2" font-style="italic">Fashion</text>
+  <line x1="120" y1="470" x2="320" y2="470" stroke="#B8956A" stroke-width="1" opacity="0.6"/>
+  <text x="120" y="510" font-family="Inter, Helvetica, sans-serif" font-size="14" fill="#FFFAF5" opacity="0.5" letter-spacing="2">VIRTUAL TRY-ON · STUDENT DESIGNERS · CURATED STYLE</text>
+</svg>
