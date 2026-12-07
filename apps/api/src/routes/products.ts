@@ -41,6 +41,42 @@ productsRouter.get("/", async (req, res) => {
   res.json({ products, total, page: Number(page), pages: Math.ceil(total / take) });
 });
 
+productsRouter.get("/search", async (req, res) => {
+  const { q, page = "1", limit = "12" } = req.query;
+  const take = Math.min(Number(limit), 50);
+  const skip = (Number(page) - 1) * take;
+  const query = (q as string) || "";
+
+  const where = {
+    status: "published" as const,
+    OR: query
+      ? [
+          { name: { contains: query } },
+          { description: { contains: query } },
+          { category: { name: { contains: query } } },
+          { designer: { name: { contains: query } } },
+        ]
+      : undefined,
+  };
+
+  const [products, total] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take,
+      include: {
+        images: { orderBy: { order: "asc" }, take: 1 },
+        category: { select: { name: true, slug: true } },
+        designer: { select: { name: true, slug: true } },
+      },
+    }),
+    prisma.product.count({ where }),
+  ]);
+
+  res.json({ products, total, page: Number(page), pages: Math.ceil(total / take) });
+});
+
 productsRouter.get("/:slug", async (req, res) => {
   const product = await prisma.product.findUnique({
     where: { slug: req.params.slug },

@@ -144,6 +144,36 @@ contentRouter.get("/collections", async (_req, res) => {
   res.json(collections);
 });
 
+contentRouter.get("/collections/:slug", async (req, res) => {
+  const collection = await prisma.collection.findUnique({
+    where: { slug: req.params.slug },
+    include: {
+      products: {
+        orderBy: { order: "asc" },
+        include: {
+          product: {
+            include: {
+              images: { orderBy: { order: "asc" }, take: 1 },
+              category: { select: { name: true, slug: true } },
+              designer: { select: { name: true, slug: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!collection) {
+    res.status(404).json({ error: "Collection not found" });
+    return;
+  }
+  res.json({
+    ...collection,
+    products: collection.products
+      .map((cp) => cp.product)
+      .filter((p) => p.status === "published"),
+  });
+});
+
 contentRouter.post("/collections", async (req, res) => {
   const collection = await prisma.collection.create({ data: req.body });
   res.status(201).json(collection);
@@ -192,6 +222,27 @@ contentRouter.get("/designers", async (_req, res) => {
     include: { _count: { select: { products: true } } },
   });
   res.json(designers);
+});
+
+contentRouter.get("/designers/:slug", async (req, res) => {
+  const designer = await prisma.designer.findUnique({
+    where: { slug: req.params.slug },
+    include: {
+      products: {
+        where: { status: "published" },
+        include: {
+          images: { orderBy: { order: "asc" }, take: 1 },
+          category: { select: { name: true, slug: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+  if (!designer) {
+    res.status(404).json({ error: "Designer not found" });
+    return;
+  }
+  res.json(designer);
 });
 
 contentRouter.post("/designers", async (req, res) => {
