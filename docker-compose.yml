@@ -21,7 +21,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.compose
       target: api
     restart: unless-stopped
     ports:
@@ -40,7 +40,7 @@ services:
   web:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.compose
       target: web
     restart: unless-stopped
     ports:
@@ -54,7 +54,7 @@ services:
   admin:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.compose
       target: admin
     restart: unless-stopped
     ports:
