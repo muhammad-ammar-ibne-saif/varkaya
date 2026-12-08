@@ -3,6 +3,7 @@ import { prisma } from "@varkaya/database";
 import { hash, compare } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
+import { sendWelcomeEmail } from "../lib/email";
 
 const JWT_SECRET = process.env.JWT_SECRET || "change-me-in-production";
 
@@ -59,6 +60,8 @@ customerAuthRouter.post("/register", async (req, res) => {
   });
 
   const token = jwt.sign({ id: customer.id, type: "customer" }, JWT_SECRET, { expiresIn: "7d" });
+
+  sendWelcomeEmail(customer.email, customer.name).catch((err) => console.error("Failed to send welcome email:", err));
 
   res.status(201).json({
     token,

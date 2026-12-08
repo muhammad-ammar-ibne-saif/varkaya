@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "@varkaya/database";
 import { z } from "zod";
 import { CustomerRequest, customerAuthMiddleware } from "./customer-auth";
+import { sendOrderConfirmation } from "../lib/email";
 
 export const checkoutRouter = Router();
 
@@ -123,6 +124,15 @@ checkoutRouter.post("/", async (req, res) => {
     });
     return;
   }
+
+  sendOrderConfirmation(data.customerEmail, {
+    orderNumber: order.orderNumber,
+    customerName: data.customerName,
+    items: data.items.map((i) => ({ name: i.name, quantity: i.quantity, price: i.price, size: i.size, color: i.color })),
+    subtotal, shippingCost, discount, total,
+    paymentMethod: data.paymentMethod,
+    shippingAddress: data.shippingAddress,
+  }).catch((err) => console.error("Failed to send order email:", err));
 
   res.status(201).json({ order });
   } catch (err) {

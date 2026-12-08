@@ -1,0 +1,173 @@
+import nodemailer from "nodemailer";
+
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "smtp.gmail.com",
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: false,
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
+
+const FROM = process.env.EMAIL_FROM || "Varkaya <noreply@varkaya.com>";
+const BRAND = "VARKAYA";
+const PRIMARY = "#7B2332";
+const CREAM = "#FFFAF5";
+
+function baseTemplate(title: string, body: string): string {
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:${CREAM};font-family:'Helvetica Neue',Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;">
+  <tr><td style="background:${PRIMARY};padding:24px 32px;text-align:center;">
+    <span style="color:${CREAM};font-size:22px;letter-spacing:4px;font-weight:600;">${BRAND}</span>
+  </td></tr>
+  <tr><td style="padding:32px;">
+    ${body}
+  </td></tr>
+  <tr><td style="background:#1E0F0A;padding:20px 32px;text-align:center;">
+    <span style="color:rgba(255,255,255,0.4);font-size:11px;">&copy; 2026 ${BRAND}. All rights reserved.</span>
+  </td></tr>
+</table>
+</body>
+</html>`;
+}
+
+export async function sendOrderConfirmation(to: string, order: {
+  orderNumber: string;
+  customerName: string;
+  items: { name: string; quantity: number; price: number; size?: string; color?: string }[];
+  subtotal: number;
+  shippingCost: number;
+  discount: number;
+  total: number;
+  paymentMethod: string;
+  shippingAddress: { address: string; city: string; province: string };
+}) {
+  const itemRows = order.items.map((item) => `
+    <tr>
+      <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;">${item.name}${item.size ? ` (${item.size})` : ""}${item.color ? ` — ${item.color}` : ""}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;text-align:center;">${item.quantity}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;text-align:right;">Rs. ${(item.price * item.quantity).toLocaleString()}</td>
+    </tr>
+  `).join("");
+
+  const paymentLabel = order.paymentMethod === "cod" ? "Cash on Delivery" : order.paymentMethod === "jazzcash" ? "JazzCash" : "EasyPaisa";
+
+  const body = `
+    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Order Confirmed!</h2>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Thank you, ${order.customerName}. Your order <strong>${order.orderNumber}</strong> has been received.</p>
+
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+      <tr style="background:#f9f6f3;">
+        <td style="padding:8px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:#999;">Item</td>
+        <td style="padding:8px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:#999;text-align:center;">Qty</td>
+        <td style="padding:8px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:#999;text-align:right;">Amount</td>
+      </tr>
+      ${itemRows}
+    </table>
+
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+      <tr><td style="font-size:13px;color:#666;padding:4px 0;">Subtotal</td><td style="text-align:right;font-size:13px;padding:4px 0;">Rs. ${order.subtotal.toLocaleString()}</td></tr>
+      ${order.discount > 0 ? `<tr><td style="font-size:13px;color:#5B6B4A;padding:4px 0;">Discount</td><td style="text-align:right;font-size:13px;color:#5B6B4A;padding:4px 0;">-Rs. ${order.discount.toLocaleString()}</td></tr>` : ""}
+      <tr><td style="font-size:13px;color:#666;padding:4px 0;">Shipping</td><td style="text-align:right;font-size:13px;padding:4px 0;">${order.shippingCost === 0 ? "Free" : `Rs. ${order.shippingCost.toLocaleString()}`}</td></tr>
+      <tr><td style="font-size:15px;font-weight:600;color:#1E0F0A;padding:8px 0;border-top:2px solid #1E0F0A;">Total</td><td style="text-align:right;font-size:15px;font-weight:600;color:#1E0F0A;padding:8px 0;border-top:2px solid #1E0F0A;">Rs. ${order.total.toLocaleString()}</td></tr>
+    </table>
+
+    <div style="background:#f9f6f3;padding:16px;margin-bottom:16px;">
+      <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:0 0 8px;">Shipping To</p>
+      <p style="font-size:13px;color:#333;margin:0;">${order.shippingAddress.address}, ${order.shippingAddress.city}, ${order.shippingAddress.province}</p>
+    </div>
+    <div style="background:#f9f6f3;padding:16px;">
+      <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:0 0 8px;">Payment Method</p>
+      <p style="font-size:13px;color:#333;margin:0;">${paymentLabel}</p>
+    </div>
+  `;
+
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    subject: `Order Confirmed — ${order.orderNumber}`,
+    html: baseTemplate("Order Confirmation", body),
+  });
+}
+
+export async function sendShippingUpdate(to: string, data: {
+  customerName: string;
+  orderNumber: string;
+  status: string;
+  trackingNumber?: string;
+}) {
+  const statusMessages: Record<string, string> = {
+    processing: "is being prepared for shipment",
+    shipped: "has been shipped",
+    delivered: "has been delivered",
+    cancelled: "has been cancelled",
+  };
+
+  const message = statusMessages[data.status] || `status has been updated to "${data.status}"`;
+
+  const body = `
+    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Order Update</h2>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${data.customerName}, your order <strong>${data.orderNumber}</strong> ${message}.</p>
+    ${data.trackingNumber ? `<div style="background:#f9f6f3;padding:16px;margin-bottom:16px;">
+      <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:0 0 8px;">Tracking Number</p>
+      <p style="font-size:16px;font-weight:600;color:#1E0F0A;margin:0;font-family:monospace;">${data.trackingNumber}</p>
+    </div>` : ""}
+    <p style="font-size:13px;color:#666;">If you have any questions, please don't hesitate to contact us.</p>
+  `;
+
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    subject: `Order ${data.orderNumber} — ${data.status.charAt(0).toUpperCase() + data.status.slice(1)}`,
+    html: baseTemplate("Order Update", body),
+  });
+}
+
+export async function sendWelcomeEmail(to: string, name: string) {
+  const body = `
+    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Welcome to Varkaya!</h2>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${name}, thank you for creating your account. You now have access to:</p>
+    <ul style="font-size:13px;color:#666;padding-left:20px;margin:0 0 24px;">
+      <li style="margin-bottom:8px;">Order tracking and history</li>
+      <li style="margin-bottom:8px;">Wishlist to save your favorite pieces</li>
+      <li style="margin-bottom:8px;">AI Virtual Try-On for personalized styling</li>
+      <li style="margin-bottom:8px;">Exclusive promotions and early access</li>
+    </ul>
+    <a href="${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/products"
+       style="display:inline-block;background:${PRIMARY};color:${CREAM};padding:12px 32px;text-decoration:none;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:600;">
+      Start Shopping
+    </a>
+  `;
+
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    subject: `Welcome to Varkaya, ${name}!`,
+    html: baseTemplate("Welcome", body),
+  });
+}
+
+export async function sendPasswordReset(to: string, name: string, resetToken: string) {
+  const resetUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/reset-password?token=${resetToken}`;
+
+  const body = `
+    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Reset Your Password</h2>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${name}, we received a request to reset your password. Click the button below to set a new one.</p>
+    <a href="${resetUrl}"
+       style="display:inline-block;background:${PRIMARY};color:${CREAM};padding:12px 32px;text-decoration:none;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:600;margin-bottom:24px;">
+      Reset Password
+    </a>
+    <p style="font-size:12px;color:#999;margin-top:24px;">This link expires in 1 hour. If you didn't request this, you can safely ignore this email.</p>
+  `;
+
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    subject: "Reset Your Varkaya Password",
+    html: baseTemplate("Password Reset", body),
+  });
+}

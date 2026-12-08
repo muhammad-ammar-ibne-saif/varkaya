@@ -18,7 +18,7 @@ export async function fetchProducts<T = unknown>(path: string): Promise<T> {
 
 export async function searchProducts<T = unknown>(query: string, page = 1): Promise<T> {
   const params = new URLSearchParams({ q: query, page: String(page), limit: "12" });
-  const res = await fetch(`${API_URL}/api/products/search?${params}`, {
+  const res = await fetch(`${API_URL}/api/ai/search?${params}`, {
     next: { revalidate: 60 },
   });
   if (!res.ok) throw new Error(`Failed to search`);

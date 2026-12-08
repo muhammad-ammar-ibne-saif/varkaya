@@ -5,15 +5,32 @@ import { NavIcons } from "@/components/nav-icons";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   try {
     const settings = await fetchContent<Record<string, unknown>>("/settings");
     const seo = settings.seo as Record<string, string> | undefined;
     return {
-      title: seo?.title || "Varkaya — AI-Powered Pakistani Fashion",
-      description: seo?.description || "Shop student-designed fashion with AI Virtual Try-On",
+      title: { default: seo?.title || "Varkaya — AI-Powered Pakistani Fashion", template: "%s | Varkaya" },
+      description: seo?.description || "Discover student-designed Pakistani fashion with AI Virtual Try-On. Shop curated collections, traditional and contemporary styles with JazzCash, EasyPaisa & COD.",
+      keywords: ["Pakistani fashion", "AI try-on", "student designers", "online shopping Pakistan", "JazzCash", "EasyPaisa", "traditional clothing", "contemporary fashion"],
+      metadataBase: new URL(BASE_URL),
+      openGraph: {
+        type: "website",
+        locale: "en_PK",
+        siteName: "Varkaya",
+        title: seo?.title || "Varkaya — AI-Powered Pakistani Fashion",
+        description: seo?.description || "Student-designed fashion with AI Virtual Try-On",
+        url: BASE_URL,
+      },
+      twitter: { card: "summary_large_image", title: "Varkaya", description: seo?.description || "AI-powered Pakistani fashion" },
+      robots: { index: true, follow: true },
+      alternates: { canonical: BASE_URL },
     };
   } catch {
-    return { title: "Varkaya — AI-Powered Pakistani Fashion" };
+    return {
+      title: { default: "Varkaya — AI-Powered Pakistani Fashion", template: "%s | Varkaya" },
+      description: "Discover student-designed Pakistani fashion with AI Virtual Try-On",
+    };
   }
 }
 

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { prisma } from "@varkaya/database";
+import { sendShippingUpdate } from "../lib/email";
 
 export const ordersRouter = Router();
 
@@ -56,10 +57,18 @@ ordersRouter.get("/:id", async (req, res) => {
 });
 
 ordersRouter.put("/:id/status", async (req, res) => {
-  const { status } = req.body;
+  const { status, trackingNumber } = req.body;
   const order = await prisma.order.update({
     where: { id: req.params.id },
     data: { status },
   });
+
+  sendShippingUpdate(order.customerEmail, {
+    customerName: order.customerName,
+    orderNumber: order.orderNumber,
+    status,
+    trackingNumber,
+  }).catch((err) => console.error("Failed to send status email:", err));
+
   res.json(order);
 });

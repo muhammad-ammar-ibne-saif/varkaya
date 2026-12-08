@@ -61,6 +61,9 @@ export default function DashboardPage() {
         <QuickAction title="Collections" desc="Curate fashion collections" href="/collections" />
         <QuickAction title="Payment Methods" desc="JazzCash, EasyPaisa, COD" href="/payment-methods" />
         <QuickAction title="AI Settings" desc="Try-On, Style Match config" href="/ai-settings" />
+        <QuickAction title="Analytics" desc="Revenue, customers, top products" href="/analytics" />
+        <QuickAction title="Inventory" desc="Stock levels, low-stock alerts" href="/inventory" />
+        <QuickAction title="Media Library" desc="Images, uploads, folders" href="/media" />
       </div>
     </div>
   );

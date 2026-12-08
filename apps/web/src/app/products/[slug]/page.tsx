@@ -1,6 +1,10 @@
 import { fetchProducts } from "@/lib/api";
 import Link from "next/link";
+import { Metadata } from "next";
 import { ProductDetails } from "./product-details";
+
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 interface Product {
   id: string;
@@ -22,6 +26,27 @@ interface Product {
   }[];
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const product = await fetchProducts<Product>(`/${slug}`);
+    const imageUrl = product.images[0]?.url ? (product.images[0].url.startsWith("http") ? product.images[0].url : `${API_URL}${product.images[0].url}`) : undefined;
+    return {
+      title: product.name,
+      description: product.description || `Shop ${product.name} by ${product.designer?.name || "Varkaya"} — Rs. ${Number(product.price).toLocaleString()}`,
+      openGraph: {
+        title: product.name,
+        description: product.description || `Rs. ${Number(product.price).toLocaleString()}`,
+        url: `${BASE_URL}/products/${product.slug}`,
+        images: imageUrl ? [{ url: imageUrl, alt: product.name }] : undefined,
+        type: "website",
+      },
+    };
+  } catch {
+    return { title: "Product" };
+  }
+}
+
 export default async function ProductDetailPage({
   params,
 }: {
@@ -30,8 +55,30 @@ export default async function ProductDetailPage({
   const { slug } = await params;
   const product = await fetchProducts<Product>(`/${slug}`);
 
+  const inStock = product.variants.some((v) => v.stock > 0);
+  const imageUrl = product.images[0]?.url ? (product.images[0].url.startsWith("http") ? product.images[0].url : `${API_URL}${product.images[0].url}`) : undefined;
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description,
+    image: imageUrl,
+    url: `${BASE_URL}/products/${product.slug}`,
+    brand: { "@type": "Brand", name: product.designer?.name || "Varkaya" },
+    category: product.category?.name,
+    offers: {
+      "@type": "Offer",
+      price: Number(product.price),
+      priceCurrency: "PKR",
+      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      url: `${BASE_URL}/products/${product.slug}`,
+    },
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-8 py-12">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-xs text-varkaya-text-light mb-8">
         <Link href="/" className="hover:text-varkaya-primary">

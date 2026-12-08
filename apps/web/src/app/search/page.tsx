@@ -13,7 +13,7 @@ interface Product {
   designer: { name: string; slug: string } | null;
 }
 
-export const metadata = { title: "Search — Varkaya" };
+export const metadata = { title: "Search" };
 
 export default async function SearchPage({
   searchParams,
@@ -27,6 +27,7 @@ export default async function SearchPage({
   let products: Product[] = [];
   let total = 0;
   let pages = 1;
+  let parsed: { colors?: string[]; categories?: string[]; maxPrice?: number; minPrice?: number } = {};
 
   if (query) {
     try {
@@ -34,10 +35,12 @@ export default async function SearchPage({
         products: Product[];
         total: number;
         pages: number;
+        parsed?: typeof parsed;
       }>(query, page);
       products = result.products;
       total = result.total;
       pages = result.pages;
+      parsed = result.parsed || {};
     } catch {}
   }
 
@@ -49,11 +52,24 @@ export default async function SearchPage({
       </div>
 
       {query && (
-        <div className="mb-8">
-          <p className="text-sm text-varkaya-text-light text-center">
-            {total} {total === 1 ? "result" : "results"} for &ldquo;{query}
-            &rdquo;
+        <div className="mb-8 text-center">
+          <p className="text-sm text-varkaya-text-light">
+            {total} {total === 1 ? "result" : "results"} for &ldquo;{query}&rdquo;
           </p>
+          {((parsed.colors && parsed.colors.length > 0) || (parsed.categories && parsed.categories.length > 0) || parsed.maxPrice) && (
+            <div className="flex justify-center gap-2 mt-3">
+              <span className="text-[10px] text-gray-400 uppercase tracking-wider">AI detected:</span>
+              {parsed.colors?.map((c) => (
+                <span key={c} className="px-2 py-0.5 bg-varkaya-primary/10 text-varkaya-primary text-[10px] rounded-full capitalize">{c}</span>
+              ))}
+              {parsed.categories?.map((c) => (
+                <span key={c} className="px-2 py-0.5 bg-varkaya-green/10 text-varkaya-green text-[10px] rounded-full capitalize">{c}</span>
+              ))}
+              {parsed.maxPrice && (
+                <span className="px-2 py-0.5 bg-varkaya-gold/10 text-varkaya-gold text-[10px] rounded-full">Under Rs. {parsed.maxPrice.toLocaleString()}</span>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -129,7 +145,7 @@ export default async function SearchPage({
             Start typing to search our collection of Pakistani fashion
           </p>
           <div className="flex justify-center gap-3 mt-6">
-            {["Kurta", "Lawn", "Silk", "Embroidered"].map((term) => (
+            {["Kurta", "Lawn", "Silk", "Red formal dress", "Under 5000", "Summer collection"].map((term) => (
               <Link
                 key={term}
                 href={`/search?q=${term}`}
