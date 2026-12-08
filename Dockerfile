@@ -9,29 +9,25 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
 COPY packages/database/package.json packages/database/
+COPY packages/database/prisma packages/database/prisma
 RUN pnpm install --frozen-lockfile
 
-# Generate Prisma client
-FROM deps AS prisma
-COPY packages/database/prisma packages/database/prisma
-RUN cd packages/database && npx prisma generate
-
 # Build API
-FROM prisma AS api-build
+FROM deps AS api-build
 COPY apps/api apps/api
 COPY packages/database packages/database
 COPY turbo.json ./
 RUN pnpm --filter @varkaya/api build
 
 # Build Web (storefront)
-FROM prisma AS web-build
+FROM deps AS web-build
 COPY apps/web apps/web
 COPY packages/database packages/database
 COPY turbo.json ./
 RUN pnpm --filter @varkaya/web build
 
 # Build Admin
-FROM prisma AS admin-build
+FROM deps AS admin-build
 COPY apps/admin apps/admin
 COPY packages/database packages/database
 COPY turbo.json ./
