@@ -11,6 +11,7 @@ COPY apps/admin/package.json apps/admin/
 COPY packages/database/package.json packages/database/
 COPY packages/database/prisma packages/database/prisma
 RUN pnpm install --frozen-lockfile
+RUN cd packages/database && npx prisma generate
 
 # Build API
 FROM deps AS api-build
@@ -33,16 +34,6 @@ COPY packages/database packages/database
 COPY turbo.json ./
 RUN pnpm --filter @varkaya/admin build
 
-# Production API
-FROM base AS api
-COPY --from=api-build /app/node_modules ./node_modules
-COPY --from=api-build /app/apps/api/dist ./apps/api/dist
-COPY --from=api-build /app/apps/api/package.json ./apps/api/
-COPY --from=api-build /app/packages/database ./packages/database
-RUN mkdir -p uploads
-EXPOSE 4000
-CMD ["node", "apps/api/dist/index.js"]
-
 # Production Web
 FROM base AS web
 COPY --from=web-build /app/apps/web/.next/standalone ./
@@ -57,3 +48,13 @@ COPY --from=admin-build /app/apps/admin/.next/standalone ./
 COPY --from=admin-build /app/apps/admin/.next/static ./apps/admin/.next/static
 EXPOSE 3001
 CMD ["node", "apps/admin/server.js"]
+
+# Production API (last = default for Railway)
+FROM base AS api
+COPY --from=api-build /app/node_modules ./node_modules
+COPY --from=api-build /app/apps/api/dist ./apps/api/dist
+COPY --from=api-build /app/apps/api/package.json ./apps/api/
+COPY --from=api-build /app/packages/database ./packages/database
+RUN mkdir -p uploads
+EXPOSE 4000
+CMD ["node", "apps/api/dist/index.js"]
