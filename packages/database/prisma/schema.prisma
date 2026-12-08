@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -24,7 +24,7 @@ model NavigationItem {
   label    String
   href     String
   order    Int
-  location String  // header | footer | mobile
+  location String
   parentId String?
   visible  Boolean @default(true)
 
@@ -50,8 +50,8 @@ model AnnouncementBar {
 
 model PageSection {
   id       String  @id @default(cuid())
-  pageSlug String  // homepage | product-listing | etc
-  type     String  // hero_carousel | collections_grid | ai_banner | trending | etc
+  pageSlug String
+  type     String
   order    Int
   visible  Boolean @default(true)
   config   String  @default("{}")
@@ -76,9 +76,9 @@ model CarouselSlide {
 
 model PolicyPage {
   id          String   @id @default(cuid())
-  slug        String   @unique // privacy | terms | refund
+  slug        String   @unique
   title       String
-  content     Json     // rich text as structured blocks
+  content     Json
   lastUpdated DateTime @default(now())
   publishedAt DateTime?
   version     Int      @default(1)
@@ -159,7 +159,7 @@ model Designer {
   bio        String?
   university String?
   imageUrl   String?
-  portfolio  Json?     // array of portfolio image URLs
+  portfolio  Json?
   products   Product[]
 
   @@map("designers")
@@ -173,7 +173,7 @@ model Product {
   price           Decimal
   compareAtPrice  Decimal?
   sku             String?  @unique
-  status          String   @default("draft") // draft | published | archived
+  status          String   @default("draft")
   aiTryOnEnabled  Boolean  @default(false)
   trending        Boolean  @default(false)
   featured        Boolean  @default(false)
@@ -229,7 +229,7 @@ model SizeChart {
   id         String @id @default(cuid())
   categoryId String
   name       String
-  rows       Json   // [{size: "S", chest: 36, waist: 30, ...}]
+  rows       Json
 
   @@map("size_charts")
 }
@@ -239,14 +239,14 @@ model SizeChart {
 model Order {
   id              String   @id @default(cuid())
   orderNumber     String   @unique
-  status          String   @default("pending") // pending | confirmed | processing | shipped | delivered | cancelled | refunded
+  status          String   @default("pending")
   customerId      String?
   customerName    String
   customerEmail   String
   customerPhone   String?
   shippingAddress Json
-  paymentMethod   String   // card | jazzcash | easypaisa | cod
-  paymentStatus   String   @default("pending") // pending | paid | failed | refunded
+  paymentMethod   String
+  paymentStatus   String   @default("pending")
   subtotal        Decimal
   shippingCost    Decimal  @default(0)
   discount        Decimal  @default(0)
@@ -284,12 +284,12 @@ model OrderItem {
 
 model PaymentMethodConfig {
   id       String  @id @default(cuid())
-  method   String  @unique // card | jazzcash | easypaisa | cod
+  method   String  @unique
   label    String
   icon     String?
   enabled  Boolean @default(true)
   order    Int     @default(0)
-  config   String  @default("{}") // provider-specific config (sandbox keys, etc)
+  config   String  @default("{}")
 
   @@map("payment_method_configs")
 }
@@ -310,7 +310,7 @@ model ShippingMethod {
 model Promotion {
   id            String    @id @default(cuid())
   code          String    @unique
-  type          String    // percentage | flat
+  type          String
   value         Decimal
   minOrder      Decimal?
   maxUses       Int?
@@ -326,7 +326,7 @@ model Promotion {
 
 model AiSetting {
   id    String @id @default(cuid())
-  key   String @unique // tryon_enabled | tryon_quality | style_match_weights | search_synonyms | etc
+  key   String @unique
   value Json
 
   @@map("ai_settings")
@@ -368,7 +368,7 @@ model AdminUser {
   email        String   @unique
   passwordHash String
   name         String
-  role         String   @default("editor") // super_admin | editor | commerce_manager | ai_admin
+  role         String   @default("editor")
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   lastLoginAt  DateTime?
@@ -380,8 +380,8 @@ model AdminUser {
 
 model ActivityLog {
   id        String   @id @default(cuid())
-  action    String   // create | update | delete | publish | login
-  entity    String   // product | page_section | site_setting | etc
+  action    String
+  entity    String
   entityId  String?
   details   Json?
   adminId   String
@@ -420,7 +420,7 @@ model ContentVersion {
   entityId  String
   version   Int
   data      Json
-  status    String   @default("draft") // draft | published
+  status    String   @default("draft")
   createdBy String?
   createdAt DateTime @default(now())
 
