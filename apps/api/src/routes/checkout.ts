@@ -207,7 +207,7 @@ checkoutRouter.get("/wishlist", customerAuthMiddleware, async (req: CustomerRequ
 
 checkoutRouter.post("/wishlist/:productId", customerAuthMiddleware, async (req: CustomerRequest, res) => {
   const existing = await prisma.wishlistItem.findUnique({
-    where: { customerId_productId: { customerId: req.customerId!, productId: req.params.productId } },
+    where: { customerId_productId: { customerId: req.customerId!, productId: req.params.productId as string } },
   });
   if (existing) {
     await prisma.wishlistItem.delete({ where: { id: existing.id } });
@@ -215,14 +215,14 @@ checkoutRouter.post("/wishlist/:productId", customerAuthMiddleware, async (req: 
     return;
   }
   await prisma.wishlistItem.create({
-    data: { customerId: req.customerId!, productId: req.params.productId },
+    data: { customerId: req.customerId!, productId: req.params.productId as string },
   });
   res.json({ wishlisted: true });
 });
 
 checkoutRouter.get("/wishlist/check/:productId", customerAuthMiddleware, async (req: CustomerRequest, res) => {
   const item = await prisma.wishlistItem.findUnique({
-    where: { customerId_productId: { customerId: req.customerId!, productId: req.params.productId } },
+    where: { customerId_productId: { customerId: req.customerId!, productId: req.params.productId as string } },
   });
   res.json({ wishlisted: !!item });
 });

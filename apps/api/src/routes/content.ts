@@ -351,7 +351,7 @@ contentRouter.put("/shipping-methods/:id", async (req, res) => {
 
 contentRouter.get("/promotions", async (_req, res) => {
   const promos = await prisma.promotion.findMany({
-    orderBy: { createdAt: "desc" },
+    orderBy: { startsAt: "desc" },
   });
   res.json(promos);
 });

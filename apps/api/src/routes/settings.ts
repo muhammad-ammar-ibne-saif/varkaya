@@ -36,7 +36,7 @@ settingsRouter.put("/admins/:id/role", async (req: AuthRequest, res) => {
     return;
   }
   const admin = await prisma.adminUser.update({
-    where: { id: req.params.id },
+    where: { id: req.params.id as string },
     data: { role: req.body.role },
   });
   res.json({ id: admin.id, role: admin.role });
