@@ -17,7 +17,7 @@ RUN cd packages/database && npx prisma generate
 FROM deps AS build
 COPY apps/api apps/api
 COPY packages/database packages/database
-COPY turbo.json ./
+COPY turbo.json tsconfig.json ./
 RUN pnpm --filter @varkaya/api build
 
 # Production
