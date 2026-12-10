@@ -18,14 +18,12 @@ export default function RegisterPage() {
     e.preventDefault();
     setError("");
 
-    if (form.password !== form.confirm) {
-      setError("Passwords do not match");
-      return;
-    }
-    if (form.password.length < 6) {
-      setError("Password must be at least 6 characters");
-      return;
-    }
+    if (!form.name.trim()) { setError("Full name is required"); return; }
+    if (!form.email.trim()) { setError("Email is required"); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) { setError("Please enter a valid email"); return; }
+    if (form.password.length < 6) { setError("Password must be at least 6 characters"); return; }
+    if (form.password !== form.confirm) { setError("Passwords do not match"); return; }
+    if (form.phone && !/^0[3]\d{2}-?\d{7}$/.test(form.phone.replace(/\s/g, ""))) { setError("Enter a valid Pakistani phone (03XX-XXXXXXX)"); return; }
 
     setLoading(true);
     try {

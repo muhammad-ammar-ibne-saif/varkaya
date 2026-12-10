@@ -21,6 +21,7 @@ export default function CheckoutPage() {
   const [promoCode, setPromoCode] = useState("");
   const [discount, setDiscount] = useState(0);
   const [promoError, setPromoError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
     fullName: customer?.name || "",
@@ -174,24 +175,29 @@ export default function CheckoutPage() {
               <h2 className="text-sm font-semibold tracking-wider uppercase text-varkaya-text-light">Shipping Information</h2>
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <label className="block text-xs text-gray-500 mb-1">Full Name</label>
-                  <input type="text" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="w-full px-4 py-3 border border-gray-200 text-sm focus:outline-none focus:border-varkaya-primary" placeholder="Your full name" />
+                  <label className="block text-xs text-gray-500 mb-1">Full Name *</label>
+                  <input type="text" value={form.fullName} onChange={(e) => { setForm({ ...form, fullName: e.target.value }); setFieldErrors((p) => ({ ...p, fullName: "" })); }} className={`w-full px-4 py-3 border text-sm focus:outline-none focus:border-varkaya-primary ${fieldErrors.fullName ? "border-red-300 bg-red-50/30" : "border-gray-200"}`} placeholder="Your full name" />
+                  {fieldErrors.fullName && <p className="text-xs text-red-500 mt-1">{fieldErrors.fullName}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Email</label>
-                  <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full px-4 py-3 border border-gray-200 text-sm focus:outline-none focus:border-varkaya-primary" placeholder="your@email.com" />
+                  <label className="block text-xs text-gray-500 mb-1">Email *</label>
+                  <input type="email" value={form.email} onChange={(e) => { setForm({ ...form, email: e.target.value }); setFieldErrors((p) => ({ ...p, email: "" })); }} className={`w-full px-4 py-3 border text-sm focus:outline-none focus:border-varkaya-primary ${fieldErrors.email ? "border-red-300 bg-red-50/30" : "border-gray-200"}`} placeholder="your@email.com" />
+                  {fieldErrors.email && <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Phone</label>
-                  <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full px-4 py-3 border border-gray-200 text-sm focus:outline-none focus:border-varkaya-primary" placeholder="03XX-XXXXXXX" />
+                  <label className="block text-xs text-gray-500 mb-1">Phone *</label>
+                  <input type="tel" value={form.phone} onChange={(e) => { setForm({ ...form, phone: e.target.value }); setFieldErrors((p) => ({ ...p, phone: "" })); }} className={`w-full px-4 py-3 border text-sm focus:outline-none focus:border-varkaya-primary ${fieldErrors.phone ? "border-red-300 bg-red-50/30" : "border-gray-200"}`} placeholder="03XX-XXXXXXX" />
+                  {fieldErrors.phone && <p className="text-xs text-red-500 mt-1">{fieldErrors.phone}</p>}
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs text-gray-500 mb-1">Address</label>
-                  <input type="text" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full px-4 py-3 border border-gray-200 text-sm focus:outline-none focus:border-varkaya-primary" placeholder="House #, Street, Area" />
+                  <label className="block text-xs text-gray-500 mb-1">Address *</label>
+                  <input type="text" value={form.address} onChange={(e) => { setForm({ ...form, address: e.target.value }); setFieldErrors((p) => ({ ...p, address: "" })); }} className={`w-full px-4 py-3 border text-sm focus:outline-none focus:border-varkaya-primary ${fieldErrors.address ? "border-red-300 bg-red-50/30" : "border-gray-200"}`} placeholder="House #, Street, Area" />
+                  {fieldErrors.address && <p className="text-xs text-red-500 mt-1">{fieldErrors.address}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">City</label>
-                  <input type="text" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="w-full px-4 py-3 border border-gray-200 text-sm focus:outline-none focus:border-varkaya-primary" placeholder="Lahore" />
+                  <label className="block text-xs text-gray-500 mb-1">City *</label>
+                  <input type="text" value={form.city} onChange={(e) => { setForm({ ...form, city: e.target.value }); setFieldErrors((p) => ({ ...p, city: "" })); }} className={`w-full px-4 py-3 border text-sm focus:outline-none focus:border-varkaya-primary ${fieldErrors.city ? "border-red-300 bg-red-50/30" : "border-gray-200"}`} placeholder="Lahore" />
+                  {fieldErrors.city && <p className="text-xs text-red-500 mt-1">{fieldErrors.city}</p>}
                 </div>
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">Province</label>
@@ -205,9 +211,19 @@ export default function CheckoutPage() {
                 </div>
               </div>
               <button
-                onClick={() => setStep("payment")}
-                disabled={!form.fullName || !form.email || !form.phone || !form.address || !form.city}
-                className="w-full py-3.5 bg-varkaya-primary text-varkaya-cream text-xs tracking-[0.1em] uppercase font-semibold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={() => {
+                  const errs: Record<string, string> = {};
+                  if (!form.fullName.trim()) errs.fullName = "Full name is required";
+                  if (!form.email.trim()) errs.email = "Email is required";
+                  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = "Invalid email address";
+                  if (!form.phone.trim()) errs.phone = "Phone number is required";
+                  else if (!/^0[3]\d{2}-?\d{7}$/.test(form.phone.replace(/\s/g, ""))) errs.phone = "Enter a valid Pakistani phone (03XX-XXXXXXX)";
+                  if (!form.address.trim()) errs.address = "Address is required";
+                  if (!form.city.trim()) errs.city = "City is required";
+                  setFieldErrors(errs);
+                  if (Object.keys(errs).length === 0) setStep("payment");
+                }}
+                className="w-full py-3.5 bg-varkaya-primary text-varkaya-cream text-xs tracking-[0.1em] uppercase font-semibold hover:opacity-90"
               >
                 Continue to Payment
               </button>
