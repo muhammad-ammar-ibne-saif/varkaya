@@ -3,6 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/lib/cart-context";
+import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/components/toast";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 interface Variant {
   id: string;
@@ -34,10 +38,12 @@ interface Product {
 
 export function ProductDetails({ product }: { product: Product }) {
   const { addItem } = useCart();
+  const { token } = useAuth();
+  const { toast } = useToast();
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [addedToCart, setAddedToCart] = useState(false);
+  const [wishlisted, setWishlisted] = useState(false);
 
   const sizes = [...new Set(product.variants.map((v) => v.size).filter(Boolean))] as string[];
   const colors = product.variants
@@ -97,12 +103,27 @@ export function ProductDetails({ product }: { product: Product }) {
       color: selectedColor || undefined,
       designer: product.designer?.name || undefined,
     });
-    setAddedToCart(true);
-    setTimeout(() => setAddedToCart(false), 2000);
+  }
+
+  async function handleWishlist() {
+    if (!token) {
+      toast("Sign in to add to wishlist", "info");
+      return;
+    }
+    try {
+      await fetch(`${API_URL}/api/checkout/wishlist/${product.id}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setWishlisted(!wishlisted);
+      toast(wishlisted ? "Removed from wishlist" : "Added to wishlist");
+    } catch {
+      toast("Failed to update wishlist", "error");
+    }
   }
 
   return (
-    <div className="grid grid-cols-2 gap-12">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
       {/* Image gallery */}
       <div>
         <div className="aspect-[3/4] bg-gray-100 overflow-hidden mb-4">
@@ -281,24 +302,30 @@ export function ProductDetails({ product }: { product: Product }) {
           </div>
         )}
 
-        {/* Add to cart */}
+        {/* Add to cart + wishlist */}
         <div className="flex gap-3 mb-8">
           <button
             onClick={handleAddToCart}
             disabled={!inStock}
             className={`flex-1 py-3.5 text-xs tracking-[0.1em] uppercase font-semibold transition-all ${
-              addedToCart
-                ? "bg-varkaya-green text-white"
-                : inStock
-                  ? "bg-varkaya-primary text-varkaya-cream hover:opacity-90"
-                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
+              inStock
+                ? "bg-varkaya-primary text-varkaya-cream hover:opacity-90"
+                : "bg-gray-200 text-gray-400 cursor-not-allowed"
             }`}
           >
-            {addedToCart
-              ? "Added to cart ✓"
-              : inStock
-                ? "Add to cart"
-                : "Out of stock"}
+            {inStock ? "Add to cart" : "Out of stock"}
+          </button>
+          <button
+            onClick={handleWishlist}
+            className={`w-12 h-12 flex items-center justify-center border transition-colors ${
+              wishlisted
+                ? "bg-red-50 border-red-200 text-red-500"
+                : "border-gray-200 text-gray-400 hover:border-varkaya-primary hover:text-varkaya-primary"
+            }`}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill={wishlisted ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
           </button>
           {product.aiTryOnEnabled && (
             <Link

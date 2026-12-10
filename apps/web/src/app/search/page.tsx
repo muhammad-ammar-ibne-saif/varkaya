@@ -74,7 +74,7 @@ export default async function SearchPage({
       )}
 
       {products.length > 0 && (
-        <div className="grid grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
           {products.map((product) => (
             <Link
               key={product.id}

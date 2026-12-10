@@ -87,10 +87,10 @@ function HeroCarousel({ slides }: { slides: Slide[] }) {
   const slide = slides[0];
   if (!slide) return null;
   return (
-    <section className="relative h-[600px] flex items-center overflow-hidden">
+    <section className="relative h-[400px] sm:h-[500px] lg:h-[600px] flex items-center overflow-hidden">
       <img src={slide.imageUrl} alt={slide.title} className="absolute inset-0 w-full h-full object-cover" />
-      <div className="relative z-10 max-w-7xl mx-auto px-8 text-center w-full">
-        <h1 className="font-heading text-6xl font-light mb-4 text-varkaya-cream drop-shadow-lg">{slide.title}</h1>
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 text-center w-full">
+        <h1 className="font-heading text-3xl sm:text-5xl lg:text-6xl font-light mb-4 text-varkaya-cream drop-shadow-lg">{slide.title}</h1>
         {slide.subtitle && <p className="text-lg text-white/70 mb-8 max-w-lg mx-auto drop-shadow">{slide.subtitle}</p>}
         {slide.ctaText && (
           <a
@@ -109,8 +109,8 @@ function BrandFeatures({ config }: { config: Record<string, unknown> }) {
   const items = (config.items as string[]) || ["Free Shipping", "AI Try-On", "Student Designers", "Easy Returns"];
   const icons = ["🚚", "✦", "🎓", "↺"];
   return (
-    <section className="max-w-7xl mx-auto px-8 py-12">
-      <div className="grid grid-cols-4 gap-6">
+    <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
         {items.map((item, i) => (
           <div key={i} className="text-center py-6 border border-varkaya-primary/6">
             <div className="text-2xl mb-2">{icons[i] || "·"}</div>
@@ -149,11 +149,16 @@ function TrendingProducts({ products }: { products: Product[] }) {
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">What&apos;s Hot</div>
         <h2 className="font-heading text-4xl font-light">Trending Now</h2>
       </div>
-      <div className="grid grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
         {products.map((product) => (
           <a key={product.id} href={`/products/${product.slug}`} className="group">
-            <div className="aspect-[3/4] bg-gray-100 mb-4 overflow-hidden group-hover:opacity-90 transition-opacity">
-              {product.images[0] && <img src={product.images[0].url} alt={product.name} className="w-full h-full object-cover" />}
+            <div className="relative aspect-[3/4] bg-gray-100 mb-4 overflow-hidden">
+              {product.images[0] && <img src={product.images[0].url} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />}
+              {product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) && (
+                <span className="absolute top-3 left-3 px-2 py-0.5 bg-varkaya-green text-white text-[10px] font-medium">
+                  {Math.round(((Number(product.compareAtPrice) - Number(product.price)) / Number(product.compareAtPrice)) * 100)}% OFF
+                </span>
+              )}
             </div>
             <div className="text-sm font-medium">{product.name}</div>
             {product.designer && <div className="text-xs text-varkaya-text-light mt-0.5">by {product.designer.name}</div>}
@@ -180,7 +185,7 @@ function CollectionsGrid({ collections }: { collections: Collection[] }) {
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">Curated For You</div>
         <h2 className="font-heading text-4xl font-light">Shop by Collection</h2>
       </div>
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {featured.map((col) => (
           <a key={col.id} href={`/collections/${col.slug}`} className="group text-center">
             <div

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { fetchContent } from "@/lib/api";
 import { Providers } from "./providers";
 import { NavIcons } from "@/components/nav-icons";
+import { MobileMenu } from "@/components/mobile-menu";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -70,12 +71,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
         {/* Navigation */}
         <nav className="sticky top-0 z-50 border-b border-black/5" style={{ background: `${colors.background || "#FFFAF5"}E6`, backdropFilter: "blur(12px)" }}>
-          <div className="max-w-7xl mx-auto px-8 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-10">
-              <a href="/" className="font-heading text-2xl font-semibold tracking-[0.14em]" style={{ color: colors.primary || "#7B2332" }}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4 lg:gap-10">
+              <MobileMenu navItems={navItems} brandName={brandName} />
+              <a href="/" className="font-heading text-xl sm:text-2xl font-semibold tracking-[0.14em]" style={{ color: colors.primary || "#7B2332" }}>
                 {brandName}
               </a>
-              <div className="flex gap-7">
+              <div className="hidden lg:flex gap-7">
                 {navItems.map((item) => (
                   <a
                     key={item.id}
@@ -96,7 +98,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
         {/* Footer */}
         <footer className="bg-varkaya-dark text-white/80">
-          <div className="max-w-7xl mx-auto px-8 py-12 flex justify-between items-center">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 sm:py-12 flex flex-col sm:flex-row justify-between items-center gap-4">
             <div className="font-heading text-xl font-semibold tracking-[0.12em] text-varkaya-cream">{brandName}</div>
             <div className="flex gap-6 text-xs">
               <a href="/privacy" className="text-white/40 hover:text-white/60">Privacy</a>
