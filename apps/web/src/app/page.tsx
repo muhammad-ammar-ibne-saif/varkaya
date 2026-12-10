@@ -23,6 +23,7 @@ interface Collection {
   name: string;
   slug: string;
   imageUrl: string | null;
+  featured?: boolean;
 }
 
 interface Product {
