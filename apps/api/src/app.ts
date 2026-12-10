@@ -15,7 +15,11 @@ import { authMiddleware } from "./middleware/auth";
 
 const app = express();
 
-app.use(cors({ origin: [process.env.ADMIN_URL || "http://localhost:3001", process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"] }));
+const allowedOrigins = [
+  process.env.ADMIN_URL || "http://localhost:3001",
+  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+].map((u) => u.replace(/\/+$/, ""));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: "10mb" }));
 app.use("/uploads", express.static("uploads"));
 
