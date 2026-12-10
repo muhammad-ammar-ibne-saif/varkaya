@@ -50,7 +50,9 @@ export default async function HomePage() {
     ]);
     const result = await fetchProducts<{ products: Product[] }>("?sort=newest&limit=4");
     trendingProducts = result.products;
-  } catch {}
+  } catch (err) {
+    console.error("Homepage fetch failed:", err);
+  }
 
   const visibleSections = sections.filter((s) => s.visible).sort((a, b) => a.order - b.order);
   const activeSlides = slides.filter((s) => s.active);
