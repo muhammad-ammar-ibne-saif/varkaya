@@ -95,26 +95,56 @@ productsRouter.get("/:slug", async (req, res) => {
 });
 
 productsRouter.post("/", async (req, res) => {
-  const { images, variants, ...data } = req.body;
-  const product = await prisma.product.create({
-    data: {
-      ...data,
-      images: images ? { create: images } : undefined,
-      variants: variants ? { create: variants } : undefined,
-    },
-    include: { images: true, variants: true, category: true, designer: true },
-  });
-  res.status(201).json(product);
+  try {
+    const { images, variants, name, slug, description, price, compareAtPrice, status, categoryId, designerId, aiTryOnEnabled, trending, featured } = req.body;
+    const product = await prisma.product.create({
+      data: {
+        name, slug, description,
+        price: price ?? 0,
+        compareAtPrice: compareAtPrice ?? null,
+        status: status || "draft",
+        categoryId: categoryId || null,
+        designerId: designerId || null,
+        aiTryOnEnabled: aiTryOnEnabled ?? false,
+        trending: trending ?? false,
+        featured: featured ?? false,
+        images: images?.length ? { create: images.map((img: { url: string; alt?: string; order?: number }) => ({ url: img.url, alt: img.alt || "", order: img.order || 0 })) } : undefined,
+        variants: variants?.length ? { create: variants.map((v: { size?: string; color?: string; colorHex?: string; stock?: number; sku?: string }) => ({ size: v.size || null, color: v.color || null, colorHex: v.colorHex || null, stock: v.stock ?? 0, sku: v.sku || null })) } : undefined,
+      },
+      include: { images: true, variants: true, category: true, designer: true },
+    });
+    res.status(201).json(product);
+  } catch (err) {
+    console.error("Product create error:", err);
+    res.status(500).json({ error: err instanceof Error ? err.message : "Failed to create product" });
+  }
 });
 
 productsRouter.put("/:id", async (req, res) => {
-  const { images, variants, ...data } = req.body;
-  const product = await prisma.product.update({
-    where: { id: req.params.id },
-    data,
-    include: { images: true, variants: true, category: true, designer: true },
-  });
-  res.json(product);
+  try {
+    const { images, variants, name, slug, description, price, compareAtPrice, status, categoryId, designerId, aiTryOnEnabled, trending, featured } = req.body;
+    const product = await prisma.product.update({
+      where: { id: req.params.id },
+      data: {
+        ...(name !== undefined && { name }),
+        ...(slug !== undefined && { slug }),
+        ...(description !== undefined && { description }),
+        ...(price !== undefined && { price }),
+        ...(compareAtPrice !== undefined && { compareAtPrice }),
+        ...(status !== undefined && { status }),
+        ...(categoryId !== undefined && { categoryId: categoryId || null }),
+        ...(designerId !== undefined && { designerId: designerId || null }),
+        ...(aiTryOnEnabled !== undefined && { aiTryOnEnabled }),
+        ...(trending !== undefined && { trending }),
+        ...(featured !== undefined && { featured }),
+      },
+      include: { images: true, variants: true, category: true, designer: true },
+    });
+    res.json(product);
+  } catch (err) {
+    console.error("Product update error:", err);
+    res.status(500).json({ error: err instanceof Error ? err.message : "Failed to update product" });
+  }
 });
 
 productsRouter.delete("/:id", async (req, res) => {
