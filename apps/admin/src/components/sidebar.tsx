@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Package, ShoppingCart, Image, Settings,
   Navigation, Megaphone, PanelsTopLeft, SlidersHorizontal,
   CreditCard, Truck, Tags, Users, Shield, Clock,
-  FolderOpen, Cpu, Palette, FileText, HelpCircle, UserCircle, LogOut,
+  FolderOpen, Cpu, FileText, HelpCircle, UserCircle, LogOut,
 } from "lucide-react";
 
 interface Admin {
@@ -28,7 +28,6 @@ const sections = [
     label: "Site & Branding",
     items: [
       { label: "Site Settings", href: "/site-settings", icon: Settings },
-      { label: "Brand Colors", href: "/site-settings#colors", icon: Palette },
       { label: "Navigation", href: "/navigation", icon: Navigation },
       { label: "Announcements", href: "/announcements", icon: Megaphone },
     ],
@@ -55,8 +54,8 @@ const sections = [
     items: [
       { label: "Orders", href: "/orders", icon: ShoppingCart },
       { label: "Payment Methods", href: "/payment-methods", icon: CreditCard },
-      { label: "Shipping", href: "/site-settings#shipping", icon: Truck },
-      { label: "Promotions", href: "/site-settings#promotions", icon: Tags },
+      { label: "Shipping", href: "/shipping", icon: Truck },
+      { label: "Promotions", href: "/promotions", icon: Tags },
     ],
   },
   {
@@ -68,9 +67,9 @@ const sections = [
   {
     label: "Users & Access",
     items: [
-      { label: "Customers", href: "/site-settings#customers", icon: Users },
-      { label: "Admin Roles", href: "/site-settings#admins", icon: Shield },
-      { label: "Activity Log", href: "/site-settings#activity", icon: Clock },
+      { label: "Customers", href: "/customers", icon: Users },
+      { label: "Admin Roles", href: "/admin-roles", icon: Shield },
+      { label: "Activity Log", href: "/activity-log", icon: Clock },
     ],
   },
   {

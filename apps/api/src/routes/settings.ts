@@ -41,3 +41,30 @@ settingsRouter.put("/admins/:id/role", async (req: AuthRequest, res) => {
   });
   res.json({ id: admin.id, role: admin.role });
 });
+
+settingsRouter.get("/customers", async (req, res) => {
+  const { page = "1", limit = "20", search } = req.query;
+  const take = Math.min(Number(limit), 100);
+  const skip = (Number(page) - 1) * take;
+
+  const where: Record<string, unknown> = {};
+  if (search) {
+    where.OR = [
+      { name: { contains: String(search), mode: "insensitive" } },
+      { email: { contains: String(search), mode: "insensitive" } },
+    ];
+  }
+
+  const [customers, total] = await Promise.all([
+    prisma.customer.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take,
+      select: { id: true, name: true, email: true, phone: true, createdAt: true },
+    }),
+    prisma.customer.count({ where }),
+  ]);
+
+  res.json({ customers, total, page: Number(page), pages: Math.ceil(total / take) });
+});
