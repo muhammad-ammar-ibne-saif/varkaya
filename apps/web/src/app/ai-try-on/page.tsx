@@ -31,8 +31,9 @@ export default function AiTryOnPage() {
     fetch(`${API_URL}/api/products?limit=20&status=published`)
       .then((r) => r.json())
       .then((data) => {
-        const tryOnProducts = data.products.filter((p: Product & { aiTryOnEnabled: boolean }) => p.aiTryOnEnabled);
-        setProducts(tryOnProducts.length > 0 ? tryOnProducts : data.products.slice(0, 8));
+        const allProducts = data.products || [];
+        const tryOnProducts = allProducts.filter((p: Product & { aiTryOnEnabled: boolean }) => p.aiTryOnEnabled);
+        setProducts(tryOnProducts.length >= 2 ? tryOnProducts : allProducts.slice(0, 8));
       })
       .catch(() => {});
   }, []);
