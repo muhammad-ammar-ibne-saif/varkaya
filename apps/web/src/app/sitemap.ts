@@ -17,10 +17,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/refund`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.3 },
   ];
 
+  function timedFetch(url: string) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    return fetch(url, { next: { revalidate: 3600 }, signal: controller.signal }).finally(() => clearTimeout(timeout));
+  }
+
   // Fetch products
   let productPages: MetadataRoute.Sitemap = [];
   try {
-    const res = await fetch(`${API_URL}/api/products?limit=50&status=published`, { next: { revalidate: 3600 } });
+    const res = await timedFetch(`${API_URL}/api/products?limit=50&status=published`);
     const data = await res.json();
     productPages = data.products.map((p: { slug: string; updatedAt: string }) => ({
       url: `${BASE_URL}/products/${p.slug}`,
@@ -33,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fetch collections
   let collectionPages: MetadataRoute.Sitemap = [];
   try {
-    const res = await fetch(`${API_URL}/api/content/collections`, { next: { revalidate: 3600 } });
+    const res = await timedFetch(`${API_URL}/api/content/collections`);
     const data = await res.json();
     collectionPages = (data || []).map((c: { slug: string }) => ({
       url: `${BASE_URL}/collections/${c.slug}`,
@@ -46,7 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fetch designers
   let designerPages: MetadataRoute.Sitemap = [];
   try {
-    const res = await fetch(`${API_URL}/api/content/designers`, { next: { revalidate: 3600 } });
+    const res = await timedFetch(`${API_URL}/api/content/designers`);
     const data = await res.json();
     designerPages = (data || []).map((d: { slug: string }) => ({
       url: `${BASE_URL}/designers/${d.slug}`,
