@@ -141,7 +141,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <li><a href="/faqs" className="text-xs text-white/50 hover:text-white/80 transition-colors">FAQs</a></li>
                   <li><a href="/refund" className="text-xs text-white/50 hover:text-white/80 transition-colors">Returns & Refunds</a></li>
                   <li><a href="/terms" className="text-xs text-white/50 hover:text-white/80 transition-colors">Shipping Policy</a></li>
-                  <li><a href="/cart" className="text-xs text-white/50 hover:text-white/80 transition-colors">Track Order</a></li>
+                  <li><a href="/account" className="text-xs text-white/50 hover:text-white/80 transition-colors">Track Order</a></li>
                 </ul>
               </div>
 

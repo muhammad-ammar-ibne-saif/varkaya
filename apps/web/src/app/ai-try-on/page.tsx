@@ -136,6 +136,7 @@ export default function AiTryOnPage() {
                 <p className="text-sm text-varkaya-dark mb-1">Upload your photo</p>
                 <p className="text-xs text-gray-400">Full-body photo works best</p>
                 <p className="text-[10px] text-gray-300 mt-2">JPG, PNG up to 10MB</p>
+                <p className="text-[9px] text-gray-300 mt-3 italic">Your photo will not be saved by Varkaya</p>
                 <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
               </label>
             )}
