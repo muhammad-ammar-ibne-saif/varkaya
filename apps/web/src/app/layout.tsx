@@ -3,6 +3,7 @@ import { fetchContent } from "@/lib/api";
 import { Providers } from "./providers";
 import { NavIcons } from "@/components/nav-icons";
 import { MobileMenu } from "@/components/mobile-menu";
+import { MegaMenu } from "@/components/mega-menu";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -126,16 +127,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <a href="/" className="flex-shrink-0">
                 <img src="/logo.png" alt={brandName} className="h-7 sm:h-8 lg:h-9 w-auto" />
               </a>
-              <div className="hidden lg:flex gap-7">
+              <div className="hidden lg:flex gap-7" style={{ "--nav-text": colors.text || "#4A3228" } as React.CSSProperties}>
                 {navItems.map((item) => (
-                  <a
-                    key={item.id}
-                    href={item.href}
-                    className="text-xs tracking-wider uppercase hover:opacity-70 transition-opacity"
-                    style={{ color: colors.text || "#4A3228" }}
-                  >
-                    {item.label}
-                  </a>
+                  <MegaMenu key={item.id} label={item.label} href={item.href} />
                 ))}
               </div>
             </div>

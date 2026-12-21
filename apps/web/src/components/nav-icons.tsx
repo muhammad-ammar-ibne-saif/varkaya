@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import Link from "next/link";
 import { MiniCart } from "./mini-cart";
 import { MiniWishlist } from "./mini-wishlist";
+import { SearchDropdown } from "./search-dropdown";
 
 export function NavIcons() {
   const { itemCount, miniCartOpen, setMiniCartOpen, miniWishlistOpen, setMiniWishlistOpen } = useCart();
@@ -13,9 +14,7 @@ export function NavIcons() {
   return (
     <>
       <div className="flex items-center gap-5">
-        <Link href="/search" className="text-varkaya-dark hover:opacity-70">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
-        </Link>
+        <SearchDropdown />
         <Link href={customer ? "/account" : "/login"} className="text-varkaya-dark hover:opacity-70">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </Link>
