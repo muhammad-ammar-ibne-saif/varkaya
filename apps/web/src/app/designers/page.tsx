@@ -20,26 +20,26 @@ export default async function DesignersPage() {
   } catch {}
 
   return (
-    <div className="max-w-7xl mx-auto px-8 py-12">
-      <div className="text-center mb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-12">
+      <div className="text-center mb-8 sm:mb-12">
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-green mb-2">
           Empowering talent
         </div>
-        <h1 className="font-heading text-5xl font-light">Our Designers</h1>
-        <p className="text-sm text-varkaya-text-light mt-3 max-w-lg mx-auto">
+        <h1 className="font-heading text-2xl sm:text-5xl font-light">Our Designers</h1>
+        <p className="text-sm text-varkaya-text-light mt-3 max-w-lg mx-auto px-4">
           Meet the student designers behind Varkaya&apos;s collections.
           Each piece is crafted by emerging talent from Pakistan&apos;s top design schools.
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-8">
         {designers.map((designer) => (
           <Link
             key={designer.id}
             href={`/designers/${designer.slug}`}
             className="group text-center"
           >
-            <div className="w-48 h-48 mx-auto mb-5 rounded-full overflow-hidden bg-gray-100">
+            <div className="w-28 h-28 sm:w-48 sm:h-48 mx-auto mb-3 sm:mb-5 rounded-full overflow-hidden bg-gray-100">
               {designer.imageUrl ? (
                 <img
                   src={designer.imageUrl}

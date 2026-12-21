@@ -157,8 +157,8 @@ export default async function ProductListingPage({
             {products.map((product) => (
               <Link key={product.id} href={`/products/${product.slug}`} className="group">
                 <div className="relative">
-                  <div className="aspect-[3/4] bg-gray-100 mb-2 sm:mb-3 overflow-hidden group-hover:opacity-90 transition-opacity">
-                    {product.images[0] && <img src={product.images[0].url} alt={product.name} className="w-full h-full object-cover" />}
+                  <div className="aspect-[3/4] bg-gray-100 mb-2 sm:mb-3 overflow-hidden">
+                    {product.images[0] && <img src={product.images[0].url} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />}
                   </div>
                   {product.aiTryOnEnabled && (
                     <span className="absolute top-2 right-2 sm:top-3 sm:right-3 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-varkaya-dark/80 text-varkaya-cream text-[8px] sm:text-[9px] tracking-wider uppercase">AI Try-On</span>

@@ -45,9 +45,9 @@ export default async function SearchPage({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-8 py-12">
-      <div className="text-center mb-10">
-        <h1 className="font-heading text-4xl font-light mb-6">Search</h1>
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-12">
+      <div className="text-center mb-6 sm:mb-10">
+        <h1 className="font-heading text-2xl sm:text-4xl font-light mb-4 sm:mb-6">Search</h1>
         <SearchForm initialQuery={query} />
       </div>
 
@@ -81,12 +81,12 @@ export default async function SearchPage({
               href={`/products/${product.slug}`}
               className="group"
             >
-              <div className="aspect-[3/4] bg-gray-100 mb-3 overflow-hidden group-hover:opacity-90 transition-opacity">
+              <div className="aspect-[3/4] bg-gray-100 mb-3 overflow-hidden">
                 {product.images[0] && (
                   <img
                     src={product.images[0].url}
                     alt={product.name}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 )}
               </div>
@@ -144,12 +144,12 @@ export default async function SearchPage({
           <p className="text-sm text-varkaya-text-light">
             Start typing to search our collection of Pakistani fashion
           </p>
-          <div className="flex justify-center gap-3 mt-6">
-            {["Kurta", "Lawn", "Silk", "Red formal dress", "Under 5000", "Summer collection"].map((term) => (
+          <div className="flex justify-center gap-2 sm:gap-3 mt-6 flex-wrap px-4">
+            {["Kurta", "Lawn", "Silk", "Formal dress", "Under 5000", "Summer"].map((term) => (
               <Link
                 key={term}
                 href={`/search?q=${term}`}
-                className="px-4 py-2 border border-varkaya-primary/10 text-sm text-varkaya-text hover:border-varkaya-primary hover:text-varkaya-primary transition-colors"
+                className="px-3 sm:px-4 py-2 border border-varkaya-primary/10 text-xs sm:text-sm text-varkaya-text hover:border-varkaya-primary hover:text-varkaya-primary transition-colors"
               >
                 {term}
               </Link>

@@ -20,18 +20,18 @@ export default async function CollectionsPage() {
   } catch {}
 
   return (
-    <div className="max-w-7xl mx-auto px-8 py-12">
-      <div className="text-center mb-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-12">
+      <div className="text-center mb-8 sm:mb-12">
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">
           Curated for you
         </div>
-        <h1 className="font-heading text-5xl font-light">Our Collections</h1>
+        <h1 className="font-heading text-2xl sm:text-5xl font-light">Our Collections</h1>
         <p className="text-sm text-varkaya-text-light mt-3 max-w-md mx-auto">
           Handpicked ensembles from Pakistan&apos;s most talented student designers
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6">
         {collections.map((col) => (
           <Link
             key={col.id}
@@ -53,8 +53,8 @@ export default async function CollectionsPage() {
                 </div>
               )}
             </div>
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-6">
-              <h2 className="font-heading text-2xl text-white font-light">
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-3 sm:p-6">
+              <h2 className="font-heading text-lg sm:text-2xl text-white font-light">
                 {col.name}
               </h2>
               {col.description && (
