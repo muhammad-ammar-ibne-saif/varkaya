@@ -2,9 +2,10 @@
 
 import { useCart } from "@/lib/cart-context";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
-export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void }) {
+function MiniCartPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { items, removeItem, updateQuantity, subtotal, itemCount } = useCart();
 
   useEffect(() => {
@@ -18,19 +19,16 @@ export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <>
-      {/* Backdrop */}
       <div
         className={`fixed inset-0 bg-black/40 z-[60] transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0 pointer-events-none"}`}
         onClick={onClose}
       />
 
-      {/* Slide-out panel */}
       <div
         className={`fixed top-0 right-0 h-full w-[400px] max-w-[90vw] bg-white z-[70] shadow-2xl transform transition-transform duration-300 ease-out flex flex-col ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 className="font-heading text-lg font-light text-varkaya-dark">
             Cart <span className="text-sm text-gray-400 font-body">({itemCount})</span>
@@ -40,7 +38,6 @@ export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void
           </button>
         </div>
 
-        {/* Items */}
         <div className="flex-1 overflow-y-auto">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-6">
@@ -95,7 +92,6 @@ export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void
           )}
         </div>
 
-        {/* Footer */}
         {items.length > 0 && (
           <div className="border-t border-gray-100 px-6 py-4 space-y-3">
             <div className="flex justify-between text-sm">
@@ -121,5 +117,17 @@ export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void
         )}
       </div>
     </>
+  );
+}
+
+export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <MiniCartPanel open={open} onClose={onClose} />,
+    document.body
   );
 }

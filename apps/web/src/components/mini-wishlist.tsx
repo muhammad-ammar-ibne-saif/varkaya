@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
 import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -22,7 +23,7 @@ interface WishlistEntry {
   product: WishlistProduct;
 }
 
-export function MiniWishlist({ open, onClose }: { open: boolean; onClose: () => void }) {
+function MiniWishlistPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { token } = useAuth();
   const { addItem } = useCart();
   const [items, setItems] = useState<WishlistEntry[]>([]);
@@ -162,5 +163,17 @@ export function MiniWishlist({ open, onClose }: { open: boolean; onClose: () => 
         )}
       </div>
     </>
+  );
+}
+
+export function MiniWishlist({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <MiniWishlistPanel open={open} onClose={onClose} />,
+    document.body
   );
 }
