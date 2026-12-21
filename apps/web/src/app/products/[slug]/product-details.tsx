@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCart } from "@/lib/cart-context";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
+import { ProductCard } from "@/components/product-card";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -44,6 +45,7 @@ interface RecommendedProduct {
   compareAtPrice: number | null;
   images: { url: string }[];
   designer: { name: string } | null;
+  aiTryOnEnabled?: boolean;
 }
 
 export function ProductDetails({ product }: { product: Product }) {
@@ -488,28 +490,19 @@ export function ProductDetails({ product }: { product: Product }) {
             <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">Complete Your Look</div>
             <h2 className="font-heading text-2xl sm:text-3xl font-light">You May Also Like</h2>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5">
             {recommendations.map((rec) => (
-              <Link key={rec.id} href={`/products/${rec.slug}`} className="group">
-                <div className="relative aspect-[3/4] bg-gray-100 mb-3 overflow-hidden">
-                  {rec.images[0] && (
-                    <img src={rec.images[0].url} alt={rec.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                  )}
-                  {rec.compareAtPrice && Number(rec.compareAtPrice) > Number(rec.price) && (
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 bg-varkaya-green text-white text-[9px] font-medium">
-                      {Math.round(((Number(rec.compareAtPrice) - Number(rec.price)) / Number(rec.compareAtPrice)) * 100)}% OFF
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs sm:text-sm font-medium text-varkaya-dark group-hover:text-varkaya-primary truncate">{rec.name}</div>
-                {rec.designer && <div className="text-[10px] sm:text-xs text-varkaya-text-light mt-0.5">by {rec.designer.name}</div>}
-                <div className="mt-1">
-                  <span className="text-xs sm:text-sm font-semibold">Rs. {Number(rec.price).toLocaleString()}</span>
-                  {rec.compareAtPrice && Number(rec.compareAtPrice) > Number(rec.price) && (
-                    <span className="text-[10px] sm:text-xs text-varkaya-text-light line-through ml-1.5">Rs. {Number(rec.compareAtPrice).toLocaleString()}</span>
-                  )}
-                </div>
-              </Link>
+              <ProductCard
+                key={rec.id}
+                id={rec.id}
+                name={rec.name}
+                slug={rec.slug}
+                price={Number(rec.price)}
+                compareAtPrice={rec.compareAtPrice}
+                image={rec.images[0]?.url}
+                designer={rec.designer?.name}
+                aiTryOnEnabled={rec.aiTryOnEnabled}
+              />
             ))}
           </div>
         </div>

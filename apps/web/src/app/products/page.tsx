@@ -1,5 +1,6 @@
 import { fetchProducts, fetchContent } from "@/lib/api";
 import Link from "next/link";
+import { ProductGrid } from "@/components/product-grid";
 
 interface Product {
   id: string;
@@ -11,6 +12,7 @@ interface Product {
   images: { url: string }[];
   category: { name: string; slug: string } | null;
   designer: { name: string; slug: string } | null;
+  variants?: { color: string | null; colorHex: string | null }[];
 }
 
 interface Category {
@@ -153,28 +155,7 @@ export default async function ProductListingPage({
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6">
-            {products.map((product) => (
-              <Link key={product.id} href={`/products/${product.slug}`} className="group">
-                <div className="relative">
-                  <div className="aspect-[3/4] bg-gray-100 mb-2 sm:mb-3 overflow-hidden">
-                    {product.images[0] && <img src={product.images[0].url} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />}
-                  </div>
-                  {product.aiTryOnEnabled && (
-                    <span className="absolute top-2 right-2 sm:top-3 sm:right-3 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-varkaya-dark/80 text-varkaya-cream text-[8px] sm:text-[9px] tracking-wider uppercase">AI Try-On</span>
-                  )}
-                </div>
-                <div className="text-xs sm:text-sm font-medium truncate">{product.name}</div>
-                {product.designer && <div className="text-[10px] sm:text-xs text-varkaya-text-light mt-0.5 truncate">by {product.designer.name}</div>}
-                <div className="mt-1 sm:mt-1.5">
-                  <span className="text-xs sm:text-sm font-semibold">Rs. {Number(product.price).toLocaleString()}</span>
-                  {product.compareAtPrice && (
-                    <span className="text-[10px] sm:text-xs text-varkaya-text-light line-through ml-1.5 sm:ml-2">Rs. {Number(product.compareAtPrice).toLocaleString()}</span>
-                  )}
-                </div>
-              </Link>
-            ))}
-          </div>
+          <ProductGrid products={products} />
 
           {products.length === 0 && <div className="text-center py-20 text-varkaya-text-light text-sm">No products found.</div>}
 

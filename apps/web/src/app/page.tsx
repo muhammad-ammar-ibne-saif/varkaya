@@ -1,4 +1,5 @@
 import { fetchContent, fetchProducts } from "@/lib/api";
+import { ProductGrid } from "@/components/product-grid";
 
 interface Section {
   id: string;
@@ -34,6 +35,8 @@ interface Product {
   compareAtPrice: number | null;
   images: { url: string }[];
   designer: { name: string } | null;
+  aiTryOnEnabled?: boolean;
+  variants?: { color: string | null; colorHex: string | null }[];
 }
 
 export default async function HomePage() {
@@ -150,30 +153,7 @@ function TrendingProducts({ products }: { products: Product[] }) {
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">What&apos;s Hot</div>
         <h2 className="font-heading text-2xl sm:text-4xl font-light">Trending Now</h2>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6">
-        {products.map((product) => (
-          <a key={product.id} href={`/products/${product.slug}`} className="group">
-            <div className="relative aspect-[3/4] bg-gray-100 mb-4 overflow-hidden">
-              {product.images[0] && <img src={product.images[0].url} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />}
-              {product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price) && (
-                <span className="absolute top-3 left-3 px-2 py-0.5 bg-varkaya-green text-white text-[10px] font-medium">
-                  {Math.round(((Number(product.compareAtPrice) - Number(product.price)) / Number(product.compareAtPrice)) * 100)}% OFF
-                </span>
-              )}
-            </div>
-            <div className="text-sm font-medium">{product.name}</div>
-            {product.designer && <div className="text-xs text-varkaya-text-light mt-0.5">by {product.designer.name}</div>}
-            <div className="mt-1.5">
-              <span className="text-sm font-semibold">Rs. {Number(product.price).toLocaleString()}</span>
-              {product.compareAtPrice && (
-                <span className="text-xs text-varkaya-text-light line-through ml-2">
-                  Rs. {Number(product.compareAtPrice).toLocaleString()}
-                </span>
-              )}
-            </div>
-          </a>
-        ))}
-      </div>
+      <ProductGrid products={products} columns="2-4" />
     </section>
   );
 }

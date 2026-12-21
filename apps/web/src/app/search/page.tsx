@@ -1,6 +1,7 @@
 import { searchProducts } from "@/lib/api";
 import Link from "next/link";
 import { SearchForm } from "./search-form";
+import { ProductGrid } from "@/components/product-grid";
 
 interface Product {
   id: string;
@@ -74,41 +75,7 @@ export default async function SearchPage({
       )}
 
       {products.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {products.map((product) => (
-            <Link
-              key={product.id}
-              href={`/products/${product.slug}`}
-              className="group"
-            >
-              <div className="aspect-[3/4] bg-gray-100 mb-3 overflow-hidden">
-                {product.images[0] && (
-                  <img
-                    src={product.images[0].url}
-                    alt={product.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                )}
-              </div>
-              <div className="text-sm font-medium">{product.name}</div>
-              {product.designer && (
-                <div className="text-xs text-varkaya-text-light mt-0.5">
-                  by {product.designer.name}
-                </div>
-              )}
-              <div className="mt-1.5">
-                <span className="text-sm font-semibold">
-                  Rs. {Number(product.price).toLocaleString()}
-                </span>
-                {product.compareAtPrice && (
-                  <span className="text-xs text-varkaya-text-light line-through ml-2">
-                    Rs. {Number(product.compareAtPrice).toLocaleString()}
-                  </span>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
+        <ProductGrid products={products} columns="2-4" />
       )}
 
       {query && products.length === 0 && (
