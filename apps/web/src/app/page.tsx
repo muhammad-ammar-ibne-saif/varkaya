@@ -89,7 +89,7 @@ function HeroCarousel({ slides }: { slides: Slide[] }) {
   return (
     <section className="relative h-[400px] sm:h-[500px] lg:h-[600px] flex items-center overflow-hidden">
       <img src={slide.imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
-      <div className="absolute inset-0 bg-varkaya-dark/70" />
+      <div className="absolute inset-0 bg-varkaya-dark/85" />
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 text-center w-full">
         <h1 className="font-heading text-3xl sm:text-5xl lg:text-6xl font-light mb-4 text-varkaya-cream drop-shadow-lg">{slide.title}</h1>
         {slide.subtitle && <p className="text-lg text-white/70 mb-8 max-w-lg mx-auto drop-shadow">{slide.subtitle}</p>}
