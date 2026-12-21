@@ -25,7 +25,7 @@ aiRouter.post("/try-on", upload.single("photo"), async (req, res) => {
 
     const photoBase64 = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
 
-    const output = await replicate.run("cuuupid/idm-vton", {
+    const output = await replicate.run("cuuupid/idm-vton:0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985", {
       input: {
         human_img: photoBase64,
         garm_img: garmentUrl,
