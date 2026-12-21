@@ -11,6 +11,7 @@ import { settingsRouter } from "./routes/settings";
 import { aiRouter } from "./routes/ai";
 import { inventoryRouter } from "./routes/inventory";
 import { analyticsRouter } from "./routes/analytics";
+import { financeRouter } from "./routes/finance";
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
@@ -49,6 +50,10 @@ app.use("/api/admin/orders", authMiddleware, ordersRouter);
 app.use("/api/admin/media", authMiddleware, mediaRouter);
 app.use("/api/admin/inventory", authMiddleware, inventoryRouter);
 app.use("/api/admin/analytics", authMiddleware, analyticsRouter);
+app.use("/api/admin/finance", authMiddleware, financeRouter);
+
+// n8n webhook (uses API key instead of JWT)
+app.use("/api/webhook/finance", financeRouter);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });

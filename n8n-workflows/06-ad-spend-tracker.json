@@ -1,0 +1,78 @@
+{
+  "name": "Varkaya - Ad Spend Auto Tracker",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 24 }] } },
+      "name": "Daily Sync",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300],
+      "notes": "Runs daily to fetch ad spend from platforms"
+    },
+    {
+      "parameters": {
+        "url": "https://graph.facebook.com/v18.0/act_{{$env.FB_AD_ACCOUNT_ID}}/insights?fields=spend,impressions,clicks,actions&date_preset=yesterday&access_token={{$env.FB_PAGE_TOKEN}}",
+        "note": "Replace FB_AD_ACCOUNT_ID with your Ad Account ID"
+      },
+      "name": "Facebook Ads Spend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 200],
+      "notes": "Get FB_AD_ACCOUNT_ID from Meta Business Suite > Ad Accounts"
+    },
+    {
+      "parameters": {
+        "url": "https://graph.facebook.com/v18.0/act_{{$env.FB_AD_ACCOUNT_ID}}/insights?fields=spend,impressions,clicks&date_preset=yesterday&filtering=[{\"field\":\"publisher_platform\",\"operator\":\"IN\",\"value\":[\"instagram\"]}]&access_token={{$env.FB_PAGE_TOKEN}}"
+      },
+      "name": "Instagram Ads Spend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 400]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL || 'https://varkayaapi-production.up.railway.app'}}/api/webhook/finance/webhook/expense",
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "title", "value": "={{\"Facebook Ads - \" + new Date(Date.now() - 86400000).toLocaleDateString('en-PK')}}" },
+            { "name": "amount", "value": "={{$node['Facebook Ads Spend'].json.data[0].spend || 0}}" },
+            { "name": "category", "value": "advertising" },
+            { "name": "platform", "value": "facebook" },
+            { "name": "description", "value": "={{\"Impressions: \" + ($node['Facebook Ads Spend'].json.data[0].impressions || 0) + \", Clicks: \" + ($node['Facebook Ads Spend'].json.data[0].clicks || 0)}}" }
+          ]
+        }
+      },
+      "name": "Save FB Expense",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 200]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL || 'https://varkayaapi-production.up.railway.app'}}/api/webhook/finance/webhook/expense",
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "title", "value": "={{\"Instagram Ads - \" + new Date(Date.now() - 86400000).toLocaleDateString('en-PK')}}" },
+            { "name": "amount", "value": "={{$node['Instagram Ads Spend'].json.data[0].spend || 0}}" },
+            { "name": "category", "value": "advertising" },
+            { "name": "platform", "value": "instagram" },
+            { "name": "description", "value": "={{\"Impressions: \" + ($node['Instagram Ads Spend'].json.data[0].impressions || 0) + \", Clicks: \" + ($node['Instagram Ads Spend'].json.data[0].clicks || 0)}}" }
+          ]
+        }
+      },
+      "name": "Save IG Expense",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 400]
+    }
+  ],
+  "connections": {
+    "Daily Sync": { "main": [[{ "node": "Facebook Ads Spend", "type": "main", "index": 0 }, { "node": "Instagram Ads Spend", "type": "main", "index": 0 }]] },
+    "Facebook Ads Spend": { "main": [[{ "node": "Save FB Expense", "type": "main", "index": 0 }]] },
+    "Instagram Ads Spend": { "main": [[{ "node": "Save IG Expense", "type": "main", "index": 0 }]] }
+  }
+}

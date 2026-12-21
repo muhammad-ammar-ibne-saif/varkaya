@@ -1,0 +1,81 @@
+{
+  "name": "Varkaya - Competitor & Trend Monitor",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 24 }] } },
+      "name": "Daily Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://trends.google.com/trends/api/dailytrends?hl=en&tz=-300&geo=PK",
+        "note": "Google Trends for Pakistan - fashion related"
+      },
+      "name": "Google Trends PK",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 150]
+    },
+    {
+      "parameters": {
+        "url": "https://trends.google.com/trends/api/explore?hl=en&tz=-300&req={\"comparisonItem\":[{\"keyword\":\"women formal wear pakistan\",\"geo\":\"PK\",\"time\":\"today 3-m\"},{\"keyword\":\"pant suit women\",\"geo\":\"PK\",\"time\":\"today 3-m\"},{\"keyword\":\"office wear women\",\"geo\":\"PK\",\"time\":\"today 3-m\"}]}",
+        "note": "Track your niche keywords"
+      },
+      "name": "Niche Keyword Trends",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 350]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "competitors",
+              "value": "Pakistani competitors to monitor:\n\n1. Sapphire (sapphireonline.pk) - mainstream women's fashion\n2. Khaadi (khaadi.com) - ethnic + western fusion\n3. Limelight (limelight.pk) - affordable formal\n4. Bonanza Satrangi - wide range\n5. Gul Ahmed (gulahmedshop.com) - premium fabric\n\nGlobal formal wear trends:\n1. ZARA formal section\n2. H&M conscious collection\n3. Mango office wear\n\nAdd RSS feed nodes or web scraping for each competitor's new arrivals page.\nUse AI to summarize trends weekly.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Competitor List",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [450, 550]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "report",
+              "value": "={{\"📊 Weekly Trend Report - \" + new Date().toLocaleDateString('en-PK') + \"\\n\\n\" + \"Google Trends: \" + JSON.stringify($json) + \"\\n\\nCompetitor moves: (add RSS/scraping results here)\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Build Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [700, 300]
+    },
+    {
+      "parameters": { "note": "Send report via:\n1. Email (SMTP node)\n2. WhatsApp (Business API)\n3. Slack/Discord webhook\n4. Push to your admin panel via /api/webhook/finance" },
+      "name": "Send Report",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [900, 300],
+      "notes": "Connect your preferred notification channel"
+    }
+  ],
+  "connections": {
+    "Daily Check": { "main": [[{ "node": "Google Trends PK", "type": "main", "index": 0 }, { "node": "Niche Keyword Trends", "type": "main", "index": 0 }, { "node": "Competitor List", "type": "main", "index": 0 }]] },
+    "Google Trends PK": { "main": [[{ "node": "Build Report", "type": "main", "index": 0 }]] },
+    "Niche Keyword Trends": { "main": [[{ "node": "Build Report", "type": "main", "index": 0 }]] },
+    "Competitor List": { "main": [[{ "node": "Build Report", "type": "main", "index": 0 }]] },
+    "Build Report": { "main": [[{ "node": "Send Report", "type": "main", "index": 0 }]] }
+  }
+}

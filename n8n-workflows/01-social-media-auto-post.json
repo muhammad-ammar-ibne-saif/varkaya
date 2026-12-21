@@ -1,0 +1,75 @@
+{
+  "name": "Varkaya - Auto Post to Social Media",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] } },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL || 'https://varkayaapi-production.up.railway.app'}}/api/products?status=active&limit=1&sort=random",
+        "options": {}
+      },
+      "name": "Fetch Random Product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": { "boolean": [{ "value1": "={{$json.products.length > 0}}", "value2": true }] }
+      },
+      "name": "Has Products?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "name": "caption", "value": "={{\"✨ \" + $json.products[0].name + \"\\n\\n\" + ($json.products[0].description || 'Premium formal wear for the modern woman') + \"\\n\\nRs. \" + $json.products[0].price + \"\\n\\n🛒 Shop now: https://www.varkaya.com/products/\" + $json.products[0].slug + \"\\n\\n#Varkaya #WomensFormalWear #PakistaniFashion #OfficeDressing #PowerDressing #LuxuryFashion #FormalWear #PantSuit #WomenEmpowerment\"}}", "type": "string" },
+            { "name": "imageUrl", "value": "={{$json.products[0].images && $json.products[0].images[0] ? $json.products[0].images[0].url : ''}}", "type": "string" }
+          ]
+        }
+      },
+      "name": "Format Post",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [850, 200]
+    },
+    {
+      "parameters": { "content": "={{$json.caption}}", "note": "Connect your Meta Business account credentials here.\n\nSteps:\n1. Go to developers.facebook.com\n2. Create an app → Business type\n3. Add Instagram Graph API & Pages API\n4. Get Page Access Token\n5. Use the token in n8n Facebook credentials" },
+      "name": "Post to Facebook Page",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1050, 100],
+      "notes": "Replace with Facebook node after connecting Meta Business API credentials"
+    },
+    {
+      "parameters": { "content": "={{$json.caption}}", "note": "Connect your Instagram Business account.\n\nSteps:\n1. Same Meta Business app as Facebook\n2. Add Instagram Graph API product\n3. Connect Instagram Business account to Facebook Page\n4. Use Page Access Token for Instagram API\n5. Instagram requires image_url for posts" },
+      "name": "Post to Instagram",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1050, 300],
+      "notes": "Replace with HTTP Request node for Instagram Graph API after setup"
+    },
+    {
+      "parameters": { "content": "={{$json.caption}}", "note": "WhatsApp Business API Setup:\n1. In Meta Business app, add WhatsApp product\n2. Add phone number & verify\n3. Create message templates (need approval)\n4. Use WhatsApp Cloud API credentials\n5. Can send to WhatsApp Status via API" },
+      "name": "Post to WhatsApp Status",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1050, 500],
+      "notes": "Replace with WhatsApp Business API node after setup"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": { "main": [[{ "node": "Fetch Random Product", "type": "main", "index": 0 }]] },
+    "Fetch Random Product": { "main": [[{ "node": "Has Products?", "type": "main", "index": 0 }]] },
+    "Has Products?": { "main": [[{ "node": "Format Post", "type": "main", "index": 0 }]] },
+    "Format Post": { "main": [[{ "node": "Post to Facebook Page", "type": "main", "index": 0 }, { "node": "Post to Instagram", "type": "main", "index": 0 }, { "node": "Post to WhatsApp Status", "type": "main", "index": 0 }]] }
+  }
+}

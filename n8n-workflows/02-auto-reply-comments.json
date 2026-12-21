@@ -1,0 +1,55 @@
+{
+  "name": "Varkaya - Auto Reply to Comments & DMs",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "minutes", "minutesInterval": 15 }] } },
+      "name": "Check Every 15 Min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://graph.facebook.com/v18.0/{{$env.FB_PAGE_ID}}/feed?fields=comments{message,from,created_time,id}&access_token={{$env.FB_PAGE_TOKEN}}",
+        "note": "Fetches recent comments on your page posts"
+      },
+      "name": "Fetch FB Comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://graph.facebook.com/v18.0/{{$env.IG_ACCOUNT_ID}}/media?fields=comments{text,from,timestamp,id}&access_token={{$env.FB_PAGE_TOKEN}}",
+        "note": "Fetches recent comments on your IG posts"
+      },
+      "name": "Fetch IG Comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 400]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "replies",
+              "value": "Smart reply templates:\n\nPrice inquiry → 'Thank you for your interest! 💫 This piece is Rs. {price}. Shop now at varkaya.com 🛒'\n\nSize inquiry → 'We offer sizes XS-XL plus custom sizing! 📏 Check our size guide at varkaya.com/size-guide'\n\nShipping → 'We deliver across Pakistan! 🚚 Free shipping on orders above Rs. 5,000. Usually 3-5 business days.'\n\nGeneral compliment → 'Thank you so much! 🤍 Explore our full collection at varkaya.com'\n\nCustom order → 'We love custom orders! 🧵 DM us your requirements and we will get back to you within 24 hours.'\n\nConnect an AI node (OpenAI/Claude) here to generate smart contextual replies based on the comment text.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Reply Templates",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [650, 300],
+      "notes": "Replace with AI node (OpenAI/Claude) for intelligent auto-replies"
+    }
+  ],
+  "connections": {
+    "Check Every 15 Min": { "main": [[{ "node": "Fetch FB Comments", "type": "main", "index": 0 }, { "node": "Fetch IG Comments", "type": "main", "index": 0 }]] },
+    "Fetch FB Comments": { "main": [[{ "node": "Reply Templates", "type": "main", "index": 0 }]] },
+    "Fetch IG Comments": { "main": [[{ "node": "Reply Templates", "type": "main", "index": 0 }]] }
+  }
+}

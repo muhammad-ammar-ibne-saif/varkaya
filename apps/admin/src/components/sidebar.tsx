@@ -8,6 +8,7 @@ import {
   Navigation, Megaphone, PanelsTopLeft, SlidersHorizontal,
   CreditCard, Truck, Tags, Users, Shield, Clock,
   FolderOpen, Cpu, FileText, HelpCircle, UserCircle, LogOut,
+  BarChart3, DollarSign,
 } from "lucide-react";
 
 interface Admin {
@@ -56,6 +57,13 @@ const sections = [
       { label: "Payment Methods", href: "/payment-methods", icon: CreditCard },
       { label: "Shipping", href: "/shipping", icon: Truck },
       { label: "Promotions", href: "/promotions", icon: Tags },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      { label: "Finance", href: "/finance", icon: DollarSign },
+      { label: "Analytics", href: "/analytics", icon: BarChart3 },
     ],
   },
   {

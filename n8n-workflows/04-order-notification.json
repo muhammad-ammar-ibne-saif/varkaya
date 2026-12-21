@@ -1,0 +1,50 @@
+{
+  "name": "Varkaya - Order Notifications & Tracking",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "varkaya-order", "options": {} },
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "notes": "Your API calls this webhook when a new order is placed.\nWebhook URL: http://localhost:5678/webhook/varkaya-order\n\nAdd this to your checkout route:\nfetch('http://n8n:5678/webhook/varkaya-order', { method: 'POST', body: JSON.stringify(order) })"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "notification",
+              "value": "={{\"🛒 New Order #\" + $json.orderNumber + \"\\n\\n\" + \"Customer: \" + $json.customerName + \"\\n\" + \"Email: \" + $json.customerEmail + \"\\n\" + \"Phone: \" + ($json.customerPhone || 'N/A') + \"\\n\" + \"Total: Rs. \" + $json.total + \"\\n\" + \"Payment: \" + $json.paymentMethod + \"\\n\\n\" + \"Items: \" + JSON.stringify($json.items)}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Notification",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [450, 300]
+    },
+    {
+      "parameters": { "note": "Send via WhatsApp Business API to your personal number" },
+      "name": "WhatsApp Alert",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [650, 200],
+      "notes": "Replace with WhatsApp/Telegram/Email node"
+    },
+    {
+      "parameters": { "note": "Send order confirmation to customer via email/WhatsApp" },
+      "name": "Customer Confirmation",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [650, 400],
+      "notes": "Replace with SMTP email node for customer confirmation"
+    }
+  ],
+  "connections": {
+    "Order Webhook": { "main": [[{ "node": "Format Notification", "type": "main", "index": 0 }]] },
+    "Format Notification": { "main": [[{ "node": "WhatsApp Alert", "type": "main", "index": 0 }, { "node": "Customer Confirmation", "type": "main", "index": 0 }]] }
+  }
+}

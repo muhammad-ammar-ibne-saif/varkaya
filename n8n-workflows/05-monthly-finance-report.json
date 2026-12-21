@@ -1,0 +1,75 @@
+{
+  "name": "Varkaya - Monthly Finance Report Generator",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 0 1 * *" }] } },
+      "name": "1st of Every Month",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300],
+      "notes": "Runs at midnight on the 1st of every month"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "name": "lastMonth", "value": "={{new Date().getMonth() === 0 ? 12 : new Date().getMonth()}}", "type": "number" },
+            { "name": "lastYear", "value": "={{new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear()}}", "type": "number" }
+          ]
+        }
+      },
+      "name": "Calculate Last Month",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL || 'https://varkayaapi-production.up.railway.app'}}/api/webhook/finance/reports/generate",
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "month", "value": "={{$json.lastMonth}}" },
+            { "name": "year", "value": "={{$json.lastYear}}" }
+          ]
+        }
+      },
+      "name": "Generate Finance Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "summary",
+              "value": "={{\"📊 Monthly Finance Report\\n\" + [\"Jan\",\"Feb\",\"Mar\",\"Apr\",\"May\",\"Jun\",\"Jul\",\"Aug\",\"Sep\",\"Oct\",\"Nov\",\"Dec\"][$json.month - 1] + \" \" + $json.year + \"\\n\\n\" + \"💰 Revenue: Rs. \" + Number($json.totalRevenue).toLocaleString() + \"\\n\" + \"💸 Expenses: Rs. \" + Number($json.totalExpense).toLocaleString() + \"\\n\" + \"📦 Orders: \" + $json.totalOrders + \"\\n\" + \"📢 Ad Spend: Rs. \" + Number($json.adSpend).toLocaleString() + \"\\n\" + \"───────────\\n\" + ($json.profit >= 0 ? \"✅\" : \"🔴\") + \" Profit: Rs. \" + Number($json.profit).toLocaleString()}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [850, 300]
+    },
+    {
+      "parameters": { "note": "Send summary to your WhatsApp/Email/Slack" },
+      "name": "Send Summary",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1050, 300],
+      "notes": "Replace with your notification channel"
+    }
+  ],
+  "connections": {
+    "1st of Every Month": { "main": [[{ "node": "Calculate Last Month", "type": "main", "index": 0 }]] },
+    "Calculate Last Month": { "main": [[{ "node": "Generate Finance Report", "type": "main", "index": 0 }]] },
+    "Generate Finance Report": { "main": [[{ "node": "Format Summary", "type": "main", "index": 0 }]] },
+    "Format Summary": { "main": [[{ "node": "Send Summary", "type": "main", "index": 0 }]] }
+  }
+}
