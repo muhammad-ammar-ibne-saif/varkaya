@@ -26,12 +26,12 @@ const sectionLabels: Record<string, string> = {
   newsletter: "Newsletter Signup",
 };
 
-const configFields: Record<string, { key: string; label: string; type: "text" | "textarea" | "number" | "boolean" }[]> = {
+const configFields: Record<string, { key: string; label: string; type: "text" | "textarea" | "number" | "boolean" | "color" }[]> = {
   announcement_bar: [
     { key: "text", label: "Announcement Text", type: "text" },
     { key: "link", label: "Link URL", type: "text" },
-    { key: "backgroundColor", label: "Background Color", type: "text" },
-    { key: "textColor", label: "Text Color", type: "text" },
+    { key: "backgroundColor", label: "Background Color", type: "color" },
+    { key: "textColor", label: "Text Color", type: "color" },
   ],
   hero_carousel: [
     { key: "autoplay", label: "Autoplay", type: "boolean" },
@@ -181,6 +181,22 @@ export default function SectionConfigPage() {
                   onChange={(e) => setConfig({ ...config, [field.key]: Number(e.target.value) })}
                   className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary"
                 />
+              ) : field.type === "color" ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={(config[field.key] as string) || "#000000"}
+                    onChange={(e) => setConfig({ ...config, [field.key]: e.target.value })}
+                    className="w-8 h-8 rounded border border-gray-200 cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={(config[field.key] as string) || ""}
+                    onChange={(e) => setConfig({ ...config, [field.key]: e.target.value })}
+                    placeholder="#7B2332"
+                    className="flex-1 px-2 py-1.5 border border-gray-200 rounded text-xs font-mono focus:outline-none focus:border-varkaya-primary"
+                  />
+                </div>
               ) : (
                 <input
                   type="text"

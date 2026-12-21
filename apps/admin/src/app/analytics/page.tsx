@@ -55,7 +55,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-4 gap-5 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         {[
           { label: "Total Revenue", value: overview ? `Rs. ${overview.totalRevenue.toLocaleString()}` : "—", icon: DollarSign, color: "bg-varkaya-primary" },
           { label: "Total Orders", value: overview?.totalOrders.toLocaleString() || "—", icon: ShoppingCart, color: "bg-varkaya-green" },
@@ -77,7 +77,7 @@ export default function AnalyticsPage() {
         })}
       </div>
 
-      <div className="grid grid-cols-3 gap-5 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-8">
         {/* Revenue Chart */}
         <div className="col-span-2 bg-white rounded-lg border border-gray-100 p-6">
           <div className="flex items-center justify-between mb-6">
@@ -151,7 +151,7 @@ export default function AnalyticsPage() {
               <div key={product.productId} className="flex items-center gap-3">
                 <span className="text-xs font-semibold text-gray-300 w-5">{i + 1}</span>
                 <div className="w-10 h-10 bg-gray-100 rounded overflow-hidden flex-shrink-0">
-                  {product.image && <img src={`http://localhost:4000${product.image}`} alt="" className="w-full h-full object-cover" />}
+                  {product.image && <img src={product.image.startsWith("http") ? product.image : `${process.env.NEXT_PUBLIC_API_URL}${product.image}`} alt="" className="w-full h-full object-cover" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-varkaya-dark truncate">{product.name}</div>
