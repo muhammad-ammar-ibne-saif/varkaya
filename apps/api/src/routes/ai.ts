@@ -40,7 +40,11 @@ aiRouter.post("/try-on", upload.single("photo"), async (req, res) => {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("AI Try-On error:", message);
-    res.status(500).json({ error: `AI processing failed: ${message}` });
+    if (message.includes("Insufficient credit") || message.includes("402")) {
+      res.status(503).json({ error: "AI Try-On service is temporarily unavailable. Please try again later." });
+    } else {
+      res.status(500).json({ error: `AI processing failed: ${message}` });
+    }
   }
 });
 
