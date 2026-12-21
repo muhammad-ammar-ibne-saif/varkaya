@@ -66,7 +66,7 @@ mediaRouter.post("/upload", upload.single("file"), async (req, res) => {
         size: result.bytes,
         alt: req.body.alt || "",
         folder: folder,
-        tags: req.body.tags ? JSON.parse(req.body.tags) : [],
+        tags: req.body.tags || "",
       },
     });
 
