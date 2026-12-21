@@ -77,10 +77,10 @@ export default async function ProductDetailPage({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-8 py-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs text-varkaya-text-light mb-8">
+      <nav className="flex items-center gap-2 text-xs text-varkaya-text-light mb-6 sm:mb-8 overflow-x-auto">
         <Link href="/" className="hover:text-varkaya-primary">
           Home
         </Link>

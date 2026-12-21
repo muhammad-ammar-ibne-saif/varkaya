@@ -100,10 +100,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="bg-varkaya-dark text-white/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 sm:py-12 flex flex-col sm:flex-row justify-between items-center gap-4">
             <div className="font-heading text-xl font-semibold tracking-[0.12em] text-varkaya-cream">{brandName}</div>
-            <div className="flex gap-6 text-xs">
+            <div className="flex gap-4 sm:gap-6 text-xs flex-wrap justify-center">
+              <a href="/size-guide" className="text-white/40 hover:text-white/60">Size Guide</a>
               <a href="/privacy" className="text-white/40 hover:text-white/60">Privacy</a>
               <a href="/terms" className="text-white/40 hover:text-white/60">Terms</a>
               <a href="/refund" className="text-white/40 hover:text-white/60">Refunds</a>
+              <a href="/contact" className="text-white/40 hover:text-white/60">Contact</a>
               <a href="/faqs" className="text-white/40 hover:text-white/60">FAQs</a>
             </div>
             <div className="text-xs text-white/30">&copy; 2026 {brandName}</div>

@@ -63,10 +63,11 @@ export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void
                     <Link href={`/products/${item.slug}`} onClick={onClose} className="text-sm font-medium text-varkaya-dark hover:text-varkaya-primary block truncate">
                       {item.name}
                     </Link>
-                    <div className="flex gap-2 mt-0.5 text-[10px] text-gray-400">
+                    <div className="flex gap-2 mt-0.5 text-[10px] text-gray-400 flex-wrap">
                       {item.size && <span>Size: {item.size}</span>}
                       {item.color && <span>Color: {item.color}</span>}
                     </div>
+                    {item.customSize && <div className="text-[9px] text-varkaya-primary mt-0.5 truncate" title={item.customSize}>Custom measurements</div>}
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex items-center border border-gray-200 rounded">
                         <button

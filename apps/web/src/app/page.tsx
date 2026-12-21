@@ -126,7 +126,7 @@ function AiTryOnBanner({ config }: { config: Record<string, unknown> }) {
   const heading = (config.heading as string) || "See It On You Before You Buy";
   const cta = (config.cta as string) || "Try Now";
   return (
-    <section className="mx-8 my-12 py-16 bg-gradient-to-r from-varkaya-dark to-[#3A1E24] text-center relative overflow-hidden">
+    <section className="mx-4 sm:mx-8 my-8 sm:my-12 py-12 sm:py-16 bg-gradient-to-r from-varkaya-dark to-[#3A1E24] text-center relative overflow-hidden">
       <div className="relative z-10">
         <div className="text-[10px] tracking-[0.2em] uppercase text-white/50 mb-3">AI-Powered</div>
         <h2 className="font-heading text-4xl font-light text-varkaya-cream mb-4">{heading}</h2>
@@ -144,12 +144,12 @@ function AiTryOnBanner({ config }: { config: Record<string, unknown> }) {
 
 function TrendingProducts({ products }: { products: Product[] }) {
   return (
-    <section className="max-w-7xl mx-auto px-8 py-16">
-      <div className="text-center mb-10">
+    <section className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
+      <div className="text-center mb-8 sm:mb-10">
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">What&apos;s Hot</div>
-        <h2 className="font-heading text-4xl font-light">Trending Now</h2>
+        <h2 className="font-heading text-2xl sm:text-4xl font-light">Trending Now</h2>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6">
         {products.map((product) => (
           <a key={product.id} href={`/products/${product.slug}`} className="group">
             <div className="relative aspect-[3/4] bg-gray-100 mb-4 overflow-hidden">
@@ -180,10 +180,10 @@ function TrendingProducts({ products }: { products: Product[] }) {
 function CollectionsGrid({ collections }: { collections: Collection[] }) {
   const featured = collections.filter((c) => c.featured !== false).slice(0, 5);
   return (
-    <section className="max-w-7xl mx-auto px-8 py-16">
-      <div className="text-center mb-10">
+    <section className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
+      <div className="text-center mb-8 sm:mb-10">
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">Curated For You</div>
-        <h2 className="font-heading text-4xl font-light">Shop by Collection</h2>
+        <h2 className="font-heading text-2xl sm:text-4xl font-light">Shop by Collection</h2>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {featured.map((col) => (
@@ -230,8 +230,8 @@ function Newsletter({ config }: { config: Record<string, unknown> }) {
   const heading = (config.heading as string) || "Stay in the Loop";
   const subtitle = (config.subtitle as string) || "Get updates on new collections and AI features";
   return (
-    <section className="max-w-7xl mx-auto px-8 py-16 text-center">
-      <h2 className="font-heading text-3xl font-light mb-3">{heading}</h2>
+    <section className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-16 text-center">
+      <h2 className="font-heading text-2xl sm:text-3xl font-light mb-3">{heading}</h2>
       <p className="text-sm text-varkaya-text-light mb-6">{subtitle}</p>
       <form className="flex max-w-md mx-auto gap-0">
         <input

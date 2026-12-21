@@ -13,6 +13,7 @@ export interface CartItem {
   color?: string;
   quantity: number;
   designer?: string;
+  customSize?: string;
 }
 
 interface CartContextType {
