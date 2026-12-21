@@ -12,7 +12,7 @@ productsRouter.get("/", async (req, res) => {
   if (status) where.status = status;
   else where.status = "published";
   if (category) where.category = { slug: category };
-  if (search) where.name = { contains: search };
+  if (search) where.name = { contains: search, mode: "insensitive" };
   if (collection) {
     where.collections = { some: { collection: { slug: collection } } };
   }
