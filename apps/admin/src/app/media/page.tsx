@@ -35,7 +35,7 @@ export default function MediaPage() {
 
   async function uploadFiles(fileList: FileList) {
     setUploading(true);
-    const token = localStorage.getItem("admin-token");
+    const token = localStorage.getItem("varkaya_token");
     for (let i = 0; i < fileList.length; i++) {
       const formData = new FormData();
       formData.append("file", fileList[i]);
@@ -67,8 +67,8 @@ export default function MediaPage() {
   }
 
   function copyUrl(file: MediaFile) {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-    navigator.clipboard.writeText(`${baseUrl}${file.url}`);
+    const url = file.url.startsWith("http") ? file.url : `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}${file.url}`;
+    navigator.clipboard.writeText(url);
     setCopiedId(file.id);
     setTimeout(() => setCopiedId(null), 2000);
   }
@@ -136,7 +136,7 @@ export default function MediaPage() {
               >
                 {file.mimeType.startsWith("image/") ? (
                   <img
-                    src={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}${file.url}`}
+                    src={file.url.startsWith("http") ? file.url : `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}${file.url}`}
                     alt={file.alt || file.filename}
                     className="w-full h-full object-cover"
                   />
@@ -181,7 +181,7 @@ export default function MediaPage() {
             <div className="p-6">
               {previewFile.mimeType.startsWith("image/") && (
                 <img
-                  src={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}${previewFile.url}`}
+                  src={previewFile.url.startsWith("http") ? previewFile.url : `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}${previewFile.url}`}
                   alt={previewFile.alt || previewFile.filename}
                   className="max-h-[50vh] mx-auto object-contain mb-4"
                 />

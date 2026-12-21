@@ -131,7 +131,7 @@ export function ProductForm({ productSlug }: { productSlug?: string }) {
 
   const uploadFiles = useCallback(async (fileList: FileList) => {
     setUploading(true);
-    const token = localStorage.getItem("admin-token");
+    const token = localStorage.getItem("varkaya_token");
     const newImages: ImageEntry[] = [];
 
     for (let i = 0; i < fileList.length; i++) {
