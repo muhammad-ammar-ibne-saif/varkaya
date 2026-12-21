@@ -1,6 +1,7 @@
 import { fetchProducts } from "@/lib/api";
 import Link from "next/link";
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { ProductDetails } from "./product-details";
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -53,7 +54,12 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await fetchProducts<Product>(`/${slug}`);
+  let product: Product;
+  try {
+    product = await fetchProducts<Product>(`/${slug}`);
+  } catch {
+    notFound();
+  }
 
   const inStock = product.variants.some((v) => v.stock > 0);
   const imageUrl = product.images[0]?.url ? (product.images[0].url.startsWith("http") ? product.images[0].url : `${API_URL}${product.images[0].url}`) : undefined;
