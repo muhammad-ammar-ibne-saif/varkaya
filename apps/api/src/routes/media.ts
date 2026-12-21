@@ -14,7 +14,7 @@ cloudinary.config({
 function uploadToCloudinary(buffer: Buffer, folder: string): Promise<{ secure_url: string; public_id: string; bytes: number }> {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { folder: `varkaya/${folder}`, resource_type: "auto" },
+      { folder: `varkaya/${folder}`, resource_type: "auto", quality: "auto", fetch_format: "auto", transformation: [{ width: 2000, crop: "limit" }] },
       (error, result) => {
         if (error || !result) return reject(error || new Error("Upload failed"));
         resolve({ secure_url: result.secure_url, public_id: result.public_id, bytes: result.bytes });

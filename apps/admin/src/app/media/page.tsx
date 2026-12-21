@@ -19,6 +19,7 @@ export default function MediaPage() {
   const [files, setFiles] = useState<MediaFile[]>([]);
   const [total, setTotal] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState({ done: 0, total: 0 });
   const [dragOver, setDragOver] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedFolder, setSelectedFolder] = useState("/");
@@ -33,20 +34,56 @@ export default function MediaPage() {
 
   useEffect(() => { loadFiles(); }, [loadFiles]);
 
+  function compressImage(file: File, maxWidth = 1600, quality = 0.8): Promise<File> {
+    return new Promise((resolve) => {
+      if (!file.type.startsWith("image/") || file.size < 200 * 1024) return resolve(file);
+      const img = new window.Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          if (blob && blob.size < file.size) {
+            resolve(new File([blob], file.name, { type: "image/jpeg" }));
+          } else {
+            resolve(file);
+          }
+        }, "image/jpeg", quality);
+      };
+      img.onerror = () => resolve(file);
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
   async function uploadFiles(fileList: FileList) {
     setUploading(true);
+    setUploadProgress({ done: 0, total: fileList.length });
     const token = localStorage.getItem("varkaya_token");
-    for (let i = 0; i < fileList.length; i++) {
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+    const uploadOne = async (file: File) => {
+      const compressed = await compressImage(file);
       const formData = new FormData();
-      formData.append("file", fileList[i]);
+      formData.append("file", compressed);
       formData.append("folder", selectedFolder);
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/admin/media/upload`, {
+      await fetch(`${API_URL}/api/admin/media/upload`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
+      setUploadProgress((p) => ({ ...p, done: p.done + 1 }));
+    };
+
+    const files = Array.from(fileList);
+    const batchSize = 3;
+    for (let i = 0; i < files.length; i += batchSize) {
+      await Promise.all(files.slice(i, i + batchSize).map(uploadOne));
     }
+
     setUploading(false);
+    setUploadProgress({ done: 0, total: 0 });
     loadFiles();
   }
 
@@ -170,7 +207,12 @@ export default function MediaPage() {
           </div>
         )}
         {uploading && (
-          <div className="text-center py-8 text-sm text-varkaya-primary">Uploading...</div>
+          <div className="text-center py-8">
+            <div className="text-sm text-varkaya-primary mb-2">Uploading {uploadProgress.done}/{uploadProgress.total}...</div>
+            <div className="w-48 h-1.5 bg-gray-200 rounded-full mx-auto overflow-hidden">
+              <div className="h-full bg-varkaya-primary rounded-full transition-all" style={{ width: `${uploadProgress.total ? (uploadProgress.done / uploadProgress.total) * 100 : 0}%` }} />
+            </div>
+          </div>
         )}
       </div>
 

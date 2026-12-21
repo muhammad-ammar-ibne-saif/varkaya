@@ -129,19 +129,40 @@ export function ProductForm({ productSlug }: { productSlug?: string }) {
     setProduct((p) => ({ ...p, images: p.images.filter((_, i) => i !== index) }));
   }
 
+  function compressImage(file: File, maxWidth = 1600, quality = 0.8): Promise<File> {
+    return new Promise((resolve) => {
+      if (!file.type.startsWith("image/") || file.size < 200 * 1024) return resolve(file);
+      const img = new window.Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          if (blob && blob.size < file.size) {
+            resolve(new File([blob], file.name, { type: "image/jpeg" }));
+          } else {
+            resolve(file);
+          }
+        }, "image/jpeg", quality);
+      };
+      img.onerror = () => resolve(file);
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
   const uploadFiles = useCallback(async (fileList: FileList) => {
     setUploading(true);
     const token = localStorage.getItem("varkaya_token");
     const newImages: ImageEntry[] = [];
 
-    for (let i = 0; i < fileList.length; i++) {
-      const file = fileList[i];
-      if (!file.type.startsWith("image/")) continue;
-
+    const uploadOne = async (file: File) => {
+      if (!file.type.startsWith("image/")) return;
+      const compressed = await compressImage(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", compressed);
       formData.append("folder", "/products");
-
       try {
         const res = await fetch(`${API_URL}/api/admin/media/upload`, {
           method: "POST",
@@ -154,6 +175,12 @@ export function ProductForm({ productSlug }: { productSlug?: string }) {
           newImages.push({ url: fullUrl, alt: file.name.replace(/\.[^.]+$/, ""), order: 0 });
         }
       } catch {}
+    };
+
+    const files = Array.from(fileList);
+    const batchSize = 3;
+    for (let i = 0; i < files.length; i += batchSize) {
+      await Promise.all(files.slice(i, i + batchSize).map(uploadOne));
     }
 
     if (newImages.length > 0) {
