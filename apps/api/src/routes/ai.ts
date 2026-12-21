@@ -2,24 +2,11 @@ import { Router } from "express";
 import { prisma } from "@varkaya/database";
 import Replicate from "replicate";
 import multer from "multer";
-import path from "path";
-import fs from "fs";
 
 export const aiRouter = Router();
 
-const uploadDir = path.join(process.cwd(), "uploads", "tryon");
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadDir),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    cb(null, `tryon-${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
-  },
-});
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
-
-// Virtual Try-On — takes person photo + garment image, returns composite
 aiRouter.post("/try-on", upload.single("photo"), async (req, res) => {
   try {
     const garmentUrl = req.body.garmentUrl;
@@ -36,30 +23,27 @@ aiRouter.post("/try-on", upload.single("photo"), async (req, res) => {
 
     const replicate = new Replicate({ auth: apiKey });
 
-    const photoPath = req.file.path;
-    const photoData = fs.readFileSync(photoPath);
-    const photoBase64 = `data:${req.file.mimetype};base64,${photoData.toString("base64")}`;
+    const photoBase64 = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
 
-    const output = await replicate.run("cuuupid/idm-vton:c871bb9b046c1b1f949d9c0973149bf51a39ef0be5c02066e3e4e9d79c7e3d2c", {
+    const output = await replicate.run("cuuupid/idm-vton", {
       input: {
         human_img: photoBase64,
         garm_img: garmentUrl,
         garment_des: req.body.garmentDescription || "fashionable outfit",
         category: req.body.category || "upper_body",
+        seed: 42,
+        steps: 30,
       },
     });
 
-    // Clean up uploaded photo
-    fs.unlinkSync(photoPath);
-
     res.json({ result: output, success: true });
-  } catch (err) {
-    console.error("AI Try-On error:", err);
-    res.status(500).json({ error: "AI processing failed. Please try again." });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    console.error("AI Try-On error:", message);
+    res.status(500).json({ error: `AI processing failed: ${message}` });
   }
 });
 
-// AI-Powered Search — semantic search across products
 aiRouter.get("/search", async (req, res) => {
   const { q, page = "1", limit = "12" } = req.query;
   const query = (q as string || "").trim();
@@ -71,7 +55,6 @@ aiRouter.get("/search", async (req, res) => {
     return;
   }
 
-  // Parse intent from natural language queries
   const lowerQuery = query.toLowerCase();
   const colorKeywords = ["red", "blue", "green", "black", "white", "pink", "yellow", "maroon", "gold", "beige", "brown", "navy", "cream", "orange", "purple", "grey", "gray"];
   const categoryKeywords: Record<string, string[]> = {
@@ -88,13 +71,11 @@ aiRouter.get("/search", async (req, res) => {
     if (keywords.some((k) => lowerQuery.includes(k))) detectedCategories.push(cat);
   }
 
-  // Extract price range if mentioned
   const priceMatch = lowerQuery.match(/under\s+(?:rs\.?\s*)?(\d+)/i) || lowerQuery.match(/below\s+(?:rs\.?\s*)?(\d+)/i);
   const maxPrice = priceMatch ? Number(priceMatch[1]) : undefined;
   const minPriceMatch = lowerQuery.match(/above\s+(?:rs\.?\s*)?(\d+)/i) || lowerQuery.match(/over\s+(?:rs\.?\s*)?(\d+)/i);
   const minPrice = minPriceMatch ? Number(minPriceMatch[1]) : undefined;
 
-  // Build smart query
   const conditions: Record<string, unknown>[] = [
     { name: { contains: query } },
     { description: { contains: query } },
@@ -102,7 +83,6 @@ aiRouter.get("/search", async (req, res) => {
     { designer: { name: { contains: query } } },
   ];
 
-  // Add color-based variant search
   if (detectedColors.length > 0) {
     conditions.push({ variants: { some: { color: { in: detectedColors } } } });
   }
@@ -136,17 +116,10 @@ aiRouter.get("/search", async (req, res) => {
     total,
     page: Number(page),
     pages: Math.ceil(total / take),
-    parsed: {
-      colors: detectedColors,
-      categories: detectedCategories,
-      maxPrice,
-      minPrice,
-      query,
-    },
+    parsed: { colors: detectedColors, categories: detectedCategories, maxPrice, minPrice, query },
   });
 });
 
-// Style Recommendations — returns products based on a given product
 aiRouter.get("/recommendations/:productId", async (req, res) => {
   try {
     const product = await prisma.product.findUnique({
@@ -159,7 +132,6 @@ aiRouter.get("/recommendations/:productId", async (req, res) => {
       return;
     }
 
-    // Find similar products by category and designer, excluding current
     const recommendations = await prisma.product.findMany({
       where: {
         status: "published",
