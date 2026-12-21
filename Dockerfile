@@ -27,6 +27,5 @@ COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/package.json ./apps/api/
 COPY --from=build /app/packages/database ./packages/database
-RUN mkdir -p uploads
 EXPOSE 4000
 CMD ["node", "apps/api/dist/index.js"]
