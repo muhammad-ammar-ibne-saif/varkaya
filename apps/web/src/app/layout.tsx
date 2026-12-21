@@ -11,26 +11,49 @@ export async function generateMetadata(): Promise<Metadata> {
     const settings = await fetchContent<Record<string, unknown>>("/settings");
     const seo = settings.seo as Record<string, string> | undefined;
     return {
-      title: { default: seo?.title || "Varkaya — AI-Powered Pakistani Fashion", template: "%s | Varkaya" },
-      description: seo?.description || "Discover student-designed Pakistani fashion with AI Virtual Try-On. Shop curated collections, traditional and contemporary styles with JazzCash, EasyPaisa & COD.",
-      keywords: ["Pakistani fashion", "AI try-on", "student designers", "online shopping Pakistan", "JazzCash", "EasyPaisa", "traditional clothing", "contemporary fashion"],
+      title: { default: seo?.title || "Varkaya — Women's Formal & Luxury Fashion Pakistan | Office Wear, Pant Suits & Power Dressing", template: "%s | Varkaya" },
+      description: seo?.description || "Pakistan's first AI-powered women's formal fashion brand. Shop luxury pant suits, blazers, office wear, presentation outfits & power dressing. Custom sizing, virtual try-on. Free shipping over Rs. 5,000.",
+      keywords: [
+        "women formal wear Pakistan", "luxury pant suits women", "office wear Pakistan",
+        "women power dressing", "formal blazers women Pakistan", "presentation outfit women",
+        "meeting outfit women", "corporate wear Pakistan", "women professional clothing",
+        "luxury formal dresses Pakistan", "custom formal suits women", "AI virtual try-on fashion",
+        "pant coat women Pakistan", "women tie blazer outfit", "formal kurta women office",
+        "Pakistani designer formal wear", "business attire women Lahore", "premium office fashion",
+        "women suit tailored Pakistan", "executive wear women", "conference outfit women",
+        "formal wear online Pakistan", "luxury women clothing Lahore", "COD formal wear Pakistan",
+      ],
       metadataBase: new URL(BASE_URL),
+      icons: {
+        icon: [{ url: "/icon.jpg", type: "image/jpeg" }],
+        apple: [{ url: "/apple-touch-icon.jpg" }],
+      },
       openGraph: {
         type: "website",
         locale: "en_PK",
         siteName: "Varkaya",
-        title: seo?.title || "Varkaya — AI-Powered Pakistani Fashion",
-        description: seo?.description || "Student-designed fashion with AI Virtual Try-On",
+        title: seo?.title || "Varkaya — Women's Formal & Luxury Fashion Pakistan",
+        description: seo?.description || "Pakistan's first AI-powered women's formal fashion brand. Luxury pant suits, blazers, office wear & power dressing with virtual try-on.",
         url: BASE_URL,
+        images: [{ url: "/og-image.png", width: 512, height: 512, alt: "Varkaya Logo" }],
       },
-      twitter: { card: "summary_large_image", title: "Varkaya", description: seo?.description || "AI-powered Pakistani fashion" },
+      twitter: { card: "summary_large_image", title: "Varkaya — Women's Formal Fashion Pakistan", description: seo?.description || "Luxury formal wear, office outfits & power dressing. AI virtual try-on. Free shipping." },
       robots: { index: true, follow: true },
       alternates: { canonical: BASE_URL },
+      verification: { google: seo?.googleVerification as string || undefined },
+      other: {
+        "geo.region": "PK-PB",
+        "geo.placename": "Lahore",
+        "geo.position": "31.5204;74.3587",
+        "ICBM": "31.5204, 74.3587",
+        "content-language": "en-PK",
+      },
     };
   } catch {
     return {
-      title: { default: "Varkaya — AI-Powered Pakistani Fashion", template: "%s | Varkaya" },
-      description: "Discover student-designed Pakistani fashion with AI Virtual Try-On",
+      title: { default: "Varkaya — Women's Formal & Luxury Fashion Pakistan", template: "%s | Varkaya" },
+      description: "Pakistan's first AI-powered women's formal fashion brand. Luxury pant suits, blazers, office wear & power dressing.",
+      icons: { icon: [{ url: "/icon.jpg", type: "image/jpeg" }] },
     };
   }
 }
@@ -52,8 +75,32 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const colors = (settings.colors as Record<string, string>) || {};
 
   return (
-    <html lang="en">
+    <html lang="en" dir="ltr">
       <body className="font-body antialiased" style={{ background: colors.background || "#FFFAF5", color: colors.dark || "#1E0F0A" }}>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              "@id": `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.varkaya.com"}/#organization`,
+              name: "Varkaya",
+              url: process.env.NEXT_PUBLIC_SITE_URL || "https://www.varkaya.com",
+              logo: { "@type": "ImageObject", url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.varkaya.com"}/logo.png` },
+              description: "Pakistan's first AI-powered women's formal fashion brand. Luxury pant suits, blazers, office wear & power dressing.",
+              address: { "@type": "PostalAddress", addressLocality: "Lahore", addressRegion: "Punjab", addressCountry: "PK" },
+              contactPoint: { "@type": "ContactPoint", contactType: "customer service", email: "support@varkaya.com", availableLanguage: ["English", "Urdu"] },
+              sameAs: [],
+            },
+            {
+              "@type": "WebSite",
+              "@id": `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.varkaya.com"}/#website`,
+              url: process.env.NEXT_PUBLIC_SITE_URL || "https://www.varkaya.com",
+              name: "Varkaya",
+              publisher: { "@id": `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.varkaya.com"}/#organization` },
+              potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.varkaya.com"}/search?q={search_term_string}` }, "query-input": "required name=search_term_string" },
+            },
+          ],
+        }) }} />
         <Providers>
         {/* Announcement Bar */}
         {announcement?.visible && (
@@ -74,8 +121,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4 lg:gap-10">
               <MobileMenu navItems={navItems} brandName={brandName} />
-              <a href="/" className="font-heading text-xl sm:text-2xl font-semibold tracking-[0.14em]" style={{ color: colors.primary || "#7B2332" }}>
-                {brandName}
+              <a href="/" className="flex-shrink-0">
+                <img src="/logo.png" alt={brandName} className="h-6 sm:h-8 w-auto" />
               </a>
               <div className="hidden lg:flex gap-7">
                 {navItems.map((item) => (
@@ -103,7 +150,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-6">
               {/* Brand Column */}
               <div className="col-span-2 sm:col-span-2 lg:col-span-1">
-                <div className="font-heading text-xl font-semibold tracking-[0.14em] text-varkaya-cream mb-3">{brandName}</div>
+                <img src="/logo.png" alt={brandName} className="h-7 w-auto brightness-0 invert mb-3" />
                 <p className="text-xs text-white/40 leading-relaxed mb-4">
                   AI-powered Pakistani fashion marketplace featuring student designers, virtual try-on, and curated collections.
                 </p>

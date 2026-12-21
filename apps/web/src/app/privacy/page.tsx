@@ -1,7 +1,8 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy",
+  title: "Privacy Policy — Your Data Protection | Varkaya",
+  description: "Varkaya's privacy policy. Learn how we protect your data, handle AI try-on photos (never saved), and ensure secure online shopping for women's formal wear in Pakistan.",
 };
 
 export default function PrivacyPage() {

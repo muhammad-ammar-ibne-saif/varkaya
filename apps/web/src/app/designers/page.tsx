@@ -11,7 +11,11 @@ interface Designer {
   _count: { products: number };
 }
 
-export const metadata = { title: "Designers — Varkaya" };
+export const metadata = {
+  title: "Pakistani Fashion Designers — Women's Formal Wear Designers",
+  description: "Meet Varkaya's designers creating luxury women's formal wear in Pakistan. Emerging talent from top fashion schools designing tailored pant suits, blazers & professional outfits.",
+  keywords: ["Pakistani fashion designers", "women formal wear designers", "emerging designers Pakistan", "luxury fashion designers Lahore"],
+};
 
 export default async function DesignersPage() {
   let designers: Designer[] = [];

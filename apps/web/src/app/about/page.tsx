@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata = { title: "About — Varkaya" };
+export const metadata: Metadata = {
+  title: "About Varkaya — Pakistan's AI-Powered Women's Formal Fashion Brand",
+  description: "Varkaya is Pakistan's first AI-powered women's formal fashion brand. Luxury pant suits, blazers & office wear with virtual try-on and custom tailoring from Lahore.",
+  keywords: ["about Varkaya", "Pakistani fashion brand", "women formal wear brand", "AI fashion Pakistan", "luxury fashion Lahore"],
+};
 
 export default function AboutPage() {
   return (

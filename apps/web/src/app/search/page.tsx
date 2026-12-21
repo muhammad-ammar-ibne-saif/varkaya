@@ -14,7 +14,10 @@ interface Product {
   designer: { name: string; slug: string } | null;
 }
 
-export const metadata = { title: "Search" };
+export const metadata = {
+  title: "Search Women's Formal Wear — Pant Suits, Blazers & More",
+  description: "Search Varkaya's collection of women's formal wear. Find luxury pant suits, tailored blazers, office outfits, presentation wear and professional clothing.",
+};
 
 export default async function SearchPage({
   searchParams,

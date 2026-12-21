@@ -1,7 +1,8 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Refund Policy",
+  title: "Refund & Exchange Policy — Easy Returns | Varkaya",
+  description: "Varkaya's refund and exchange policy. Easy returns within 7 days for women's formal wear. Learn about custom-size return policies and refund processing.",
 };
 
 export default function RefundPage() {

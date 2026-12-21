@@ -1,7 +1,8 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms of Service",
+  title: "Terms of Service — Shopping Policies | Varkaya",
+  description: "Terms of service for Varkaya's online store. Ordering, custom sizing, shipping, returns & payment policies for women's formal wear in Pakistan.",
 };
 
 export default function TermsPage() {

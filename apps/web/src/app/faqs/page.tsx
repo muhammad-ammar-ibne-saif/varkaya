@@ -15,7 +15,11 @@ interface FaqCategory {
   items: FaqEntry[];
 }
 
-export const metadata = { title: "FAQs — Varkaya" };
+export const metadata = {
+  title: "FAQs — Frequently Asked Questions | Varkaya Formal Wear",
+  description: "Find answers to common questions about Varkaya's women's formal wear, custom sizing, AI virtual try-on, shipping, returns, payment methods (COD, JazzCash, EasyPaisa) and more.",
+  keywords: ["Varkaya FAQ", "formal wear questions", "custom sizing FAQ", "COD Pakistan", "shipping Pakistan"],
+};
 
 export default async function FaqsPage() {
   let categories: FaqCategory[] = [];
@@ -23,8 +27,20 @@ export default async function FaqsPage() {
     categories = await fetchContent<FaqCategory[]>("/faqs");
   } catch {}
 
+  const allFaqs = categories.flatMap((cat) => cat.items);
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: allFaqs.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
+
   return (
     <div className="max-w-3xl mx-auto px-8 py-12">
+      {allFaqs.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />}
       <div className="text-center mb-12">
         <h1 className="font-heading text-4xl font-light">
           Frequently asked questions

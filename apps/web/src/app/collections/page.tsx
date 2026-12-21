@@ -11,7 +11,11 @@ interface Collection {
   _count: { products: number };
 }
 
-export const metadata = { title: "Collections — Varkaya" };
+export const metadata = {
+  title: "Collections — Women's Formal Wear Collections | Varkaya",
+  description: "Explore curated collections of women's formal wear. Office essentials, power dressing, boardroom classics, luxury evening wear & more. Shop tailored pant suits, blazers & professional outfits.",
+  keywords: ["formal wear collections", "office wear collections", "women suit collections Pakistan", "power dressing collection"],
+};
 
 export default async function CollectionsPage() {
   let collections: Collection[] = [];

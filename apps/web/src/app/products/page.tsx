@@ -1,6 +1,14 @@
+import type { Metadata } from "next";
 import { fetchProducts, fetchContent } from "@/lib/api";
 import Link from "next/link";
 import { ProductGrid } from "@/components/product-grid";
+
+export const metadata: Metadata = {
+  title: "Women's Formal Wear & Office Outfits — Shop Luxury Pant Suits, Blazers",
+  description: "Browse Varkaya's collection of women's formal wear. Luxury pant suits, tailored blazers, office outfits, presentation wear & power dressing. Custom sizing available. Free shipping over Rs. 5,000.",
+  keywords: ["women formal wear", "office outfits", "pant suits women Pakistan", "blazers women", "power dressing", "formal dresses Pakistan"],
+  openGraph: { title: "Women's Formal Wear & Office Outfits — Varkaya", description: "Luxury pant suits, blazers & office wear. Custom sizing & AI virtual try-on." },
+};
 
 interface Product {
   id: string;
