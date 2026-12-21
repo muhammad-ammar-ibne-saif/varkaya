@@ -71,9 +71,10 @@ mediaRouter.post("/upload", upload.single("file"), async (req, res) => {
     });
 
     res.status(201).json(file);
-  } catch (err) {
-    console.error("Upload error:", err);
-    res.status(500).json({ error: "Failed to upload image" });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("Upload error:", message);
+    res.status(500).json({ error: `Failed to upload image: ${message}` });
   }
 });
 
