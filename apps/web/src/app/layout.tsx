@@ -122,7 +122,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="flex items-center gap-4 lg:gap-10">
               <MobileMenu navItems={navItems} brandName={brandName} />
               <a href="/" className="flex-shrink-0">
-                <img src="/logo.png" alt={brandName} className="h-6 sm:h-8 w-auto" />
+                <img src="/logo.png" alt={brandName} className="h-10 sm:h-12 w-auto" />
               </a>
               <div className="hidden lg:flex gap-7">
                 {navItems.map((item) => (
@@ -150,9 +150,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-6">
               {/* Brand Column */}
               <div className="col-span-2 sm:col-span-2 lg:col-span-1">
-                <img src="/logo.png" alt={brandName} className="h-7 w-auto brightness-0 invert mb-3" />
+                <img src="/logo.png" alt={brandName} className="h-12 w-auto brightness-0 invert mb-3" />
                 <p className="text-xs text-white/40 leading-relaxed mb-4">
-                  AI-powered Pakistani fashion marketplace featuring student designers, virtual try-on, and curated collections.
+                  Pakistan&apos;s first AI-powered women&apos;s formal fashion brand. Luxury pant suits, blazers & power dressing with virtual try-on.
                 </p>
                 <div className="flex gap-3">
                   <a href="#" aria-label="Instagram" className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
