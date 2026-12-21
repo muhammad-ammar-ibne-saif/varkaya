@@ -129,10 +129,10 @@ function AiTryOnBanner({ config }: { config: Record<string, unknown> }) {
     <section className="mx-4 sm:mx-8 my-8 sm:my-12 py-12 sm:py-16 bg-gradient-to-r from-varkaya-dark to-[#3A1E24] text-center relative overflow-hidden">
       <div className="relative z-10">
         <div className="text-[10px] tracking-[0.2em] uppercase text-white/50 mb-3">AI-Powered</div>
-        <h2 className="font-heading text-4xl font-light text-varkaya-cream mb-4">{heading}</h2>
-        <p className="text-sm text-white/50 mb-8 max-w-md mx-auto">Upload your photo and see how any outfit looks on you. Powered by advanced AI technology.</p>
+        <h2 className="font-heading text-2xl sm:text-4xl font-light text-varkaya-cream mb-4 px-4">{heading}</h2>
+        <p className="text-xs sm:text-sm text-white/50 mb-6 sm:mb-8 max-w-md mx-auto px-4">Upload your photo and see how any outfit looks on you. Powered by advanced AI technology.</p>
         <a
-          href="/ai-try-on"
+          href="/products"
           className="inline-block px-8 py-3 bg-varkaya-primary text-varkaya-cream text-xs tracking-[0.1em] uppercase font-semibold"
         >
           {cta}
@@ -203,22 +203,22 @@ function CollectionsGrid({ collections }: { collections: Collection[] }) {
 function DesignerSpotlight({ config }: { config: Record<string, unknown> }) {
   const stats = (config.stats as Record<string, string>) || {};
   return (
-    <section className="bg-varkaya-green/5 py-16">
-      <div className="max-w-7xl mx-auto px-8 text-center">
+    <section className="bg-varkaya-green/5 py-10 sm:py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 text-center">
         <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-green mb-2">Empowering Talent</div>
-        <h2 className="font-heading text-4xl font-light mb-10">Student Designer Spotlight</h2>
-        <div className="grid grid-cols-3 gap-8 max-w-lg mx-auto">
+        <h2 className="font-heading text-2xl sm:text-4xl font-light mb-8 sm:mb-10">Student Designer Spotlight</h2>
+        <div className="grid grid-cols-3 gap-4 sm:gap-8 max-w-lg mx-auto">
           <div>
-            <div className="text-3xl font-heading font-semibold text-varkaya-primary">{stats.designers || "12+"}</div>
-            <div className="text-xs text-varkaya-text-light mt-1">Designers</div>
+            <div className="text-xl sm:text-3xl font-heading font-semibold text-varkaya-primary">{stats.designers || "12+"}</div>
+            <div className="text-[10px] sm:text-xs text-varkaya-text-light mt-1">Designers</div>
           </div>
           <div>
-            <div className="text-3xl font-heading font-semibold text-varkaya-primary">{stats.products || "80+"}</div>
-            <div className="text-xs text-varkaya-text-light mt-1">Products</div>
+            <div className="text-xl sm:text-3xl font-heading font-semibold text-varkaya-primary">{stats.products || "80+"}</div>
+            <div className="text-[10px] sm:text-xs text-varkaya-text-light mt-1">Products</div>
           </div>
           <div>
-            <div className="text-3xl font-heading font-semibold text-varkaya-primary">{stats.satisfaction || "100%"}</div>
-            <div className="text-xs text-varkaya-text-light mt-1">Satisfaction</div>
+            <div className="text-xl sm:text-3xl font-heading font-semibold text-varkaya-primary">{stats.satisfaction || "100%"}</div>
+            <div className="text-[10px] sm:text-xs text-varkaya-text-light mt-1">Satisfaction</div>
           </div>
         </div>
       </div>
