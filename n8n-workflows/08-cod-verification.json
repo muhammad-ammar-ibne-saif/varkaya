@@ -1,0 +1,241 @@
+{
+  "name": "Varkaya - COD Verification Follow-up",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "varkaya-order",
+        "options": {}
+      },
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Same webhook as workflow #7. Filters to COD orders only."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.paymentMethod }}",
+              "value2": "cod",
+              "operation": "equals"
+            }
+          ]
+        }
+      },
+      "name": "Is COD?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "hours"
+      },
+      "name": "Wait 1 Hour",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        650,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "verifyMessage",
+              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \", confirming your COD order #\" + $json.orderNumber + \" for Rs. \" + $json.total + \". Reply YES to confirm or CANCEL to cancel.\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Verification",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        850,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Send verification message to customer via WhatsApp"
+      },
+      "name": "WhatsApp Verify",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        250
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    },
+    {
+      "parameters": {
+        "amount": 24,
+        "unit": "hours"
+      },
+      "name": "Wait 24 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1250,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/\" + $json.orderId + \"/status\"}}",
+        "method": "PUT",
+        "body": {
+          "status": "needs_verification"
+        },
+        "options": {}
+      },
+      "name": "Flag Unconfirmed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1450,
+        250
+      ],
+      "notes": "Flags order as needs_verification if no response after 24h"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "adminNotice",
+              "value": "={{\"⚠️ COD order #\" + $json.orderNumber + \" from \" + $json.customerName + \" (Rs. \" + $json.total + \") unconfirmed after 24h. Needs manual verification.\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Admin Notice",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1650,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Notify admin about unconfirmed COD order"
+      },
+      "name": "Admin Alert",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1850,
+        250
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    }
+  ],
+  "connections": {
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "Is COD?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is COD?": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 Hour",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Wait 1 Hour": {
+      "main": [
+        [
+          {
+            "node": "Format Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Verification": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Verify": {
+      "main": [
+        [
+          {
+            "node": "Wait 24 Hours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 24 Hours": {
+      "main": [
+        [
+          {
+            "node": "Flag Unconfirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag Unconfirmed": {
+      "main": [
+        [
+          {
+            "node": "Format Admin Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Admin Notice": {
+      "main": [
+        [
+          {
+            "node": "Admin Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

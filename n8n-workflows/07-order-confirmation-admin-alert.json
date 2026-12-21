@@ -1,0 +1,237 @@
+{
+  "name": "Varkaya - Order Confirmation + Admin Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "varkaya-order",
+        "options": {}
+      },
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Triggered by checkout.ts after order creation.\nReceives: orderNumber, customerName, customerEmail, customerPhone, items, total, paymentMethod, shippingAddress"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "outputIndex": 0,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.paymentMethod }}",
+                    "rightValue": "cod",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputIndex": 1,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.paymentMethod }}",
+                    "rightValue": "cod",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEquals"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "name": "Payment Method",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "customerMessage",
+              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \"! Your order #\" + $json.orderNumber + \" has been confirmed. Pay Rs. \" + $json.total + \" on delivery. JazakAllah for shopping with Varkaya!\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "COD Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        650,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "customerMessage",
+              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \"! Order #\" + $json.orderNumber + \" received. Please send Rs. \" + $json.total + \" to our \" + $json.paymentMethod + \" account. Use reference: \" + $json.orderNumber}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "JazzCash/EasyPaisa Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        650,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Send customerMessage to customer via WhatsApp Business API"
+      },
+      "name": "WhatsApp Customer",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "notes": "Replace with WhatsApp Business API node. Use $json.customerPhone as recipient and $json.customerMessage as body."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "adminAlert",
+              "value": "={{\"🛒 New Order #\" + $json.orderNumber + \"\\nCustomer: \" + $json.customerName + \"\\nTotal: Rs. \" + $json.total + \"\\nPayment: \" + $json.paymentMethod.toUpperCase() + \"\\nPhone: \" + ($json.customerPhone || 'N/A')}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Admin Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        450,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Send admin alert via WhatsApp + Telegram"
+      },
+      "name": "Admin WhatsApp/Telegram",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        700,
+        550
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/inventory/variant/\" + $json.variantId}}",
+        "method": "PUT",
+        "body": {
+          "stock": "={{ $json.currentStock - $json.quantity }}"
+        }
+      },
+      "name": "Decrement Stock",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        700,
+        700
+      ],
+      "notes": "Optional: Replace with HTTP Request node to decrement stock per variant. Loop over $json.items for each ordered variant."
+    }
+  ],
+  "connections": {
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "Payment Method",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Format Admin Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Method": {
+      "main": [
+        [
+          {
+            "node": "COD Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "JazzCash/EasyPaisa Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "COD Message": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JazzCash/EasyPaisa Message": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Admin Alert": {
+      "main": [
+        [
+          {
+            "node": "Admin WhatsApp/Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

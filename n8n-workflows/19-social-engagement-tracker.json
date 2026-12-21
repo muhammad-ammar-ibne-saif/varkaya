@@ -1,0 +1,202 @@
+{
+  "name": "Varkaya - Social Media Engagement & Analytics Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 22 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Daily 10pm",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Runs daily at 10pm PKT — after all posts for the day, pulls engagement data."
+    },
+    {
+      "parameters": {
+        "note": "Get Instagram account insights"
+      },
+      "name": "IG Insights",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        100
+      ],
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/insights\nParams: { metric: 'impressions,reach,profile_views,follower_count,website_clicks', period: 'day', access_token }\n\nAlso fetch recent media insights:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/media?fields=id,like_count,comments_count,insights.metric(impressions,reach,saved)"
+    },
+    {
+      "parameters": {
+        "note": "Get Facebook Page insights"
+      },
+      "name": "FB Insights",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/insights\nParams: { metric: 'page_impressions,page_engaged_users,page_fans,page_views_total,page_actions_post_reactions_total', period: 'day', access_token }"
+    },
+    {
+      "parameters": {
+        "note": "Get WhatsApp Business metrics"
+      },
+      "name": "WA Analytics",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        500
+      ],
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{waba-id}/analytics\nParams: { start: today_start_epoch, end: today_end_epoch, granularity: 'DAY', product_type: 'NOTIFICATION_MESSAGES' }\n\nMetrics: messages sent, delivered, read, conversations opened"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "dailyEngagement",
+              "value": "={{\"📱 DAILY SOCIAL REPORT — \" + new Date().toLocaleDateString('en-PK') + \"\\n\\n📸 INSTAGRAM:\\n• Reach: \" + ($json.igReach || 'N/A') + \"\\n• Impressions: \" + ($json.igImpressions || 'N/A') + \"\\n• Profile Views: \" + ($json.igProfileViews || 'N/A') + \"\\n• Website Clicks: \" + ($json.igWebClicks || 'N/A') + \"\\n\\n📘 FACEBOOK:\\n• Page Views: \" + ($json.fbViews || 'N/A') + \"\\n• Engaged Users: \" + ($json.fbEngaged || 'N/A') + \"\\n• Page Fans: \" + ($json.fbFans || 'N/A') + \"\\n\\n💬 WHATSAPP:\\n• Messages Sent: \" + ($json.waSent || 'N/A') + \"\\n• Delivered: \" + ($json.waDelivered || 'N/A') + \"\\n• Read: \" + ($json.waRead || 'N/A')}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Engagement",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/webhook/finance\"}}",
+        "method": "POST",
+        "options": {}
+      },
+      "name": "Log to Finance",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        150
+      ],
+      "notes": "Replace with HTTP Request. Log social media reach/engagement metrics for correlation with sales data in the finance dashboard."
+    },
+    {
+      "parameters": {
+        "note": "Send daily engagement summary"
+      },
+      "name": "Send Summary",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        300
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"social\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    },
+    {
+      "parameters": {
+        "note": "Track engagement trends in Google Sheets"
+      },
+      "name": "Log to Sheets",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        450
+      ],
+      "notes": "Replace with Google Sheets node. Daily row with all metrics for trend analysis."
+    }
+  ],
+  "connections": {
+    "Daily 10pm": {
+      "main": [
+        [
+          {
+            "node": "IG Insights",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "FB Insights",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "WA Analytics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Insights": {
+      "main": [
+        [
+          {
+            "node": "Format Engagement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB Insights": {
+      "main": [
+        [
+          {
+            "node": "Format Engagement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WA Analytics": {
+      "main": [
+        [
+          {
+            "node": "Format Engagement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Engagement": {
+      "main": [
+        [
+          {
+            "node": "Log to Finance",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Summary",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

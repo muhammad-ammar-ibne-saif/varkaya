@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import { useAuth } from "./auth-context";
 
 export interface CartItem {
   productId: string;
@@ -33,11 +34,15 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | null>(null);
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [miniCartOpen, setMiniCartOpen] = useState(false);
   const [miniWishlistOpen, setMiniWishlistOpen] = useState(false);
+  const { token } = useAuth();
+  const prevToken = useRef<string | null>(null);
 
   useEffect(() => {
     const stored = localStorage.getItem("varkaya-cart");
@@ -52,6 +57,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
       localStorage.setItem("varkaya-cart", JSON.stringify(items));
     }
   }, [items, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (token && !prevToken.current) {
+      fetch(`${API_URL}/api/cart/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ items }),
+      }).catch(() => {});
+    }
+    prevToken.current = token;
+  }, [token, loaded]);
 
   const addItem = useCallback((item: Omit<CartItem, "quantity">) => {
     setItems((prev) => {

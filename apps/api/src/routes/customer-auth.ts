@@ -4,6 +4,7 @@ import { hash, compare } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { sendWelcomeEmail } from "../lib/email";
+import { fireN8nWebhook } from "../lib/n8n";
 
 const JWT_SECRET = process.env.JWT_SECRET || "change-me-in-production";
 
@@ -62,6 +63,14 @@ customerAuthRouter.post("/register", async (req, res) => {
   const token = jwt.sign({ id: customer.id, type: "customer" }, JWT_SECRET, { expiresIn: "7d" });
 
   sendWelcomeEmail(customer.email, customer.name).catch((err) => console.error("Failed to send welcome email:", err));
+
+  fireN8nWebhook("varkaya-customer-registered", {
+    customerId: customer.id,
+    name: customer.name,
+    email: customer.email,
+    phone: customer.phone,
+    registeredAt: customer.createdAt,
+  }).catch(() => {});
 
   res.status(201).json({
     token,

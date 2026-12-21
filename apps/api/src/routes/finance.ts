@@ -260,6 +260,175 @@ financeRouter.get("/reports", async (req, res) => {
   }
 });
 
+// Breakthrough / break-even analysis
+financeRouter.get("/breakthrough", async (req, res) => {
+  try {
+    const { months: monthsParam = "12" } = req.query;
+    const lookback = Math.min(Number(monthsParam), 24);
+    const now = new Date();
+
+    const allReports = await prisma.financeReport.findMany({
+      orderBy: [{ year: "asc" }, { month: "asc" }],
+    });
+
+    // Cumulative all-time stats
+    const [allTimeRevenue, allTimeExpenses, allTimeOrders] = await Promise.all([
+      prisma.order.aggregate({ _sum: { total: true } }),
+      prisma.expense.aggregate({ _sum: { amount: true } }),
+      prisma.order.count(),
+    ]);
+
+    const cumRevenue = Number(allTimeRevenue._sum.total || 0);
+    const cumExpenses = Number(allTimeExpenses._sum.amount || 0);
+    const cumProfit = cumRevenue - cumExpenses;
+
+    // Monthly data for chart
+    const monthlyData: { month: number; year: number; revenue: number; expenses: number; profit: number; cumRevenue: number; cumExpenses: number; cumProfit: number; orders: number }[] = [];
+    let runningRevenue = 0;
+    let runningExpenses = 0;
+
+    for (let i = lookback - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const m = d.getMonth() + 1;
+      const y = d.getFullYear();
+      const mStart = new Date(y, m - 1, 1);
+      const mEnd = new Date(y, m, 0, 23, 59, 59);
+
+      const report = allReports.find((r) => r.month === m && r.year === y);
+      let rev: number, exp: number, orders: number;
+
+      if (report) {
+        rev = Number(report.totalRevenue);
+        exp = Number(report.totalExpense);
+        orders = report.totalOrders;
+      } else {
+        const [mOrders, mExpenses] = await Promise.all([
+          prisma.order.aggregate({ where: { createdAt: { gte: mStart, lte: mEnd } }, _sum: { total: true }, _count: true }),
+          prisma.expense.aggregate({ where: { date: { gte: mStart, lte: mEnd } }, _sum: { amount: true } }),
+        ]);
+        rev = Number(mOrders._sum.total || 0);
+        exp = Number(mExpenses._sum.amount || 0);
+        orders = mOrders._count;
+      }
+
+      runningRevenue += rev;
+      runningExpenses += exp;
+
+      monthlyData.push({
+        month: m, year: y, revenue: rev, expenses: exp, profit: rev - exp,
+        cumRevenue: runningRevenue, cumExpenses: runningExpenses, cumProfit: runningRevenue - runningExpenses,
+        orders,
+      });
+    }
+
+    // Break-even calculation
+    const avgMonthlyRevenue = monthlyData.length ? monthlyData.reduce((s, m) => s + m.revenue, 0) / monthlyData.length : 0;
+    const avgMonthlyExpenses = monthlyData.length ? monthlyData.reduce((s, m) => s + m.expenses, 0) / monthlyData.length : 0;
+    const avgMonthlyProfit = avgMonthlyRevenue - avgMonthlyExpenses;
+    const breakEvenReached = cumProfit >= 0;
+    const monthsToBreakEven = !breakEvenReached && avgMonthlyProfit > 0 ? Math.ceil(Math.abs(cumProfit) / avgMonthlyProfit) : 0;
+
+    // Growth rates (current vs previous month)
+    const current = monthlyData[monthlyData.length - 1];
+    const previous = monthlyData.length > 1 ? monthlyData[monthlyData.length - 2] : null;
+    const revenueGrowth = previous && previous.revenue > 0 ? ((current.revenue - previous.revenue) / previous.revenue * 100) : 0;
+    const orderGrowth = previous && previous.orders > 0 ? ((current.orders - previous.orders) / previous.orders * 100) : 0;
+
+    // ROAS (Return on Ad Spend)
+    const currentMonth = now.getMonth() + 1;
+    const currentYear = now.getFullYear();
+    const mStart = new Date(currentYear, currentMonth - 1, 1);
+    const mEnd = new Date(currentYear, currentMonth, 0, 23, 59, 59);
+    const adSpend = await prisma.expense.aggregate({
+      where: { date: { gte: mStart, lte: mEnd }, category: "advertising" },
+      _sum: { amount: true },
+    });
+    const currentAdSpend = Number(adSpend._sum.amount || 0);
+    const roas = currentAdSpend > 0 ? (current.revenue / currentAdSpend) : 0;
+
+    // Average order value
+    const avgOrderValue = current.orders > 0 ? current.revenue / current.orders : 0;
+
+    // Profit margin trend
+    const profitMargins = monthlyData.map((m) => ({
+      month: m.month, year: m.year,
+      margin: m.revenue > 0 ? ((m.profit / m.revenue) * 100) : 0,
+    }));
+
+    res.json({
+      cumulative: { revenue: cumRevenue, expenses: cumExpenses, profit: cumProfit, orders: allTimeOrders },
+      breakEven: { reached: breakEvenReached, monthsToBreakEven, avgMonthlyProfit },
+      growth: { revenueGrowth: Math.round(revenueGrowth * 10) / 10, orderGrowth: Math.round(orderGrowth * 10) / 10 },
+      roas: Math.round(roas * 100) / 100,
+      avgOrderValue: Math.round(avgOrderValue),
+      currentAdSpend,
+      profitMargins,
+      monthlyData,
+    });
+  } catch (err) {
+    console.error("Breakthrough analysis error:", err);
+    res.status(500).json({ error: "Failed to generate breakthrough analysis" });
+  }
+});
+
+// Auto-generate monthly report (called by n8n on 1st of each month)
+financeRouter.post("/reports/auto-generate", async (_req, res) => {
+  try {
+    const now = new Date();
+    const prevMonth = now.getMonth() === 0 ? 12 : now.getMonth();
+    const prevYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+    const mStart = new Date(prevYear, prevMonth - 1, 1);
+    const mEnd = new Date(prevYear, prevMonth, 0, 23, 59, 59);
+
+    const [orders, expenses, adExpenses] = await Promise.all([
+      prisma.order.aggregate({
+        where: { createdAt: { gte: mStart, lte: mEnd } },
+        _sum: { total: true, discount: true, shippingCost: true },
+        _count: true,
+      }),
+      prisma.expense.aggregate({ where: { date: { gte: mStart, lte: mEnd } }, _sum: { amount: true } }),
+      prisma.expense.aggregate({ where: { date: { gte: mStart, lte: mEnd }, category: "advertising" }, _sum: { amount: true } }),
+    ]);
+
+    const totalRevenue = Number(orders._sum.total || 0);
+    const totalExpense = Number(expenses._sum.amount || 0);
+    const adSpend = Number(adExpenses._sum.amount || 0);
+
+    const expenseBreakdown = await prisma.expense.groupBy({
+      by: ["category"],
+      where: { date: { gte: mStart, lte: mEnd } },
+      _sum: { amount: true },
+    });
+
+    const report = await prisma.financeReport.upsert({
+      where: { month_year: { month: prevMonth, year: prevYear } },
+      update: {
+        totalRevenue, totalExpense, totalOrders: orders._count, adSpend,
+        profit: totalRevenue - totalExpense,
+        breakdown: {
+          discounts: Number(orders._sum.discount || 0),
+          shipping: Number(orders._sum.shippingCost || 0),
+          categories: expenseBreakdown.map((e: { category: string; _sum: { amount: unknown } }) => ({ category: e.category, amount: Number(e._sum.amount || 0) })),
+        },
+      },
+      create: {
+        month: prevMonth, year: prevYear, totalRevenue, totalExpense,
+        totalOrders: orders._count, adSpend, profit: totalRevenue - totalExpense,
+        breakdown: {
+          discounts: Number(orders._sum.discount || 0),
+          shipping: Number(orders._sum.shippingCost || 0),
+          categories: expenseBreakdown.map((e: { category: string; _sum: { amount: unknown } }) => ({ category: e.category, amount: Number(e._sum.amount || 0) })),
+        },
+      },
+    });
+
+    res.json({ report, message: `Report generated for ${prevMonth}/${prevYear}` });
+  } catch (err) {
+    console.error("Auto-generate report error:", err);
+    res.status(500).json({ error: "Failed to auto-generate report" });
+  }
+});
+
 // Webhook endpoint for n8n to push expenses
 financeRouter.post("/webhook/expense", async (req, res) => {
   try {

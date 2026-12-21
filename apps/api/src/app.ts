@@ -12,6 +12,8 @@ import { aiRouter } from "./routes/ai";
 import { inventoryRouter } from "./routes/inventory";
 import { analyticsRouter } from "./routes/analytics";
 import { financeRouter } from "./routes/finance";
+import { cartRouter } from "./routes/cart";
+import { notificationsRouter } from "./routes/notifications";
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
@@ -38,6 +40,7 @@ app.use("/api/customer", customerAuthRouter);
 
 // Checkout & customer routes (public + authenticated)
 app.use("/api/checkout", checkoutRouter);
+app.use("/api/cart", cartRouter);
 
 // AI routes (public)
 app.use("/api/ai", aiRouter);
@@ -52,8 +55,11 @@ app.use("/api/admin/inventory", authMiddleware, inventoryRouter);
 app.use("/api/admin/analytics", authMiddleware, analyticsRouter);
 app.use("/api/admin/finance", authMiddleware, financeRouter);
 
-// n8n webhook (uses API key instead of JWT)
+app.use("/api/admin/notifications", authMiddleware, notificationsRouter);
+
+// n8n webhooks (no JWT, used by automation)
 app.use("/api/webhook/finance", financeRouter);
+app.use("/api/webhook/notifications", notificationsRouter);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });

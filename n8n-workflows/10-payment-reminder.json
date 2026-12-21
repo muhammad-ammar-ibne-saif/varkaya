@@ -1,0 +1,273 @@
+{
+  "name": "Varkaya - Payment Reminder (JazzCash/EasyPaisa)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "name": "Every 2 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Runs every 2 hours during business hours. Add a time-of-day filter (9am-9pm PKT) if needed."
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/pending-payments\"}}",
+        "authentication": "genericCredentialType",
+        "options": {}
+      },
+      "name": "Get Pending Payments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        450,
+        300
+      ],
+      "notes": "Fetches orders with pending JazzCash/EasyPaisa payments. Returns ageHours for each."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "outputIndex": 0,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ageHours }}",
+                    "rightValue": 6,
+                    "operator": {
+                      "type": "number",
+                      "operation": "smallerEqual"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputIndex": 1,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ageHours }}",
+                    "rightValue": 24,
+                    "operator": {
+                      "type": "number",
+                      "operation": "smallerEqual"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputIndex": 2,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ageHours }}",
+                    "rightValue": 24,
+                    "operator": {
+                      "type": "number",
+                      "operation": "larger"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "name": "Age Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "message",
+              "value": "={{\"Assalam o Alaikum! Gentle reminder — please send Rs. \" + $json.total + \" via \" + $json.paymentMethod + \" to complete order #\" + $json.orderNumber + \". Reference: \" + $json.orderNumber}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Gentle Reminder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "message",
+              "value": "={{\"Assalam o Alaikum! Your order #\" + $json.orderNumber + \" (Rs. \" + $json.total + \") will be cancelled if payment is not received soon. Please send via \" + $json.paymentMethod + \" using reference: \" + $json.orderNumber}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Urgent Reminder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/\" + $json.id + \"/status\"}}",
+        "method": "PUT",
+        "body": {
+          "status": "cancelled"
+        },
+        "options": {}
+      },
+      "name": "Auto Cancel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        450
+      ],
+      "notes": "Auto-cancels orders unpaid after 24h"
+    },
+    {
+      "parameters": {
+        "note": "Send reminder message via WhatsApp"
+      },
+      "name": "WhatsApp Remind",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1150,
+        200
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "cancelMsg",
+              "value": "={{\"Your order #\" + $json.orderNumber + \" has been cancelled due to non-payment. If this was a mistake, please place a new order at varkaya.com\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Cancel Notice",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        450
+      ]
+    }
+  ],
+  "connections": {
+    "Every 2 Hours": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Payments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Payments": {
+      "main": [
+        [
+          {
+            "node": "Age Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Age Router": {
+      "main": [
+        [
+          {
+            "node": "Gentle Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Urgent Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auto Cancel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gentle Reminder": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Remind",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent Reminder": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Remind",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto Cancel": {
+      "main": [
+        [
+          {
+            "node": "Cancel Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

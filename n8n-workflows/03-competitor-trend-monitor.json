@@ -1,81 +1,182 @@
 {
-  "name": "Varkaya - Competitor & Trend Monitor",
+  "name": "Varkaya - Competitor & Pakistan Market Monitor",
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 24 }] } },
-      "name": "Daily Check",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "name": "Weekly Monday 8am",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Runs weekly on Monday at 8am PKT"
     },
     {
       "parameters": {
-        "url": "https://trends.google.com/trends/api/dailytrends?hl=en&tz=-300&geo=PK",
-        "note": "Google Trends for Pakistan - fashion related"
+        "note": "Monitor competitor Instagram profiles"
       },
-      "name": "Google Trends PK",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [450, 150]
-    },
-    {
-      "parameters": {
-        "url": "https://trends.google.com/trends/api/explore?hl=en&tz=-300&req={\"comparisonItem\":[{\"keyword\":\"women formal wear pakistan\",\"geo\":\"PK\",\"time\":\"today 3-m\"},{\"keyword\":\"pant suit women\",\"geo\":\"PK\",\"time\":\"today 3-m\"},{\"keyword\":\"office wear women\",\"geo\":\"PK\",\"time\":\"today 3-m\"}]}",
-        "note": "Track your niche keywords"
-      },
-      "name": "Niche Keyword Trends",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [450, 350]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "name": "competitors",
-              "value": "Pakistani competitors to monitor:\n\n1. Sapphire (sapphireonline.pk) - mainstream women's fashion\n2. Khaadi (khaadi.com) - ethnic + western fusion\n3. Limelight (limelight.pk) - affordable formal\n4. Bonanza Satrangi - wide range\n5. Gul Ahmed (gulahmedshop.com) - premium fabric\n\nGlobal formal wear trends:\n1. ZARA formal section\n2. H&M conscious collection\n3. Mango office wear\n\nAdd RSS feed nodes or web scraping for each competitor's new arrivals page.\nUse AI to summarize trends weekly.",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "name": "Competitor List",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [450, 550]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "name": "report",
-              "value": "={{\"📊 Weekly Trend Report - \" + new Date().toLocaleDateString('en-PK') + \"\\n\\n\" + \"Google Trends: \" + JSON.stringify($json) + \"\\n\\nCompetitor moves: (add RSS/scraping results here)\"}}",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "name": "Build Report",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [700, 300]
-    },
-    {
-      "parameters": { "note": "Send report via:\n1. Email (SMTP node)\n2. WhatsApp (Business API)\n3. Slack/Discord webhook\n4. Push to your admin panel via /api/webhook/finance" },
-      "name": "Send Report",
+      "name": "Competitor IG Monitor",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [900, 300],
-      "notes": "Connect your preferred notification channel"
+      "position": [
+        500,
+        100
+      ],
+      "notes": "Replace with HTTP Request nodes to scrape/monitor Pakistani fashion competitors:\n\nTier 1 (Direct competitors - premium ethnic/designer wear):\n1. Khaadi - khaadi.com / @khaaborebykhaadi\n2. Sapphire - sapphireonline.pk / @sapphirepakistan\n3. Alkaram Studio - alkaram.pk / @alkaramstudio\n4. Maria B - mariab.pk / @mariaborig\n\nTier 2 (Broader market):\n5. Gul Ahmed - gulahmedshop.com\n6. J. / Junaid Jamshed - junaidjamshed.com\n7. Cross Stitch - crossstitch.pk\n8. Ethnic by Outfitters - outfitters.com.pk\n9. Limelight - limelight.pk\n10. Bonanza Satrangi - bonanzasatrangi.com\n\nTrack: new collections, pricing, sale events, ad campaigns, engagement rates.\nUse Apify Instagram Scraper or Meta Graph API (for public business accounts)."
+    },
+    {
+      "parameters": {
+        "note": "Check competitor website changes and pricing"
+      },
+      "name": "Price & Collection Watch",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "notes": "Replace with HTTP Request + HTML Extract nodes:\n- Scrape new arrivals pages for each competitor\n- Compare price ranges for similar product categories\n- Detect sale announcements and discount percentages\n- Track free delivery thresholds\n- Monitor their payment method offerings\n\nStore results in Google Sheets for week-over-week comparison."
+    },
+    {
+      "parameters": {
+        "note": "Monitor Pakistan e-commerce and fashion trends"
+      },
+      "name": "PK Market Trends",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        500
+      ],
+      "notes": "Replace with HTTP Request nodes:\n\n1. Google Trends API for Pakistan:\n   - 'pakistani dresses online', 'lawn collection 2027'\n   - 'eid dresses', 'wedding collection pakistan'\n   - Regional interest breakdown (Punjab, Sindh, KPK)\n\n2. Social listening:\n   - #PakistaniFashion #LawnCollection trending posts\n   - Twitter/X Pakistan fashion conversations\n   - TikTok trending fashion sounds/hashtags in PK\n\n3. Daraz.pk / other marketplaces:\n   - Best sellers in women's fashion\n   - Price trends"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "weeklyReport",
+              "value": "={{\"📊 WEEKLY MARKET INTEL — \" + new Date().toLocaleDateString('en-PK') + \"\\n\\n🏪 COMPETITOR HIGHLIGHTS:\\n\" + ($json.competitors || '• Check competitor dashboards') + \"\\n\\n📈 TRENDING IN PAKISTAN:\\n\" + ($json.trends || '• Monitor Google Trends dashboard') + \"\\n\\n💰 PRICING INTEL:\\n\" + ($json.pricing || '• Review competitor price sheets') + \"\\n\\n💡 ACTION ITEMS:\\n• Review any new competitor collections\\n• Check if our pricing is competitive\\n• Plan content around trending topics\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Intel Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Send weekly intel to admin"
+      },
+      "name": "Admin Intel",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        250
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    },
+    {
+      "parameters": {
+        "note": "Archive intel in Google Sheets"
+      },
+      "name": "Archive to Sheets",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        400
+      ],
+      "notes": "Replace with Google Sheets node. Append weekly data for historical tracking."
     }
   ],
   "connections": {
-    "Daily Check": { "main": [[{ "node": "Google Trends PK", "type": "main", "index": 0 }, { "node": "Niche Keyword Trends", "type": "main", "index": 0 }, { "node": "Competitor List", "type": "main", "index": 0 }]] },
-    "Google Trends PK": { "main": [[{ "node": "Build Report", "type": "main", "index": 0 }]] },
-    "Niche Keyword Trends": { "main": [[{ "node": "Build Report", "type": "main", "index": 0 }]] },
-    "Competitor List": { "main": [[{ "node": "Build Report", "type": "main", "index": 0 }]] },
-    "Build Report": { "main": [[{ "node": "Send Report", "type": "main", "index": 0 }]] }
+    "Weekly Monday 8am": {
+      "main": [
+        [
+          {
+            "node": "Competitor IG Monitor",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Price & Collection Watch",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "PK Market Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Competitor IG Monitor": {
+      "main": [
+        [
+          {
+            "node": "Format Intel Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price & Collection Watch": {
+      "main": [
+        [
+          {
+            "node": "Format Intel Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PK Market Trends": {
+      "main": [
+        [
+          {
+            "node": "Format Intel Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Intel Report": {
+      "main": [
+        [
+          {
+            "node": "Admin Intel",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Archive to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   }
 }

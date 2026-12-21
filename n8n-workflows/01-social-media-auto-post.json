@@ -1,75 +1,152 @@
 {
-  "name": "Varkaya - Auto Post to Social Media",
+  "name": "Varkaya - Social Media Auto Post (Instagram + Facebook + WhatsApp)",
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] } },
-      "name": "Schedule Trigger",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10,14,19 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Post Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Posts at 10am, 2pm, 7pm PKT daily. Adjust times for best engagement."
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL || 'https://varkayaapi-production.up.railway.app'}}/api/products?status=active&limit=1&sort=random",
+        "url": "={{$env.VARKAYA_API_URL + \"/api/products?status=published&sort=newest&limit=5\"}}",
         "options": {}
       },
-      "name": "Fetch Random Product",
+      "name": "Get Latest Products",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [450, 300]
-    },
-    {
-      "parameters": {
-        "conditions": { "boolean": [{ "value1": "={{$json.products.length > 0}}", "value2": true }] }
-      },
-      "name": "Has Products?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [650, 300]
+      "position": [
+        450,
+        300
+      ]
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
-            { "name": "caption", "value": "={{\"✨ \" + $json.products[0].name + \"\\n\\n\" + ($json.products[0].description || 'Premium formal wear for the modern woman') + \"\\n\\nRs. \" + $json.products[0].price + \"\\n\\n🛒 Shop now: https://www.varkaya.com/products/\" + $json.products[0].slug + \"\\n\\n#Varkaya #WomensFormalWear #PakistaniFashion #OfficeDressing #PowerDressing #LuxuryFashion #FormalWear #PantSuit #WomenEmpowerment\"}}", "type": "string" },
-            { "name": "imageUrl", "value": "={{$json.products[0].images && $json.products[0].images[0] ? $json.products[0].images[0].url : ''}}", "type": "string" }
+            {
+              "name": "caption",
+              "value": "={{\"✨ \" + $json.products[0].name + \"\\n\\n\" + ($json.products[0].description || 'Explore our latest collection') + \"\\n\\n💰 Rs. \" + $json.products[0].price + ($json.products[0].compareAtPrice ? ' (was Rs. ' + $json.products[0].compareAtPrice + ')' : '') + \"\\n\\n🛒 Shop now: https://varkaya.com/products/\" + $json.products[0].slug + \"\\n\\n#Varkaya #PakistaniFashion #DesignerWear #EthnicFashion #OnlineShopping #PakistaniDresses\"}}",
+              "type": "string"
+            },
+            {
+              "name": "imageUrl",
+              "value": "={{$json.products[0].images && $json.products[0].images[0] ? $json.products[0].images[0].url : ''}}",
+              "type": "string"
+            },
+            {
+              "name": "productName",
+              "value": "={{$json.products[0].name}}",
+              "type": "string"
+            }
           ]
         }
       },
       "name": "Format Post",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [850, 200]
+      "position": [
+        650,
+        300
+      ]
     },
     {
-      "parameters": { "content": "={{$json.caption}}", "note": "Connect your Meta Business account credentials here.\n\nSteps:\n1. Go to developers.facebook.com\n2. Create an app → Business type\n3. Add Instagram Graph API & Pages API\n4. Get Page Access Token\n5. Use the token in n8n Facebook credentials" },
-      "name": "Post to Facebook Page",
+      "parameters": {
+        "note": "Post image + caption to Instagram via Meta Graph API"
+      },
+      "name": "Instagram Post",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1050, 100],
-      "notes": "Replace with Facebook node after connecting Meta Business API credentials"
+      "position": [
+        900,
+        150
+      ],
+      "notes": "Replace with 2 HTTP Request nodes chained:\n1. POST https://graph.facebook.com/v18.0/{ig-user-id}/media\n   Body: { image_url, caption, access_token }\n2. POST https://graph.facebook.com/v18.0/{ig-user-id}/media_publish\n   Body: { creation_id: step1.id, access_token }\n\nRequires: Instagram Business Account linked to Facebook Page + Meta App with instagram_basic, instagram_content_publish scopes + Long-lived Page Access Token"
     },
     {
-      "parameters": { "content": "={{$json.caption}}", "note": "Connect your Instagram Business account.\n\nSteps:\n1. Same Meta Business app as Facebook\n2. Add Instagram Graph API product\n3. Connect Instagram Business account to Facebook Page\n4. Use Page Access Token for Instagram API\n5. Instagram requires image_url for posts" },
-      "name": "Post to Instagram",
+      "parameters": {
+        "note": "Post to Facebook Page via Graph API"
+      },
+      "name": "Facebook Post",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1050, 300],
-      "notes": "Replace with HTTP Request node for Instagram Graph API after setup"
+      "position": [
+        900,
+        300
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST https://graph.facebook.com/v18.0/{page-id}/photos\nBody: { url: imageUrl, message: caption, access_token }\n\nRequires: Facebook Page Access Token with pages_manage_posts permission"
     },
     {
-      "parameters": { "content": "={{$json.caption}}", "note": "WhatsApp Business API Setup:\n1. In Meta Business app, add WhatsApp product\n2. Add phone number & verify\n3. Create message templates (need approval)\n4. Use WhatsApp Cloud API credentials\n5. Can send to WhatsApp Status via API" },
-      "name": "Post to WhatsApp Status",
+      "parameters": {
+        "note": "Send product to WhatsApp broadcast / update status"
+      },
+      "name": "WhatsApp Broadcast",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1050, 500],
-      "notes": "Replace with WhatsApp Business API node after setup"
+      "position": [
+        900,
+        450
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
     }
   ],
   "connections": {
-    "Schedule Trigger": { "main": [[{ "node": "Fetch Random Product", "type": "main", "index": 0 }]] },
-    "Fetch Random Product": { "main": [[{ "node": "Has Products?", "type": "main", "index": 0 }]] },
-    "Has Products?": { "main": [[{ "node": "Format Post", "type": "main", "index": 0 }]] },
-    "Format Post": { "main": [[{ "node": "Post to Facebook Page", "type": "main", "index": 0 }, { "node": "Post to Instagram", "type": "main", "index": 0 }, { "node": "Post to WhatsApp Status", "type": "main", "index": 0 }]] }
+    "Post Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Latest Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Latest Products": {
+      "main": [
+        [
+          {
+            "node": "Format Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Post": {
+      "main": [
+        [
+          {
+            "node": "Instagram Post",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Facebook Post",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "WhatsApp Broadcast",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   }
 }

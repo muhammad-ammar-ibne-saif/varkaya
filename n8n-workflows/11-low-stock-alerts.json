@@ -1,0 +1,140 @@
+{
+  "name": "Varkaya - Low Stock Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Daily 9am PKT",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Runs daily at 9:00 AM PKT. Set timezone to Asia/Karachi in n8n settings."
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/inventory/alerts\"}}",
+        "authentication": "genericCredentialType",
+        "options": {}
+      },
+      "name": "Get Low Stock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        450,
+        300
+      ],
+      "notes": "Fetches products with stock ≤ 5 from existing inventory/alerts endpoint."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.length }}",
+              "value2": 0,
+              "operation": "larger"
+            }
+          ]
+        }
+      },
+      "name": "Has Results?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "summary",
+              "value": "={{\"📦 Low Stock Alert\\n\\n\" + $json.map(p => p.name + \": \" + p.variants.map(v => (v.size || '') + (v.color ? ' ' + v.color : '') + ' → ' + v.stock + ' left').join(', ')).join('\\n')}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Format Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        850,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Send low stock summary to admin via WhatsApp + email"
+      },
+      "name": "Admin Notify",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        250
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    }
+  ],
+  "connections": {
+    "Daily 9am PKT": {
+      "main": [
+        [
+          {
+            "node": "Get Low Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Low Stock": {
+      "main": [
+        [
+          {
+            "node": "Has Results?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Results?": {
+      "main": [
+        [
+          {
+            "node": "Format Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Summary": {
+      "main": [
+        [
+          {
+            "node": "Admin Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

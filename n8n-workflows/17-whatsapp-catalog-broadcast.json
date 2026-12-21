@@ -1,0 +1,252 @@
+{
+  "name": "Varkaya - WhatsApp Catalog & Broadcast Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 11 * * 1,4"
+            }
+          ]
+        }
+      },
+      "name": "Mon & Thu 11am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Sends WhatsApp broadcasts on Monday and Thursday at 11am PKT (peak engagement)"
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/products?status=published&sort=newest&limit=5\"}}",
+        "options": {}
+      },
+      "name": "Get Featured Products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        450,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/products?onSale=true&limit=3\"}}",
+        "options": {}
+      },
+      "name": "Get Sale Items",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        450,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "outputIndex": 0,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ new Date().getDay() }}",
+                    "rightValue": "1",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputIndex": 1,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ new Date().getDay() }}",
+                    "rightValue": "4",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "name": "Day Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "broadcastMessage",
+              "value": "={{\"Assalamualaikum! 🤍\\n\\n🆕 *New This Week at Varkaya*\\n\\n\" + ($json.products ? $json.products.slice(0,3).map((p,i) => (i+1) + '. ' + p.name + ' — Rs. ' + p.price).join('\\n') : 'Check our latest collection!') + \"\\n\\n🛒 Shop: varkaya.com\\n📱 Reply to this message to order!\\n\\nFree delivery on orders above Rs. 3,000\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Monday: New Arrivals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        950,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "broadcastMessage",
+              "value": "={{\"Assalamualaikum! 🤍\\n\\n🔥 *Weekend Deals at Varkaya*\\n\\n\" + ($json.saleItems ? $json.saleItems.map((p,i) => '⭐ ' + p.name + ' — Rs. ' + p.price + ' (Save ' + (p.compareAtPrice ? (p.compareAtPrice - p.price) : 0) + ')').join('\\n') : 'Special discounts this weekend!') + \"\\n\\n⏰ Limited stock — order now!\\n🛒 varkaya.com\\n💳 COD | JazzCash | EasyPaisa\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Thursday: Weekend Deals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        950,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Send WhatsApp template message to broadcast list"
+      },
+      "name": "WhatsApp Broadcast",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        300
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST https://graph.facebook.com/v18.0/{phone-number-id}/messages\n\nFor each opted-in customer:\n{\n  messaging_product: 'whatsapp',\n  to: customer.phone,\n  type: 'template',\n  template: {\n    name: 'weekly_catalog',\n    language: { code: 'en' },\n    components: [{ type: 'body', parameters: [{ type: 'text', text: broadcastMessage }] }]\n  }\n}\n\nIMPORTANT: Template messages must be pre-approved in Meta Business Suite.\nAlternative: Use interactive list messages for product catalogs."
+    },
+    {
+      "parameters": {
+        "note": "Update WhatsApp status with catalog"
+      },
+      "name": "Update WA Status",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        500
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    }
+  ],
+  "connections": {
+    "Mon & Thu 11am": {
+      "main": [
+        [
+          {
+            "node": "Get Featured Products",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Sale Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Featured Products": {
+      "main": [
+        [
+          {
+            "node": "Day Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sale Items": {
+      "main": [
+        [
+          {
+            "node": "Day Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Day Router": {
+      "main": [
+        [
+          {
+            "node": "Monday: New Arrivals",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Thursday: Weekend Deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monday: New Arrivals": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Broadcast",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update WA Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thursday: Weekend Deals": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Broadcast",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update WA Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

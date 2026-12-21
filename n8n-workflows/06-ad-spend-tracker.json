@@ -1,78 +1,293 @@
 {
-  "name": "Varkaya - Ad Spend Auto Tracker",
+  "name": "Varkaya - Ad Spend Auto Tracker (Meta + Google)",
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 24 }] } },
-      "name": "Daily Sync",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 23 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Daily 11pm",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300],
-      "notes": "Runs daily to fetch ad spend from platforms"
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Runs daily at 11pm PKT to pull today's ad spend from all platforms."
     },
     {
       "parameters": {
-        "url": "https://graph.facebook.com/v18.0/act_{{$env.FB_AD_ACCOUNT_ID}}/insights?fields=spend,impressions,clicks,actions&date_preset=yesterday&access_token={{$env.FB_PAGE_TOKEN}}",
-        "note": "Replace FB_AD_ACCOUNT_ID with your Ad Account ID"
+        "note": "Pull Instagram & Facebook ad spend from Meta Marketing API"
       },
-      "name": "Facebook Ads Spend",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [450, 200],
-      "notes": "Get FB_AD_ACCOUNT_ID from Meta Business Suite > Ad Accounts"
+      "name": "Meta Ads Spend",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        150
+      ],
+      "notes": "Replace with HTTP Request node:\nGET https://graph.facebook.com/v18.0/act_{ad-account-id}/insights\nParams: { fields: 'spend,impressions,clicks,actions', date_preset: 'today', level: 'campaign', access_token }\n\nThis returns spend per campaign. Sum for total daily spend.\n\nRequires: Meta Business Suite → Ad Account → Marketing API access token with ads_read permission.\n\nSplit by platform:\n- publisher_platform = 'instagram' → Instagram spend\n- publisher_platform = 'facebook' → Facebook spend\n- publisher_platform = 'audience_network' → Audience Network"
     },
     {
       "parameters": {
-        "url": "https://graph.facebook.com/v18.0/act_{{$env.FB_AD_ACCOUNT_ID}}/insights?fields=spend,impressions,clicks&date_preset=yesterday&filtering=[{\"field\":\"publisher_platform\",\"operator\":\"IN\",\"value\":[\"instagram\"]}]&access_token={{$env.FB_PAGE_TOKEN}}"
+        "note": "Pull Google Ads spend"
       },
-      "name": "Instagram Ads Spend",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [450, 400]
+      "name": "Google Ads Spend",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        350
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST https://googleads.googleapis.com/v14/customers/{customer-id}/googleAds:searchStream\nBody: { query: 'SELECT campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks FROM campaign WHERE segments.date = TODAY' }\n\nRequires: Google Ads API + OAuth2 credentials.\nIf not using Google Ads yet, remove this node."
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL || 'https://varkayaapi-production.up.railway.app'}}/api/webhook/finance/webhook/expense",
-        "method": "POST",
-        "sendBody": true,
-        "bodyParameters": {
-          "parameters": [
-            { "name": "title", "value": "={{\"Facebook Ads - \" + new Date(Date.now() - 86400000).toLocaleDateString('en-PK')}}" },
-            { "name": "amount", "value": "={{$node['Facebook Ads Spend'].json.data[0].spend || 0}}" },
-            { "name": "category", "value": "advertising" },
-            { "name": "platform", "value": "facebook" },
-            { "name": "description", "value": "={{\"Impressions: \" + ($node['Facebook Ads Spend'].json.data[0].impressions || 0) + \", Clicks: \" + ($node['Facebook Ads Spend'].json.data[0].clicks || 0)}}" }
+        "note": "Pull TikTok ads spend (if applicable)"
+      },
+      "name": "TikTok Ads Spend",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        550
+      ],
+      "notes": "Replace with HTTP Request:\nGET https://business-api.tiktok.com/open_api/v1.3/report/integrated/get/\nParams: { advertiser_id, metrics: ['spend'], data_level: 'AUCTION_ADVERTISER', start_date: today, end_date: today }\n\nRequires: TikTok Business Center API access.\nRemove if not running TikTok ads."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "igSpend",
+              "value": "={{$json.instagramSpend || 0}}",
+              "type": "number"
+            },
+            {
+              "name": "fbSpend",
+              "value": "={{$json.facebookSpend || 0}}",
+              "type": "number"
+            },
+            {
+              "name": "googleSpend",
+              "value": "={{$json.googleSpend || 0}}",
+              "type": "number"
+            },
+            {
+              "name": "tiktokSpend",
+              "value": "={{$json.tiktokSpend || 0}}",
+              "type": "number"
+            },
+            {
+              "name": "totalSpend",
+              "value": "={{($json.instagramSpend || 0) + ($json.facebookSpend || 0) + ($json.googleSpend || 0) + ($json.tiktokSpend || 0)}}",
+              "type": "number"
+            }
           ]
         }
       },
-      "name": "Save FB Expense",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [700, 200]
+      "name": "Calculate Totals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        750,
+        300
+      ]
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL || 'https://varkayaapi-production.up.railway.app'}}/api/webhook/finance/webhook/expense",
+        "url": "={{$env.VARKAYA_API_URL + \"/api/webhook/finance\"}}",
         "method": "POST",
-        "sendBody": true,
-        "bodyParameters": {
-          "parameters": [
-            { "name": "title", "value": "={{\"Instagram Ads - \" + new Date(Date.now() - 86400000).toLocaleDateString('en-PK')}}" },
-            { "name": "amount", "value": "={{$node['Instagram Ads Spend'].json.data[0].spend || 0}}" },
-            { "name": "category", "value": "advertising" },
-            { "name": "platform", "value": "instagram" },
-            { "name": "description", "value": "={{\"Impressions: \" + ($node['Instagram Ads Spend'].json.data[0].impressions || 0) + \", Clicks: \" + ($node['Instagram Ads Spend'].json.data[0].clicks || 0)}}" }
+        "body": {
+          "title": "={{\"Instagram Ads — \" + new Date().toLocaleDateString('en-PK')}}",
+          "amount": "={{$json.igSpend}}",
+          "category": "advertising",
+          "platform": "instagram"
+        },
+        "options": {}
+      },
+      "name": "Log IG Expense",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        100
+      ],
+      "notes": "Replace with HTTP Request node. Posts Instagram spend as expense to Varkaya finance API. Only if igSpend > 0."
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/webhook/finance\"}}",
+        "method": "POST",
+        "body": {
+          "title": "={{\"Facebook Ads — \" + new Date().toLocaleDateString('en-PK')}}",
+          "amount": "={{$json.fbSpend}}",
+          "category": "advertising",
+          "platform": "facebook"
+        },
+        "options": {}
+      },
+      "name": "Log FB Expense",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        250
+      ],
+      "notes": "Replace with HTTP Request node. Posts Facebook spend as expense. Only if fbSpend > 0."
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/webhook/finance\"}}",
+        "method": "POST",
+        "body": {
+          "title": "={{\"Google Ads — \" + new Date().toLocaleDateString('en-PK')}}",
+          "amount": "={{$json.googleSpend}}",
+          "category": "advertising",
+          "platform": "google"
+        },
+        "options": {}
+      },
+      "name": "Log Google Expense",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        400
+      ],
+      "notes": "Replace with HTTP Request node. Posts Google spend as expense. Only if googleSpend > 0."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "dailyAdSummary",
+              "value": "={{\"📢 Daily Ad Spend — \" + new Date().toLocaleDateString('en-PK') + \"\\n\\n\" + \"Instagram: Rs. \" + $json.igSpend.toLocaleString() + \"\\n\" + \"Facebook: Rs. \" + $json.fbSpend.toLocaleString() + \"\\n\" + \"Google: Rs. \" + $json.googleSpend.toLocaleString() + \"\\n\" + \"TikTok: Rs. \" + $json.tiktokSpend.toLocaleString() + \"\\n\" + \"───────────\\n\" + \"Total: Rs. \" + $json.totalSpend.toLocaleString()}}",
+              "type": "string"
+            }
           ]
         }
       },
-      "name": "Save IG Expense",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [700, 400]
+      "name": "Format Daily Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Send daily ad spend summary to admin"
+      },
+      "name": "Admin Ad Report",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        550
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
     }
   ],
   "connections": {
-    "Daily Sync": { "main": [[{ "node": "Facebook Ads Spend", "type": "main", "index": 0 }, { "node": "Instagram Ads Spend", "type": "main", "index": 0 }]] },
-    "Facebook Ads Spend": { "main": [[{ "node": "Save FB Expense", "type": "main", "index": 0 }]] },
-    "Instagram Ads Spend": { "main": [[{ "node": "Save IG Expense", "type": "main", "index": 0 }]] }
+    "Daily 11pm": {
+      "main": [
+        [
+          {
+            "node": "Meta Ads Spend",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google Ads Spend",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TikTok Ads Spend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Ads Spend": {
+      "main": [
+        [
+          {
+            "node": "Calculate Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Ads Spend": {
+      "main": [
+        [
+          {
+            "node": "Calculate Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok Ads Spend": {
+      "main": [
+        [
+          {
+            "node": "Calculate Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Totals": {
+      "main": [
+        [
+          {
+            "node": "Log IG Expense",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log FB Expense",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Google Expense",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Format Daily Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Daily Report": {
+      "main": [
+        [
+          {
+            "node": "Admin Ad Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   }
 }

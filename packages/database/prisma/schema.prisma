@@ -322,6 +322,22 @@ model Promotion {
   @@map("promotions")
 }
 
+// ─── Cart Persistence ───────────────────────────────────
+
+model Cart {
+  id          String   @id @default(cuid())
+  customerId  String   @unique
+  items       Json
+  convertedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([updatedAt])
+  @@map("carts")
+}
+
 // ─── AI Features ─────────────────────────────────────────────
 
 model AiSetting {
@@ -345,6 +361,7 @@ model Customer {
 
   orders   Order[]
   wishlist WishlistItem[]
+  cart     Cart?
 
   @@map("customers")
 }
@@ -448,6 +465,34 @@ model FinanceReport {
 
   @@unique([month, year])
   @@map("finance_reports")
+}
+
+// ─── Notifications ──────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  message   String
+  data      Json?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([type])
+  @@index([read])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  keys      Json
+  adminId   String?
+  createdAt DateTime @default(now())
+
+  @@index([adminId])
+  @@map("push_subscriptions")
 }
 
 // ─── Content Versioning ──────────────────────────────────────

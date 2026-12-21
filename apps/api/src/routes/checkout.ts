@@ -3,6 +3,7 @@ import { prisma } from "@varkaya/database";
 import { z } from "zod";
 import { CustomerRequest, customerAuthMiddleware } from "./customer-auth";
 import { sendOrderConfirmation } from "../lib/email";
+import { fireN8nWebhook } from "../lib/n8n";
 
 export const checkoutRouter = Router();
 
@@ -109,6 +110,24 @@ checkoutRouter.post("/", async (req, res) => {
     },
     include: { items: true },
   });
+
+  fireN8nWebhook("varkaya-order", {
+    orderNumber: order.orderNumber,
+    customerId: order.customerId,
+    customerName: data.customerName,
+    customerEmail: data.customerEmail,
+    customerPhone: data.customerPhone,
+    items: data.items,
+    subtotal,
+    shippingCost,
+    discount,
+    total,
+    paymentMethod: data.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    status: order.status,
+    shippingAddress: data.shippingAddress,
+    createdAt: order.createdAt,
+  }).catch(() => {});
 
   if (data.paymentMethod === "jazzcash" || data.paymentMethod === "easypaisa") {
     res.status(201).json({

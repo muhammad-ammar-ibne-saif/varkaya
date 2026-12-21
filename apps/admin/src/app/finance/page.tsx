@@ -5,7 +5,7 @@ import {
   DollarSign, TrendingUp, TrendingDown, ShoppingCart,
   Plus, Trash2, BarChart3, PieChart, Calendar, Download,
   Instagram, Facebook, MessageCircle, Megaphone, Package,
-  Truck, Users, Wrench, X
+  Truck, Users, Wrench, X, Target, Zap, ArrowUpRight, ArrowDownRight
 } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -36,6 +36,17 @@ interface DashboardData {
   adSpendByPlatform: { platform: string; amount: number }[];
 }
 
+interface BreakthroughData {
+  cumulative: { revenue: number; expenses: number; profit: number; orders: number };
+  breakEven: { reached: boolean; monthsToBreakEven: number; avgMonthlyProfit: number };
+  growth: { revenueGrowth: number; orderGrowth: number };
+  roas: number;
+  avgOrderValue: number;
+  currentAdSpend: number;
+  profitMargins: { month: number; year: number; margin: number }[];
+  monthlyData: { month: number; year: number; revenue: number; expenses: number; profit: number; cumRevenue: number; cumExpenses: number; cumProfit: number; orders: number }[];
+}
+
 const CATEGORIES = [
   { value: "advertising", label: "Advertising", icon: Megaphone },
   { value: "inventory", label: "Inventory & Stock", icon: Package },
@@ -63,10 +74,11 @@ function formatCurrency(n: number) {
 
 export default function FinancePage() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [breakthrough, setBreakthrough] = useState<BreakthroughData | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [tab, setTab] = useState<"overview" | "expenses" | "reports">("overview");
+  const [tab, setTab] = useState<"overview" | "expenses" | "reports" | "breakthrough">("overview");
   const [filterMonth, setFilterMonth] = useState(new Date().getMonth() + 1);
   const [filterYear, setFilterYear] = useState(new Date().getFullYear());
 
@@ -77,6 +89,13 @@ export default function FinancePage() {
     try {
       const res = await fetch(`${API}/api/admin/finance/dashboard`, { headers });
       if (res.ok) setDashboard(await res.json());
+    } catch {}
+  }, []);
+
+  const fetchBreakthrough = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/api/admin/finance/breakthrough?months=12`, { headers });
+      if (res.ok) setBreakthrough(await res.json());
     } catch {}
   }, []);
 
@@ -92,7 +111,7 @@ export default function FinancePage() {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([fetchDashboard(), fetchExpenses()]).finally(() => setLoading(false));
+    Promise.all([fetchDashboard(), fetchExpenses(), fetchBreakthrough()]).finally(() => setLoading(false));
   }, [fetchDashboard, fetchExpenses]);
 
   const deleteExpense = async (id: string) => {
@@ -137,7 +156,7 @@ export default function FinancePage() {
 
       {/* Tabs */}
       <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-lg w-fit">
-        {(["overview", "expenses", "reports"] as const).map((t) => (
+        {(["overview", "expenses", "reports", "breakthrough"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -312,6 +331,127 @@ export default function FinancePage() {
             ))}
           </div>
         </div>
+      )}
+
+      {tab === "breakthrough" && breakthrough && (
+        <>
+          {/* Cumulative KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <KPICard title="All-Time Revenue" value={formatCurrency(breakthrough.cumulative.revenue)} icon={<DollarSign size={18} />} color="green" />
+            <KPICard title="All-Time Expenses" value={formatCurrency(breakthrough.cumulative.expenses)} icon={<TrendingDown size={18} />} color="red" />
+            <KPICard title="Net Profit" value={formatCurrency(breakthrough.cumulative.profit)} icon={<Target size={18} />} color={breakthrough.cumulative.profit >= 0 ? "green" : "red"} />
+            <KPICard title="Total Orders" value={breakthrough.cumulative.orders.toLocaleString()} icon={<ShoppingCart size={18} />} color="blue" />
+          </div>
+
+          {/* Break-Even + Growth + ROAS */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+            <div className="bg-white rounded-xl border p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${breakthrough.breakEven.reached ? "bg-green-50 text-green-600" : "bg-amber-50 text-amber-600"}`}>
+                  <Target size={20} />
+                </div>
+                <div>
+                  <div className="text-xs text-gray-400 uppercase tracking-wider">Break-Even</div>
+                  <div className={`text-lg font-bold ${breakthrough.breakEven.reached ? "text-green-600" : "text-amber-600"}`}>
+                    {breakthrough.breakEven.reached ? "Reached!" : `${breakthrough.breakEven.monthsToBreakEven} months away`}
+                  </div>
+                </div>
+              </div>
+              <div className="text-xs text-gray-400">
+                Avg monthly profit: <span className={`font-medium ${breakthrough.breakEven.avgMonthlyProfit >= 0 ? "text-green-600" : "text-red-500"}`}>{formatCurrency(Math.round(breakthrough.breakEven.avgMonthlyProfit))}</span>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Zap size={20} />
+                </div>
+                <div>
+                  <div className="text-xs text-gray-400 uppercase tracking-wider">Growth (MoM)</div>
+                  <div className="flex items-center gap-3">
+                    <span className="flex items-center gap-1 text-sm font-semibold">
+                      {breakthrough.growth.revenueGrowth >= 0 ? <ArrowUpRight size={14} className="text-green-500" /> : <ArrowDownRight size={14} className="text-red-500" />}
+                      {Math.abs(breakthrough.growth.revenueGrowth)}% revenue
+                    </span>
+                    <span className="flex items-center gap-1 text-sm font-semibold">
+                      {breakthrough.growth.orderGrowth >= 0 ? <ArrowUpRight size={14} className="text-green-500" /> : <ArrowDownRight size={14} className="text-red-500" />}
+                      {Math.abs(breakthrough.growth.orderGrowth)}% orders
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="text-xs text-gray-400">Avg order value: <span className="font-medium text-gray-700">{formatCurrency(breakthrough.avgOrderValue)}</span></div>
+            </div>
+
+            <div className="bg-white rounded-xl border p-6">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                  <Megaphone size={20} />
+                </div>
+                <div>
+                  <div className="text-xs text-gray-400 uppercase tracking-wider">ROAS</div>
+                  <div className="text-lg font-bold">{breakthrough.roas > 0 ? `${breakthrough.roas}x` : "N/A"}</div>
+                </div>
+              </div>
+              <div className="text-xs text-gray-400">
+                Ad spend this month: <span className="font-medium text-gray-700">{formatCurrency(breakthrough.currentAdSpend)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cumulative P&L Chart */}
+          <div className="bg-white rounded-xl border p-6 mb-6">
+            <h3 className="font-semibold mb-4 flex items-center gap-2"><BarChart3 size={16} /> Cumulative Profit & Loss (12 Months)</h3>
+            {(() => {
+              const data = breakthrough.monthlyData;
+              const maxVal = Math.max(...data.map((d) => Math.max(Math.abs(d.cumProfit), d.cumRevenue)), 1);
+              return (
+                <div className="flex items-end gap-1.5 h-52">
+                  {data.map((d, i) => {
+                    const height = Math.abs(d.cumProfit) / maxVal * 100;
+                    return (
+                      <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                        <div className="text-[9px] font-medium text-gray-500">{formatCurrency(d.cumProfit)}</div>
+                        <div className="w-full flex items-end justify-center h-36">
+                          <div
+                            className={`w-full rounded-t transition-all ${d.cumProfit >= 0 ? "bg-green-400/80" : "bg-red-400/60"}`}
+                            style={{ height: `${Math.max(height, 2)}%` }}
+                            title={`Cumulative P&L: ${formatCurrency(d.cumProfit)}`}
+                          />
+                        </div>
+                        <span className="text-[10px] text-gray-400">{MONTHS[d.month - 1]}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Profit Margin Trend */}
+          <div className="bg-white rounded-xl border p-6">
+            <h3 className="font-semibold mb-4 flex items-center gap-2"><TrendingUp size={16} /> Profit Margin Trend</h3>
+            <div className="flex items-end gap-2 h-40">
+              {breakthrough.profitMargins.map((pm, i) => {
+                const maxMargin = Math.max(...breakthrough.profitMargins.map((p) => Math.abs(p.margin)), 1);
+                const height = Math.abs(pm.margin) / maxMargin * 100;
+                return (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                    <div className="text-[9px] font-medium text-gray-500">{pm.margin.toFixed(1)}%</div>
+                    <div className="w-full flex items-end justify-center h-24">
+                      <div
+                        className={`w-full rounded-t ${pm.margin >= 0 ? "bg-emerald-400/70" : "bg-red-400/50"}`}
+                        style={{ height: `${Math.max(height, 2)}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-gray-400">{MONTHS[pm.month - 1]}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
       )}
 
       {showAddModal && <AddExpenseModal onClose={() => setShowAddModal(false)} onSave={() => { setShowAddModal(false); fetchExpenses(); fetchDashboard(); }} />}

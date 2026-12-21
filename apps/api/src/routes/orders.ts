@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "@varkaya/database";
 import { sendShippingUpdate } from "../lib/email";
+import { fireN8nWebhook } from "../lib/n8n";
 
 export const ordersRouter = Router();
 
@@ -70,5 +71,38 @@ ordersRouter.put("/:id/status", async (req, res) => {
     trackingNumber,
   }).catch((err) => console.error("Failed to send status email:", err));
 
+  fireN8nWebhook("varkaya-order-status", {
+    orderNumber: order.orderNumber,
+    customerId: order.customerId,
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    customerPhone: order.customerPhone,
+    newStatus: status,
+    previousStatus: order.status,
+    trackingNumber: trackingNumber || null,
+    paymentMethod: order.paymentMethod,
+    total: order.total,
+  }).catch(() => {});
+
   res.json(order);
+});
+
+ordersRouter.get("/pending-payments", async (_req, res) => {
+  const orders = await prisma.order.findMany({
+    where: {
+      paymentMethod: { in: ["jazzcash", "easypaisa"] },
+      paymentStatus: "pending",
+      status: { not: "cancelled" },
+    },
+    orderBy: { createdAt: "asc" },
+    include: { items: true },
+  });
+
+  const now = Date.now();
+  const enriched = orders.map((o) => ({
+    ...o,
+    ageHours: Math.round((now - o.createdAt.getTime()) / 3600000 * 10) / 10,
+  }));
+
+  res.json(enriched);
 });

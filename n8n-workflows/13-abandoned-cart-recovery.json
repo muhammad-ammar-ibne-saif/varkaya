@@ -1,0 +1,145 @@
+{
+  "name": "Varkaya - Abandoned Cart Recovery",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 1 }] } },
+      "name": "Every Hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT c.id, c.\"customerId\", c.items, c.\"updatedAt\", cu.email, cu.name FROM carts c JOIN customers cu ON cu.id = c.\"customerId\" WHERE c.\"convertedAt\" IS NULL AND c.\"updatedAt\" < NOW() - INTERVAL '1 hour' AND c.items::text != '[]'",
+        "options": {}
+      },
+      "name": "Get Abandoned Carts",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [450, 300],
+      "notes": "Finds carts updated >1 hour ago with no conversion. Connect your Varkaya Postgres credentials."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "ageHours",
+              "value": "={{ Math.round((Date.now() - new Date($json.updatedAt).getTime()) / 3600000) }}",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "name": "Calculate Age",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            { "outputIndex": 0, "conditions": { "conditions": [{ "leftValue": "={{ $json.ageHours }}", "rightValue": 24, "operator": { "type": "number", "operation": "smallerEqual" } }] } },
+            { "outputIndex": 1, "conditions": { "conditions": [{ "leftValue": "={{ $json.ageHours }}", "rightValue": 72, "operator": { "type": "number", "operation": "smallerEqual" } }] } },
+            { "outputIndex": 2, "conditions": { "conditions": [{ "leftValue": "={{ $json.ageHours }}", "rightValue": 72, "operator": { "type": "number", "operation": "larger" } }] } }
+          ]
+        }
+      },
+      "name": "Age Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "subject",
+              "value": "You left something behind!",
+              "type": "string"
+            },
+            {
+              "name": "emailBody",
+              "value": "={{\"Assalam o Alaikum \" + $json.name + \"!\\n\\nYou left some items in your cart at Varkaya. Complete your order before they sell out!\\n\\nVisit: https://varkaya.com/checkout\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "First Reminder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1100, 150]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "subject",
+              "value": "10% off to complete your order!",
+              "type": "string"
+            },
+            {
+              "name": "emailBody",
+              "value": "={{\"Assalam o Alaikum \" + $json.name + \"!\\n\\nWe noticed you haven't completed your order. Here's 10% off — use code COMEBACK10 at checkout!\\n\\nVisit: https://varkaya.com/checkout\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Second Reminder + Discount",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "subject",
+              "value": "Last chance — your cart is expiring!",
+              "type": "string"
+            },
+            {
+              "name": "emailBody",
+              "value": "={{\"Assalam o Alaikum \" + $json.name + \"!\\n\\nYour saved cart will expire soon. This is your last chance to grab those items!\\n\\nVisit: https://varkaya.com/checkout\"}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Final Reminder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1100, 450]
+    },
+    {
+      "parameters": { "note": "Send recovery email via SMTP" },
+      "name": "Send Email",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1350, 300],
+      "notes": "Replace with SMTP email node. Use $json.email as to, $json.subject and $json.emailBody for content."
+    }
+  ],
+  "connections": {
+    "Every Hour": { "main": [[{ "node": "Get Abandoned Carts", "type": "main", "index": 0 }]] },
+    "Get Abandoned Carts": { "main": [[{ "node": "Calculate Age", "type": "main", "index": 0 }]] },
+    "Calculate Age": { "main": [[{ "node": "Age Router", "type": "main", "index": 0 }]] },
+    "Age Router": {
+      "main": [
+        [{ "node": "First Reminder", "type": "main", "index": 0 }],
+        [{ "node": "Second Reminder + Discount", "type": "main", "index": 0 }],
+        [{ "node": "Final Reminder", "type": "main", "index": 0 }]
+      ]
+    },
+    "First Reminder": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] },
+    "Second Reminder + Discount": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] },
+    "Final Reminder": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] }
+  }
+}

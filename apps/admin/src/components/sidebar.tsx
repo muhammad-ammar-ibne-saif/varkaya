@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
@@ -8,7 +9,7 @@ import {
   Navigation, Megaphone, PanelsTopLeft, SlidersHorizontal,
   CreditCard, Truck, Tags, Users, Shield, Clock,
   FolderOpen, Cpu, FileText, HelpCircle, UserCircle, LogOut,
-  BarChart3, DollarSign,
+  BarChart3, DollarSign, Bell,
 } from "lucide-react";
 
 interface Admin {
@@ -23,6 +24,7 @@ const sections = [
     label: "Overview",
     items: [
       { label: "Dashboard", href: "/", icon: LayoutDashboard },
+      { label: "Notifications", href: "/notifications", icon: Bell },
     ],
   },
   {
@@ -88,8 +90,26 @@ const sections = [
   },
 ];
 
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
 export function Sidebar({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   const pathname = usePathname();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const token = localStorage.getItem("varkaya_token");
+    if (!token) return;
+    const fetchCount = () =>
+      fetch(`${API}/api/admin/notifications?limit=1`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((r) => r.json())
+        .then((d) => setUnreadCount(d.unreadCount || 0))
+        .catch(() => {});
+    fetchCount();
+    const id = setInterval(fetchCount, 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <aside className="w-64 bg-varkaya-dark text-white/80 h-screen overflow-y-auto flex flex-col flex-shrink-0 sticky top-0">
@@ -121,6 +141,11 @@ export function Sidebar({ admin, onLogout }: { admin: Admin; onLogout: () => voi
                 >
                   <Icon size={16} strokeWidth={1.5} />
                   {item.label}
+                  {item.label === "Notifications" && unreadCount > 0 && (
+                    <span className="ml-auto bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}

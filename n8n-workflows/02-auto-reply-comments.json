@@ -1,55 +1,396 @@
 {
-  "name": "Varkaya - Auto Reply to Comments & DMs",
+  "name": "Varkaya - Auto Reply Comments & DMs (Instagram + Facebook + WhatsApp)",
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "minutes", "minutesInterval": 15 }] } },
-      "name": "Check Every 15 Min",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "name": "Every 10 Min",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Checks for new comments and DMs every 10 minutes"
     },
     {
       "parameters": {
-        "url": "https://graph.facebook.com/v18.0/{{$env.FB_PAGE_ID}}/feed?fields=comments{message,from,created_time,id}&access_token={{$env.FB_PAGE_TOKEN}}",
-        "note": "Fetches recent comments on your page posts"
+        "note": "Fetch recent Instagram comments via Meta Graph API"
       },
-      "name": "Fetch FB Comments",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [450, 200]
+      "name": "Get IG Comments",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        450,
+        150
+      ],
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/media?fields=id,comments{text,from,timestamp,id}&access_token={token}\nFilter: only new/unreplied comments since last run (store last check time in n8n static data)"
     },
     {
       "parameters": {
-        "url": "https://graph.facebook.com/v18.0/{{$env.IG_ACCOUNT_ID}}/media?fields=comments{text,from,timestamp,id}&access_token={{$env.FB_PAGE_TOKEN}}",
-        "note": "Fetches recent comments on your IG posts"
+        "note": "Fetch Facebook page comments and messages"
       },
-      "name": "Fetch IG Comments",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [450, 400]
+      "name": "Get FB Comments",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        450,
+        300
+      ],
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/feed?fields=comments{message,from,created_time,id}&access_token={token}"
+    },
+    {
+      "parameters": {
+        "note": "Fetch WhatsApp incoming messages"
+      },
+      "name": "Get WA Messages",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        450,
+        450
+      ],
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "outputIndex": 0,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.text.toLowerCase() }}",
+                    "rightValue": "price|cost|kitne|kya rate|how much|قیمت|rate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputIndex": 1,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.text.toLowerCase() }}",
+                    "rightValue": "order|buy|kharidna|خرید|purchase|lena|chahiye",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputIndex": 2,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.text.toLowerCase() }}",
+                    "rightValue": "delivery|shipping|kab|time|days|track|parcel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputIndex": 3,
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.text.toLowerCase() }}",
+                    "rightValue": "return|refund|exchange|wapas|واپس|complaint|issue",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "name": "Intent Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        700,
+        300
+      ],
+      "notes": "Routes by intent. Supports English, Roman Urdu, and Urdu keywords. Default output goes to generic reply + admin alert."
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "name": "replies",
-              "value": "Smart reply templates:\n\nPrice inquiry → 'Thank you for your interest! 💫 This piece is Rs. {price}. Shop now at varkaya.com 🛒'\n\nSize inquiry → 'We offer sizes XS-XL plus custom sizing! 📏 Check our size guide at varkaya.com/size-guide'\n\nShipping → 'We deliver across Pakistan! 🚚 Free shipping on orders above Rs. 5,000. Usually 3-5 business days.'\n\nGeneral compliment → 'Thank you so much! 🤍 Explore our full collection at varkaya.com'\n\nCustom order → 'We love custom orders! 🧵 DM us your requirements and we will get back to you within 24 hours.'\n\nConnect an AI node (OpenAI/Claude) here to generate smart contextual replies based on the comment text.",
+              "name": "reply",
+              "value": "JazakAllah for your interest! 🤍 Please check the price on our website: varkaya.com or DM us for details. We offer COD, JazzCash & EasyPaisa!",
               "type": "string"
             }
           ]
         }
       },
-      "name": "Reply Templates",
+      "name": "Price Reply",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [650, 300],
-      "notes": "Replace with AI node (OpenAI/Claude) for intelligent auto-replies"
+      "position": [
+        950,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "reply",
+              "value": "Shukriya! 🛒 Order directly from varkaya.com — we accept COD, JazzCash & EasyPaisa. Free delivery above Rs. 3,000! Need help? Just DM us.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Order Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        950,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "reply",
+              "value": "We deliver across Pakistan! 🚚 3-5 business days standard delivery. Track your order at varkaya.com/account. Need help with an existing order? DM us your order number!",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Delivery Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        950,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "reply",
+              "value": "We're sorry to hear that! 😔 Please DM us your order number and we'll resolve this right away. Our return/exchange policy: 7 days from delivery.",
+              "type": "string"
+            },
+            {
+              "name": "needsHuman",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "name": "Return/Complaint Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        950,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "note": "Post auto-reply to the comment/message"
+      },
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        250
+      ],
+      "notes": "Replace with HTTP Request:\n- Instagram: POST https://graph.facebook.com/v18.0/{comment-id}/replies { message }\n- Facebook: POST https://graph.facebook.com/v18.0/{comment-id}/comments { message }\n- WhatsApp: POST https://graph.facebook.com/v18.0/{phone-number-id}/messages { to, type:text, text:{body} }"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "alert",
+              "value": "={{\"🔔 Customer needs attention\\nPlatform: \" + ($json.platform || 'unknown') + \"\\nMessage: \" + $json.text + \"\\nFrom: \" + ($json.from || 'unknown')}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "name": "Escalate to Admin",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        500
+      ],
+      "notes": "Sends alert to admin WhatsApp/Telegram for complaints, returns, or unrecognized messages."
     }
   ],
   "connections": {
-    "Check Every 15 Min": { "main": [[{ "node": "Fetch FB Comments", "type": "main", "index": 0 }, { "node": "Fetch IG Comments", "type": "main", "index": 0 }]] },
-    "Fetch FB Comments": { "main": [[{ "node": "Reply Templates", "type": "main", "index": 0 }]] },
-    "Fetch IG Comments": { "main": [[{ "node": "Reply Templates", "type": "main", "index": 0 }]] }
+    "Every 10 Min": {
+      "main": [
+        [
+          {
+            "node": "Get IG Comments",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get FB Comments",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get WA Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get IG Comments": {
+      "main": [
+        [
+          {
+            "node": "Intent Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FB Comments": {
+      "main": [
+        [
+          {
+            "node": "Intent Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get WA Messages": {
+      "main": [
+        [
+          {
+            "node": "Intent Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Router": {
+      "main": [
+        [
+          {
+            "node": "Price Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Order Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return/Complaint Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return/Complaint Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Escalate to Admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   }
 }
