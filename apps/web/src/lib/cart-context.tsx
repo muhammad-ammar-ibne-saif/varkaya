@@ -14,6 +14,7 @@ export interface CartItem {
   quantity: number;
   designer?: string;
   customSize?: string;
+  isCustomSize?: boolean;
 }
 
 interface CartContextType {

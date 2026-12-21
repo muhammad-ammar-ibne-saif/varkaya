@@ -110,6 +110,23 @@ export function ProductDetails({ product }: { product: Product }) {
   }
 
   function handleAddToCart() {
+    if (useCustomSize) {
+      const missing = (["bust", "waist", "hips", "shoulder", "length", "sleeves"] as const).filter(
+        (f) => !customMeasurements[f] || Number(customMeasurements[f]) <= 0
+      );
+      if (missing.length > 0) {
+        toast(`Please fill in all measurements: ${missing.join(", ")}`, "error");
+        return;
+      }
+    }
+    if (!useCustomSize && sizes.length > 0 && !selectedSize) {
+      toast("Please select a size", "error");
+      return;
+    }
+    if (colors.length > 0 && !selectedColor) {
+      toast("Please select a color", "error");
+      return;
+    }
     const customSizeNote = useCustomSize
       ? `Custom: Bust ${customMeasurements.bust}", Waist ${customMeasurements.waist}", Hips ${customMeasurements.hips}", Shoulder ${customMeasurements.shoulder}", Length ${customMeasurements.length}", Sleeves ${customMeasurements.sleeves}"`
       : undefined;
@@ -123,7 +140,9 @@ export function ProductDetails({ product }: { product: Product }) {
       color: selectedColor || undefined,
       designer: product.designer?.name || undefined,
       customSize: customSizeNote,
+      isCustomSize: useCustomSize,
     });
+    toast("Added to cart");
   }
 
   async function handleWishlist() {
@@ -323,7 +342,11 @@ export function ProductDetails({ product }: { product: Product }) {
                     </div>
                   ))}
                 </div>
-                <p className="text-[10px] text-varkaya-text-light">Custom sizes may take 7-10 additional business days for tailoring.</p>
+                <div className="bg-amber-50 border border-amber-200 rounded p-2.5 text-[10px] text-amber-800 space-y-1">
+                  <p className="font-semibold">50% Advance Payment Required</p>
+                  <p>Custom-sized orders require 50% advance payment (Rs. {Math.round(Number(product.price) / 2).toLocaleString()}) at checkout. The remaining 50% is due on delivery.</p>
+                  <p>Custom tailoring takes 7-10 additional business days.</p>
+                </div>
               </div>
             )}
           </div>

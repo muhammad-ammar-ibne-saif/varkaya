@@ -25,7 +25,7 @@ interface WishlistEntry {
 
 function MiniWishlistPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { token } = useAuth();
-  const { addItem } = useCart();
+  const { addItem, setMiniCartOpen } = useCart();
   const [items, setItems] = useState<WishlistEntry[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -72,6 +72,8 @@ function MiniWishlistPanel({ open, onClose }: { open: boolean; onClose: () => vo
       designer: product.designer?.name,
     });
     removeFromWishlist(product.id);
+    onClose();
+    setTimeout(() => setMiniCartOpen(true), 300);
   }
 
   return (

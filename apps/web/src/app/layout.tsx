@@ -96,13 +96,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
         {children}
 
-        {/* Back to Top */}
-        <div className="bg-varkaya-dark/80 hover:bg-varkaya-dark/90 transition-colors">
-          <a href="#" className="block text-center py-3 text-xs text-white/70 hover:text-white tracking-wider">
-            Back to top
-          </a>
-        </div>
-
         {/* Footer */}
         <footer className="bg-varkaya-dark text-white/80">
           {/* Main Footer Grid */}

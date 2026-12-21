@@ -36,6 +36,10 @@ export default function CheckoutPage() {
   });
 
   const shippingCost = subtotal >= 5000 ? 0 : 250;
+  const hasCustomSize = items.some((i) => i.isCustomSize);
+  const customSizeItems = items.filter((i) => i.isCustomSize);
+  const customSizeSubtotal = customSizeItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const advancePayment = hasCustomSize ? Math.round(customSizeSubtotal / 2) : 0;
   const total = subtotal - discount + shippingCost;
 
   if (items.length === 0 && !orderResult) {
@@ -257,7 +261,7 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-xs font-medium text-varkaya-dark truncate">{item.name}</div>
-                    <div className="text-[10px] text-gray-400">Qty: {item.quantity}{item.size && ` · ${item.size}`}{item.color && ` · ${item.color}`}</div>
+                    <div className="text-[10px] text-gray-400">Qty: {item.quantity}{item.size && ` · ${item.size}`}{item.color && ` · ${item.color}`}{item.isCustomSize && <span className="ml-1 px-1 py-0.5 bg-amber-100 text-amber-700 rounded text-[9px]">Custom</span>}</div>
                   </div>
                   <span className="text-xs font-medium whitespace-nowrap">Rs. {(item.price * item.quantity).toLocaleString()}</span>
                 </div>
@@ -273,6 +277,20 @@ export default function CheckoutPage() {
               {discount > 0 && <div className="flex justify-between text-varkaya-green"><span>Discount</span><span>-Rs. {discount.toLocaleString()}</span></div>}
               <div className="flex justify-between"><span className="text-varkaya-text-light">Shipping</span><span>{shippingCost === 0 ? <span className="text-varkaya-green">Free</span> : `Rs. ${shippingCost}`}</span></div>
               <div className="flex justify-between font-semibold border-t border-gray-100 pt-2"><span>Total</span><span>Rs. {total.toLocaleString()}</span></div>
+              {hasCustomSize && (
+                <div className="bg-amber-50 border border-amber-200 rounded p-3 mt-3 space-y-1.5">
+                  <p className="text-xs font-semibold text-amber-800">50% Advance Payment Required</p>
+                  <p className="text-[10px] text-amber-700">Custom-sized items require 50% advance. Remaining balance due on delivery.</p>
+                  <div className="flex justify-between text-xs font-semibold text-amber-900 pt-1 border-t border-amber-200">
+                    <span>Advance Due Now</span>
+                    <span>Rs. {(total - Math.round(customSizeSubtotal / 2)).toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px] text-amber-700">
+                    <span>Balance on Delivery</span>
+                    <span>Rs. {Math.round(customSizeSubtotal / 2).toLocaleString()}</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
