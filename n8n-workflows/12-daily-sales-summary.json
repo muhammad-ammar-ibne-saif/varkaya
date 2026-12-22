@@ -19,82 +19,96 @@
         250,
         300
       ],
-      "notes": "Runs daily at 10:00 PM PKT. Set timezone to Asia/Karachi in n8n settings."
+      "id": "bd54fda4-8b5f-431e-85a4-7aa27f771c4a"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/stats\"}}",
-        "authentication": "genericCredentialType",
+        "method": "GET",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/orders/stats\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
+        },
         "options": {}
       },
       "name": "Get Order Stats",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        450,
-        250
-      ]
+        470,
+        300
+      ],
+      "id": "5220367b-4ff0-4aab-893b-a4e061a0476f"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/analytics/overview\"}}",
-        "authentication": "genericCredentialType",
+        "method": "GET",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/analytics/overview\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
+        },
         "options": {}
       },
       "name": "Get Analytics",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        450,
-        400
-      ]
-    },
-    {
-      "parameters": {
-        "mode": "combine",
-        "mergeByFields": {},
-        "options": {}
-      },
-      "name": "Merge Data",
-      "type": "n8n-nodes-base.merge",
-      "typeVersion": 3,
-      "position": [
-        700,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "name": "dailySummary",
-              "value": "={{\"📊 Daily Sales Summary\\n\" + new Date().toLocaleDateString('en-PK') + \"\\n\\n\" + \"Orders Today: \" + $json.todayOrders + \"\\n\" + \"Total Orders: \" + $json.totalOrders + \"\\n\" + \"Revenue: Rs. \" + Number($json.totalRevenue).toLocaleString() + \"\\n\" + \"Pending: \" + $json.pendingOrders + \" orders\"}}",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "name": "Format Summary",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        900,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "note": "Send daily summary to admin via WhatsApp/Telegram"
-      },
-      "name": "Admin Notify",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        1100,
+        690,
         300
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "id": "6237112a-ac49-45fe-8ac3-b39cfba2bbf0"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rs = (n) => 'Rs. ' + Math.round(Number(n)).toLocaleString('en-US');\nconst s = $('Get Order Stats').first().json;\nconst a = $input.first().json;\nreturn [{ json: { title: `${s.todayOrders} ${s.todayOrders === 1 ? 'order' : 'orders'} today`, message: `Last 7 days: ${a.weeklyOrders} orders\\nWaiting for you: ${s.pendingOrders} orders\\nAll sales so far: ${rs(s.totalRevenue)}` } }];"
+      },
+      "name": "Write Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        910,
+        300
+      ],
+      "id": "593b6b80-c75f-47b5-85bc-f46ce8466582"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/notifications/webhook\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: \"finance\", title: $json.title, message: $json.message }) }}",
+        "options": {}
+      },
+      "name": "Notify Admin Panel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1130,
+        300
+      ],
+      "notes": "Appears under Notifications in the admin panel and as a push message.",
+      "id": "b545fb3e-edf6-4d8c-8fff-2e29c6e9e0a1"
     }
   ],
   "connections": {
@@ -105,11 +119,6 @@
             "node": "Get Order Stats",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "Get Analytics",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -118,7 +127,7 @@
       "main": [
         [
           {
-            "node": "Merge Data",
+            "node": "Get Analytics",
             "type": "main",
             "index": 0
           }
@@ -129,34 +138,27 @@
       "main": [
         [
           {
-            "node": "Merge Data",
-            "type": "main",
-            "index": 1
-          }
-        ]
-      ]
-    },
-    "Merge Data": {
-      "main": [
-        [
-          {
-            "node": "Format Summary",
+            "node": "Write Summary",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Format Summary": {
+    "Write Summary": {
       "main": [
         [
           {
-            "node": "Admin Notify",
+            "node": "Notify Admin Panel",
             "type": "main",
             "index": 0
           }
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

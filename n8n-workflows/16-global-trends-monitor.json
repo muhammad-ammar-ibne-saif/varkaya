@@ -19,7 +19,8 @@
         250,
         300
       ],
-      "notes": "Runs weekly on Wednesday at 9am PKT — offset from competitor monitor (Monday) so intel comes in waves."
+      "notes": "Runs weekly on Wednesday at 9am PKT — offset from competitor monitor (Monday) so intel comes in waves.",
+      "id": "5f04c023-54fc-4e3a-8b37-5c566899681c"
     },
     {
       "parameters": {
@@ -32,7 +33,8 @@
         500,
         100
       ],
-      "notes": "Replace with HTTP Request to Google Trends API or SerpAPI:\n\nKeywords to track:\n- 'modest fashion' (global + Pakistan)\n- 'ethnic wear online' \n- 'south asian fashion'\n- 'pakistani clothing'\n- 'lawn collection' (seasonal)\n- 'eid fashion'\n- 'wedding outfit ideas'\n- 'sustainable fashion'\n- 'online clothing store'\n\nCompare Pakistan vs UAE, UK, US, Canada (top diaspora markets)\nGet rising queries and breakout terms"
+      "notes": "Replace with HTTP Request to Google Trends API or SerpAPI:\n\nKeywords to track:\n- 'modest fashion' (global + Pakistan)\n- 'ethnic wear online' \n- 'south asian fashion'\n- 'pakistani clothing'\n- 'lawn collection' (seasonal)\n- 'eid fashion'\n- 'wedding outfit ideas'\n- 'sustainable fashion'\n- 'online clothing store'\n\nCompare Pakistan vs UAE, UK, US, Canada (top diaspora markets)\nGet rising queries and breakout terms",
+      "id": "ab59dd79-b07f-4cff-8105-f403b07960cf"
     },
     {
       "parameters": {
@@ -45,7 +47,8 @@
         500,
         300
       ],
-      "notes": "Replace with HTTP Request nodes:\n\n1. TikTok Creative Center trending hashtags:\n   fashion, clothing, ootd, style, desi (filter by Pakistan)\n\n2. Pinterest Trends API:\n   Search trending pins in fashion/clothing categories\n\n3. RSS Feeds from industry blogs:\n   - fashionista.com/feed\n   - businessoffashion.com/feed\n   - Shopify blog (e-commerce tactics)\n   - Oberlo blog (dropship/marketing)\n\n4. Product Hunt (e-commerce tools):\n   New tools for e-commerce automation"
+      "notes": "Replace with HTTP Request nodes:\n\n1. TikTok Creative Center trending hashtags:\n   fashion, clothing, ootd, style, desi (filter by Pakistan)\n\n2. Pinterest Trends API:\n   Search trending pins in fashion/clothing categories\n\n3. RSS Feeds from industry blogs:\n   - fashionista.com/feed\n   - businessoffashion.com/feed\n   - Shopify blog (e-commerce tactics)\n   - Oberlo blog (dropship/marketing)\n\n4. Product Hunt (e-commerce tools):\n   New tools for e-commerce automation",
+      "id": "1ec48675-8ddb-4f95-8fc2-c919f802d2d6"
     },
     {
       "parameters": {
@@ -58,7 +61,8 @@
         500,
         500
       ],
-      "notes": "Replace with HTTP Request nodes:\n\nMonitor global DTC fashion brands for tactics:\n1. Shein - pricing, speed, app-first\n2. Zara - trend turnaround, limited drops\n3. ASOS - marketplace model\n4. Myntra (India) - flash sales, gamification\n5. FashionNova - influencer marketing\n6. Revolve - social-first marketing\n\nTrack: promotional strategies, shipping offers, referral programs, app features, loyalty programs\n\nIdeas to adapt for Pakistani market:\n- Flash sale timing (Ramadan, Eid, 11.11, 12.12)\n- COD percentage optimization\n- WhatsApp commerce features"
+      "notes": "Replace with HTTP Request nodes:\n\nMonitor global DTC fashion brands for tactics:\n1. Shein - pricing, speed, app-first\n2. Zara - trend turnaround, limited drops\n3. ASOS - marketplace model\n4. Myntra (India) - flash sales, gamification\n5. FashionNova - influencer marketing\n6. Revolve - social-first marketing\n\nTrack: promotional strategies, shipping offers, referral programs, app features, loyalty programs\n\nIdeas to adapt for Pakistani market:\n- Flash sale timing (Ramadan, Eid, 11.11, 12.12)\n- COD percentage optimization\n- WhatsApp commerce features",
+      "id": "532227be-a188-4a85-8ecc-9c94b4be6379"
     },
     {
       "parameters": {
@@ -78,7 +82,8 @@
       "position": [
         800,
         300
-      ]
+      ],
+      "id": "066d42ac-1b46-480e-8408-edaba58eef0b"
     },
     {
       "parameters": {
@@ -91,7 +96,8 @@
         1050,
         250
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)",
+      "id": "faff64e2-2422-41c9-8f5c-b31bb70c4a9d"
     },
     {
       "parameters": {
@@ -104,7 +110,8 @@
         1050,
         400
       ],
-      "notes": "Replace with Google Sheets node. Create weekly trends log for strategy meetings."
+      "notes": "Replace with Google Sheets node. Create weekly trends log for strategy meetings.",
+      "id": "b4588046-dca5-4476-8fe2-71e837b1640d"
     }
   ],
   "connections": {
@@ -178,5 +185,9 @@
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

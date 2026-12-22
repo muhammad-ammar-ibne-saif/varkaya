@@ -2,36 +2,100 @@
   "name": "Varkaya - Facebook Page Auto Manager",
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 12,20 * * *" }] } },
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 12,20 * * *"
+            }
+          ]
+        }
+      },
       "name": "Twice Daily",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300],
-      "notes": "Posts to Facebook at 12pm and 8pm PKT (peak engagement times for Pakistan)"
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Posts to Facebook at 12pm and 8pm PKT (peak engagement times for Pakistan)",
+      "id": "272b0959-15fc-4c65-812d-0657736b7813"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/products?status=published&sort=random&limit=3\"}}",
+        "url": "={{$env.VARKAYA_API_URL + \"/api/products?sort=newest&limit=3\"}}",
         "options": {}
       },
       "name": "Get Products",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [450, 200]
+      "position": [
+        450,
+        200
+      ],
+      "id": "54026989-035b-4d70-81a5-9ad9685e08a4"
     },
     {
       "parameters": {
         "rules": {
-          "rules": [
-            { "outputIndex": 0, "conditions": { "conditions": [{ "leftValue": "={{ new Date().getDay() }}", "rightValue": "0,6", "operator": { "type": "string", "operation": "regex" } }] } },
-            { "outputIndex": 1, "conditions": { "conditions": [{ "leftValue": "={{ new Date().getDay() }}", "rightValue": "1,2,3,4,5", "operator": { "type": "string", "operation": "regex" } }] } }
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "4e1ea231-b519-4603-85a8-1622a0c72457",
+                    "leftValue": "={{ [0, 6].includes($now.weekday % 7) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "2092c72b-3327-49f2-869c-e439532149ec",
+                    "leftValue": "={{ [0, 6].includes($now.weekday % 7) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "singleValue": true
+                    }
+                  }
+                ]
+              }
+            }
           ]
-        }
+        },
+        "options": {}
       },
       "name": "Weekend Check",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
-      "position": [650, 300]
+      "position": [
+        650,
+        300
+      ],
+      "id": "3c1ebd5e-17df-49d5-81bc-efcf0b94655e"
     },
     {
       "parameters": {
@@ -39,7 +103,7 @@
           "assignments": [
             {
               "name": "postContent",
-              "value": "={{\"🎉 Weekend Special at Varkaya!\\n\\n\" + ($json.products ? $json.products[0].name + \"\\n💰 Rs. \" + $json.products[0].price : 'Check our latest collection') + \"\\n\\n✅ Cash on Delivery\\n✅ JazzCash & EasyPaisa\\n✅ Free delivery above Rs. 3,000\\n\\n🛒 Order now: varkaya.com\\n📱 Or DM us to order!\\n\\n#Varkaya #WeekendSale #PakistaniFashion #OnlineShopping\"}}",
+              "value": "={{\"🎉 Weekend Special at Varkaya!\\n\\n\" + ($json.products ? $json.products[0].name + \"\\n💰 Rs. \" + $json.products[0].price : 'Check our latest collection') + \"\\n\\n✅ Cash on Delivery\\n✅ JazzCash & EasyPaisa\\n\\n🛒 Order now: varkaya.com\\n📱 Or DM us to order!\\n\\n#Varkaya #WeekendSale #PakistaniFashion #OnlineShopping\"}}",
               "type": "string"
             }
           ]
@@ -48,7 +112,11 @@
       "name": "Weekend Post",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [900, 200]
+      "position": [
+        900,
+        200
+      ],
+      "id": "7854e5d8-15b6-4d2d-8f0b-166189d67dff"
     },
     {
       "parameters": {
@@ -65,43 +133,121 @@
       "name": "Weekday Post",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [900, 400]
+      "position": [
+        900,
+        400
+      ],
+      "id": "dfb993f0-9e51-4976-8872-04817a3456fb"
     },
     {
-      "parameters": { "note": "Post photo + text to Facebook Page" },
+      "parameters": {
+        "note": "Post photo + text to Facebook Page"
+      },
       "name": "FB Photo Post",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1150, 200],
-      "notes": "Replace with HTTP Request:\nPOST https://graph.facebook.com/v18.0/{page-id}/photos\nBody: { url: product.images[0].url, message: postContent, access_token }"
+      "position": [
+        1150,
+        200
+      ],
+      "notes": "Replace with HTTP Request:\nPOST https://graph.facebook.com/v18.0/{page-id}/photos\nBody: { url: product.images[0].url, message: postContent, access_token }",
+      "id": "bf929fb3-42dd-4381-8a73-85fb20710830"
     },
     {
-      "parameters": { "note": "Post link with product to drive traffic" },
+      "parameters": {
+        "note": "Post link with product to drive traffic"
+      },
       "name": "FB Link Post",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1150, 400],
-      "notes": "Replace with HTTP Request:\nPOST https://graph.facebook.com/v18.0/{page-id}/feed\nBody: { message: postContent, link: 'https://varkaya.com/products/' + product.slug, access_token }"
+      "position": [
+        1150,
+        400
+      ],
+      "notes": "Replace with HTTP Request:\nPOST https://graph.facebook.com/v18.0/{page-id}/feed\nBody: { message: postContent, link: 'https://varkaya.com/products/' + product.slug, access_token }",
+      "id": "17984c07-f032-40c5-8a09-c66581fb5ba0"
     },
     {
-      "parameters": { "note": "Check page insights for engagement" },
+      "parameters": {
+        "note": "Check page insights for engagement"
+      },
       "name": "Get Page Insights",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1150, 600],
-      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/insights\nParams: { metric: 'page_impressions,page_engaged_users,page_post_engagements', period: 'day', access_token }\n\nSend weekly summary to admin."
+      "position": [
+        1150,
+        600
+      ],
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/insights\nParams: { metric: 'page_impressions,page_engaged_users,page_post_engagements', period: 'day', access_token }\n\nSend weekly summary to admin.",
+      "id": "9b6e6857-a2be-4ff8-8c33-b2ce332f6baa"
     }
   ],
   "connections": {
-    "Twice Daily": { "main": [[{ "node": "Get Products", "type": "main", "index": 0 }]] },
-    "Get Products": { "main": [[{ "node": "Weekend Check", "type": "main", "index": 0 }]] },
-    "Weekend Check": {
+    "Twice Daily": {
       "main": [
-        [{ "node": "Weekend Post", "type": "main", "index": 0 }],
-        [{ "node": "Weekday Post", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Get Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Weekend Post": { "main": [[{ "node": "FB Photo Post", "type": "main", "index": 0 }]] },
-    "Weekday Post": { "main": [[{ "node": "FB Link Post", "type": "main", "index": 0 }]] }
+    "Get Products": {
+      "main": [
+        [
+          {
+            "node": "Weekend Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekend Check": {
+      "main": [
+        [
+          {
+            "node": "Weekend Post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Weekday Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekend Post": {
+      "main": [
+        [
+          {
+            "node": "FB Photo Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekday Post": {
+      "main": [
+        [
+          {
+            "node": "FB Link Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

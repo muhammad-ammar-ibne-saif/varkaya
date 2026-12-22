@@ -2,7 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap');
+@layer base {
+  :focus-visible {
+    outline: 2px solid rgb(var(--vk-primary));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-primary text-varkaya-cream text-xs tracking-[0.1em] uppercase font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center px-8 py-3.5 border border-varkaya-primary text-varkaya-primary text-xs tracking-[0.1em] uppercase font-semibold hover:bg-varkaya-primary hover:text-white transition-colors;
+  }
+  .field {
+    @apply w-full px-4 py-3 border border-gray-200 bg-white text-sm focus:outline-none focus:border-varkaya-primary aria-[invalid=true]:border-red-400;
+  }
+  .field-label {
+    @apply block text-xs text-gray-600 mb-1;
+  }
+}
 
 @keyframes slide-up {
   from { opacity: 0; transform: translateY(12px); }
@@ -10,4 +30,12 @@
 }
 .animate-slide-up {
   animation: slide-up 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

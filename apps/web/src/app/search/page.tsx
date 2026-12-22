@@ -1,149 +1,43 @@
-import { searchProducts } from "@/lib/api";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { SearchForm } from "./search-form";
+import { PageHeader } from "@/components/page-header";
+import { Pagination } from "@/components/pagination";
 import { ProductGrid } from "@/components/product-grid";
+import { searchProducts } from "@/lib/api";
+import { formatPrice } from "@/lib/format";
+import { getAiSettings } from "@/lib/site";
+import type { ProductPage } from "@/lib/types";
+import { SearchForm } from "./search-form";
 
-interface Product {
-  id: string;
-  name: string;
-  slug: string;
-  price: number;
-  compareAtPrice: number | null;
-  images: { url: string }[];
-  category: { name: string; slug: string } | null;
-  designer: { name: string; slug: string } | null;
-}
+export const metadata: Metadata = { title: "Search", robots: { index: false } };
 
-export const metadata = {
-  title: "Search Women's Formal Wear — Pant Suits, Blazers & More",
-  description: "Search Varkaya's collection of women's formal wear. Find luxury pant suits, tailored blazers, office outfits, presentation wear and professional clothing.",
-};
+type Result = ProductPage & { parsed?: { colors: string[]; maxPrice?: number; minPrice?: number } };
 
-export default async function SearchPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; page?: string }>;
-}) {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; page?: string }> }) {
   const params = await searchParams;
-  const query = params.q || "";
-  const page = Number(params.page) || 1;
-
-  let products: Product[] = [];
-  let total = 0;
-  let pages = 1;
-  let parsed: { colors?: string[]; categories?: string[]; maxPrice?: number; minPrice?: number } = {};
-
-  if (query) {
-    try {
-      const result = await searchProducts<{
-        products: Product[];
-        total: number;
-        pages: number;
-        parsed?: typeof parsed;
-      }>(query, page);
-      products = result.products;
-      total = result.total;
-      pages = result.pages;
-      parsed = result.parsed || {};
-    } catch {}
-  }
+  const query = String([params.q].flat()[0] ?? "").trim().slice(0, 200);
+  const page = Math.max(1, Math.trunc(Number(params.page)) || 1);
+  const [result, { searchTags }] = await Promise.all([query ? searchProducts<Result>(query, page) : null, getAiSettings()]);
+  const understood = [
+    ...(result?.parsed?.colors ?? []),
+    result?.parsed?.minPrice && `Over ${formatPrice(result.parsed.minPrice)}`,
+    result?.parsed?.maxPrice && `Under ${formatPrice(result.parsed.maxPrice)}`,
+  ].filter(Boolean);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-12">
-      <div className="text-center mb-6 sm:mb-10">
-        <h1 className="font-heading text-2xl sm:text-4xl font-light mb-4 sm:mb-6">Search</h1>
-        <SearchForm initialQuery={query} />
-      </div>
-
-      {query && (
-        <div className="mb-8 text-center">
-          <p className="text-sm text-varkaya-text-light">
-            {total} {total === 1 ? "result" : "results"} for &ldquo;{query}&rdquo;
-          </p>
-          {((parsed.colors && parsed.colors.length > 0) || (parsed.categories && parsed.categories.length > 0) || parsed.maxPrice) && (
-            <div className="flex justify-center gap-2 mt-3">
-              <span className="text-[10px] text-gray-400 uppercase tracking-wider">AI detected:</span>
-              {parsed.colors?.map((c) => (
-                <span key={c} className="px-2 py-0.5 bg-varkaya-primary/10 text-varkaya-primary text-[10px] rounded-full capitalize">{c}</span>
-              ))}
-              {parsed.categories?.map((c) => (
-                <span key={c} className="px-2 py-0.5 bg-varkaya-green/10 text-varkaya-green text-[10px] rounded-full capitalize">{c}</span>
-              ))}
-              {parsed.maxPrice && (
-                <span className="px-2 py-0.5 bg-varkaya-gold/10 text-varkaya-gold text-[10px] rounded-full">Under Rs. {parsed.maxPrice.toLocaleString()}</span>
-              )}
-            </div>
-          )}
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-14">
+      <PageHeader title="Search" />
+      <SearchForm key={query} initialQuery={query} />
+      {result ? (
+        <div className="mt-8">
+          <p className="text-sm text-varkaya-text-light text-center mb-3">{result.total} {result.total === 1 ? "result" : "results"} for &ldquo;{query}&rdquo;</p>
+          {understood.length > 0 && <div className="flex justify-center flex-wrap gap-2 mb-6">{understood.map((u) => <span key={String(u)} className="px-3 py-1 bg-varkaya-primary/10 text-varkaya-primary text-xs rounded-full capitalize">{u}</span>)}</div>}
+          {result.products.length > 0 ? <ProductGrid products={result.products} /> : <p className="text-center py-12 text-sm">Try other words, or <Link href="/products" className="text-varkaya-primary underline">browse all products</Link>.</p>}
+          <Pagination page={page} pages={result.pages} href={(p) => `/search?${new URLSearchParams({ q: query, page: String(p) })}`} />
         </div>
-      )}
-
-      {products.length > 0 && (
-        <ProductGrid products={products} columns="2-4" />
-      )}
-
-      {query && products.length === 0 && (
-        <div className="text-center py-16">
-          <div className="text-varkaya-text-light mb-4">
-            <svg
-              width="48"
-              height="48"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1"
-              className="mx-auto mb-4 opacity-30"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M16 16l5 5" />
-            </svg>
-          </div>
-          <p className="text-sm text-varkaya-text-light">
-            No products found for &ldquo;{query}&rdquo;
-          </p>
-          <p className="text-xs text-varkaya-text-light mt-2">
-            Try a different search term or{" "}
-            <Link href="/products" className="text-varkaya-primary hover:underline">
-              browse all products
-            </Link>
-          </p>
-        </div>
-      )}
-
-      {!query && (
-        <div className="text-center py-16">
-          <p className="text-sm text-varkaya-text-light">
-            Start typing to search our collection of Pakistani fashion
-          </p>
-          <div className="flex justify-center gap-2 sm:gap-3 mt-6 flex-wrap px-4">
-            {["Kurta", "Lawn", "Silk", "Formal dress", "Under 5000", "Summer"].map((term) => (
-              <Link
-                key={term}
-                href={`/search?q=${term}`}
-                className="px-3 sm:px-4 py-2 border border-varkaya-primary/10 text-xs sm:text-sm text-varkaya-text hover:border-varkaya-primary hover:text-varkaya-primary transition-colors"
-              >
-                {term}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Pagination */}
-      {pages > 1 && (
-        <div className="flex justify-center gap-2 mt-12">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
-            <Link
-              key={p}
-              href={`/search?q=${query}&page=${p}`}
-              className={`w-8 h-8 flex items-center justify-center text-xs ${
-                p === page
-                  ? "bg-varkaya-primary text-white"
-                  : "border border-varkaya-primary/10 text-varkaya-text hover:border-varkaya-primary"
-              }`}
-            >
-              {p}
-            </Link>
-          ))}
+      ) : searchTags.length > 0 && (
+        <div className="flex justify-center gap-3 mt-8 flex-wrap">
+          {searchTags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}`} className="px-4 py-2 border border-varkaya-primary/20 text-sm capitalize hover:border-varkaya-primary hover:text-varkaya-primary">{tag}</Link>)}
         </div>
       )}
     </div>

@@ -14,17 +14,25 @@
         250,
         300
       ],
-      "notes": "Triggered by orders.ts when admin updates order status.\nReceives: orderNumber, customerName, customerEmail, customerPhone, newStatus, trackingNumber, paymentMethod, total"
+      "notes": "Triggered by orders.ts when admin updates order status.\nReceives: orderNumber, customerName, customerEmail, customerPhone, newStatus, trackingNumber, paymentMethod, total",
+      "id": "70cf0f39-b9b2-4d0a-8007-d055faf54c8d",
+      "webhookId": "63947474-93b5-4980-8782-377d38db7b2b"
     },
     {
       "parameters": {
         "rules": {
-          "rules": [
+          "values": [
             {
-              "outputIndex": 0,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "a42f1a49-6ccd-463d-882e-cea0e292a59b",
                     "leftValue": "={{ $json.newStatus }}",
                     "rightValue": "processing",
                     "operator": {
@@ -36,10 +44,16 @@
               }
             },
             {
-              "outputIndex": 1,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "01b077ef-7f05-4eb1-8003-d33b97281b9e",
                     "leftValue": "={{ $json.newStatus }}",
                     "rightValue": "shipped",
                     "operator": {
@@ -51,10 +65,16 @@
               }
             },
             {
-              "outputIndex": 2,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "93d3f692-9216-44d0-8dee-7830b32b72a7",
                     "leftValue": "={{ $json.newStatus }}",
                     "rightValue": "delivered",
                     "operator": {
@@ -66,10 +86,16 @@
               }
             },
             {
-              "outputIndex": 3,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "cb129bd6-3e7a-473c-828d-a9446dcdcc0a",
                     "leftValue": "={{ $json.newStatus }}",
                     "rightValue": "cancelled",
                     "operator": {
@@ -81,7 +107,8 @@
               }
             }
           ]
-        }
+        },
+        "options": {}
       },
       "name": "Status Router",
       "type": "n8n-nodes-base.switch",
@@ -89,7 +116,8 @@
       "position": [
         450,
         300
-      ]
+      ],
+      "id": "b445b39e-b283-41db-89ed-a9eb3c9f426e"
     },
     {
       "parameters": {
@@ -109,7 +137,8 @@
       "position": [
         700,
         100
-      ]
+      ],
+      "id": "23d5ad83-21e7-47d7-887d-49405bb96c8c"
     },
     {
       "parameters": {
@@ -129,7 +158,8 @@
       "position": [
         700,
         250
-      ]
+      ],
+      "id": "b70c0790-442d-437e-8bcd-ae6e11cd0743"
     },
     {
       "parameters": {
@@ -149,7 +179,8 @@
       "position": [
         700,
         400
-      ]
+      ],
+      "id": "f62676a2-d024-4f70-8d40-535919ad408c"
     },
     {
       "parameters": {
@@ -157,7 +188,7 @@
           "assignments": [
             {
               "name": "message",
-              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \", your order #\" + $json.orderNumber + \" has been cancelled.\" + ($json.paymentMethod !== 'cod' ? \" Your refund will be processed in 3-5 business days.\" : \"\")}}",
+              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \", your order #\" + $json.orderNumber + \" has been cancelled.\" + ($json.paymentStatus === 'paid' ? \" Your refund will be processed in 3-5 business days.\" : \"\")}}",
               "type": "string"
             }
           ]
@@ -169,7 +200,8 @@
       "position": [
         700,
         550
-      ]
+      ],
+      "id": "95e76450-7f54-4ab7-8f1e-0639da8a233f"
     },
     {
       "parameters": {
@@ -182,7 +214,8 @@
         950,
         300
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)",
+      "id": "6d7c9aa4-2e99-416f-8d67-e54945c38263"
     },
     {
       "parameters": {
@@ -195,7 +228,21 @@
         950,
         500
       ],
-      "notes": "Optional: Replace with Google Sheets node. Append row with orderNumber, newStatus, timestamp."
+      "notes": "Optional: Replace with Google Sheets node. Append row with orderNumber, newStatus, timestamp.",
+      "id": "c298d8c8-58aa-47df-8ed1-ae2d10264f53"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Anyone can find a webhook address, so only calls that carry the shop's secret are accepted.\nif ($input.first().json.headers['x-webhook-secret'] !== $env.WEBHOOK_SECRET) throw new Error('Wrong or missing x-webhook-secret');\nreturn [{ json: $input.first().json.body }];"
+      },
+      "name": "Check Secret",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        430
+      ],
+      "id": "e5af56ea-0187-4981-8281-90f3492c9f33"
     }
   ],
   "connections": {
@@ -203,7 +250,7 @@
       "main": [
         [
           {
-            "node": "Status Router",
+            "node": "Check Secret",
             "type": "main",
             "index": 0
           }
@@ -305,6 +352,21 @@
           }
         ]
       ]
+    },
+    "Check Secret": {
+      "main": [
+        [
+          {
+            "node": "Status Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

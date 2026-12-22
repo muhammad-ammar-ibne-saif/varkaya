@@ -1,9 +1,14 @@
 node_modules/
 .next/
 dist/
+!packages/database/dist/
 .turbo/
 *.tsbuildinfo
 .env
-.env.local
+.env.*
+!.env.example
 *.db
 uploads/
+# Personal Claude Code settings can hold access tokens
+.claude/settings.json
+.claude/settings.local.json

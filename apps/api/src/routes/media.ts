@@ -1,94 +1,95 @@
-import { Router } from "express";
 import { prisma } from "@varkaya/database";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
+import { createRouter, HttpError, parsePagination } from "../lib/http";
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const ALLOWED_MIMES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "video/mp4"];
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIMES.includes(file.mimetype)) cb(null, true);
+    else cb(new HttpError(400, "This file type is not allowed. Use JPG, PNG, WebP, GIF, SVG or MP4."));
+  },
 });
 
-function uploadToCloudinary(buffer: Buffer, folder: string): Promise<{ secure_url: string; public_id: string; bytes: number }> {
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      { folder: `varkaya/${folder}`, resource_type: "auto", quality: "auto", fetch_format: "auto", transformation: [{ width: 2000, crop: "limit" }] },
-      (error, result) => {
-        if (error || !result) return reject(error || new Error("Upload failed"));
-        resolve({ secure_url: result.secure_url, public_id: result.public_id, bytes: result.bytes });
-      }
-    );
-    stream.end(buffer);
+// The SDK reads CLOUDINARY_URL by itself. Passing undefined values here would erase it.
+if (process.env.CLOUDINARY_CLOUD_NAME) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
   });
 }
 
-export const mediaRouter = Router();
+function uploadToCloudinary(buffer: Buffer, folder: string): Promise<{ secure_url: string; bytes: number }> {
+  return new Promise((resolve, reject) => {
+    cloudinary.uploader
+      .upload_stream(
+        { folder: `varkaya/${folder}`, resource_type: "auto", quality: "auto", fetch_format: "auto", transformation: [{ width: 2000, crop: "limit" }] },
+        (error, result) => (error || !result ? reject(error ?? new Error("Upload failed")) : resolve(result))
+      )
+      .end(buffer);
+  });
+}
+
+/** "/products", "products" and "Products/" are one folder. An empty result means no folder. */
+function folderName(value: unknown): string {
+  return typeof value === "string" ? value.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase().slice(0, 50) : "";
+}
+
+export const mediaRouter = createRouter();
 
 mediaRouter.get("/", async (req, res) => {
-  const { folder, page = "1", limit = "24" } = req.query;
-  const take = Math.min(Number(limit), 50);
-  const skip = (Number(page) - 1) * take;
-
-  const where: Record<string, unknown> = {};
-  if (folder) where.folder = folder;
+  const { page, take, skip } = parsePagination(req.query, 24, 100);
+  const folder = folderName(req.query.folder);
+  // Older uploads were saved with a leading slash.
+  const where = folder ? { folder: { in: [folder, `/${folder}`] } } : {};
 
   const [files, total] = await Promise.all([
     prisma.mediaFile.findMany({ where, orderBy: { uploadedAt: "desc" }, skip, take }),
     prisma.mediaFile.count({ where }),
   ]);
-
-  res.json({ files, total });
+  res.json({ files, total, page, pages: Math.ceil(total / take) });
 });
 
 mediaRouter.post("/upload", upload.single("file"), async (req, res) => {
-  if (!req.file) {
-    res.status(400).json({ error: "No file provided" });
-    return;
-  }
+  if (!req.file) throw new HttpError(400, "No file provided");
+  if (!cloudinary.config().cloud_name) throw new HttpError(503, "Image hosting is not configured. Set the Cloudinary variables on the API service.");
 
-  const folder = req.body.folder || "general";
-
-  if (!process.env.CLOUDINARY_CLOUD_NAME) {
-    res.status(503).json({ error: "Image hosting is not configured. Set CLOUDINARY env vars." });
-    return;
-  }
-
+  const folder = folderName(req.body.folder) || "general";
+  let result;
   try {
-    const result = await uploadToCloudinary(req.file.buffer, folder);
-
-    const file = await prisma.mediaFile.create({
-      data: {
-        filename: req.file.originalname,
-        url: result.secure_url,
-        mimeType: req.file.mimetype,
-        size: result.bytes,
-        alt: req.body.alt || "",
-        folder: folder,
-        tags: req.body.tags || "",
-      },
-    });
-
-    res.status(201).json(file);
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error("Upload error:", message);
-    res.status(500).json({ error: `Failed to upload image: ${message}` });
+    result = await uploadToCloudinary(req.file.buffer, folder);
+  } catch (err) {
+    console.error("Upload error:", (err as { message?: string })?.message ?? err);
+    throw new HttpError(502, "The image could not be uploaded. Please try again.");
   }
+
+  res.status(201).json(await prisma.mediaFile.create({
+    data: {
+      filename: req.file.originalname.slice(0, 255),
+      url: result.secure_url,
+      mimeType: req.file.mimetype,
+      size: result.bytes,
+      alt: String(req.body.alt || "").slice(0, 300),
+      folder,
+    },
+  }));
 });
 
 mediaRouter.delete("/:id", async (req, res) => {
   const file = await prisma.mediaFile.findUnique({ where: { id: req.params.id } });
-  if (file) {
-    if (file.url.includes("cloudinary.com")) {
-      const parts = file.url.split("/upload/");
-      if (parts[1]) {
-        const publicId = parts[1].replace(/^v\d+\//, "").replace(/\.[^.]+$/, "");
-        try { await cloudinary.uploader.destroy(publicId); } catch {}
-      }
-    }
-    await prisma.mediaFile.delete({ where: { id: req.params.id } });
+  if (!file) throw new HttpError(404, "File not found");
+
+  const path = file.url.includes("res.cloudinary.com") ? file.url.split("/upload/")[1] : undefined;
+  if (path) {
+    const publicId = decodeURIComponent(path.replace(/^v\d+\//, "").replace(/\.[^.]+$/, ""));
+    await cloudinary.uploader
+      .destroy(publicId, { resource_type: file.mimeType.startsWith("video/") ? "video" : "image" })
+      .catch((err) => console.error("Cloudinary delete failed:", err?.message ?? err));
   }
+  await prisma.mediaFile.delete({ where: { id: file.id } });
   res.status(204).send();
 });

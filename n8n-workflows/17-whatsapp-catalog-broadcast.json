@@ -19,11 +19,12 @@
         250,
         300
       ],
-      "notes": "Sends WhatsApp broadcasts on Monday and Thursday at 11am PKT (peak engagement)"
+      "notes": "Sends WhatsApp broadcasts on Monday and Thursday at 11am PKT (peak engagement)",
+      "id": "5b975547-2957-4b11-82d4-dcb18daa4da9"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/products?status=published&sort=newest&limit=5\"}}",
+        "url": "={{$env.VARKAYA_API_URL + \"/api/products?sort=newest&limit=5\"}}",
         "options": {}
       },
       "name": "Get Featured Products",
@@ -32,7 +33,8 @@
       "position": [
         450,
         200
-      ]
+      ],
+      "id": "796d6ec2-0726-4af6-8853-b8e268dbebde"
     },
     {
       "parameters": {
@@ -45,19 +47,26 @@
       "position": [
         450,
         400
-      ]
+      ],
+      "id": "b46d393f-d8fe-4495-8329-e95a750671c8"
     },
     {
       "parameters": {
         "rules": {
-          "rules": [
+          "values": [
             {
-              "outputIndex": 0,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
-                    "leftValue": "={{ new Date().getDay() }}",
-                    "rightValue": "1",
+                    "id": "4beb5582-f4a5-4574-8c28-298d1e444dfa",
+                    "leftValue": "={{ $now.weekday }}",
+                    "rightValue": 1,
                     "operator": {
                       "type": "number",
                       "operation": "equals"
@@ -67,12 +76,18 @@
               }
             },
             {
-              "outputIndex": 1,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
-                    "leftValue": "={{ new Date().getDay() }}",
-                    "rightValue": "4",
+                    "id": "875d3c43-2fbb-4b5d-8472-f289035e681e",
+                    "leftValue": "={{ $now.weekday }}",
+                    "rightValue": 4,
                     "operator": {
                       "type": "number",
                       "operation": "equals"
@@ -82,7 +97,8 @@
               }
             }
           ]
-        }
+        },
+        "options": {}
       },
       "name": "Day Router",
       "type": "n8n-nodes-base.switch",
@@ -90,7 +106,8 @@
       "position": [
         700,
         300
-      ]
+      ],
+      "id": "f6635936-b672-4f27-8ee9-a175ceffaf47"
     },
     {
       "parameters": {
@@ -98,7 +115,7 @@
           "assignments": [
             {
               "name": "broadcastMessage",
-              "value": "={{\"Assalamualaikum! 🤍\\n\\n🆕 *New This Week at Varkaya*\\n\\n\" + ($json.products ? $json.products.slice(0,3).map((p,i) => (i+1) + '. ' + p.name + ' — Rs. ' + p.price).join('\\n') : 'Check our latest collection!') + \"\\n\\n🛒 Shop: varkaya.com\\n📱 Reply to this message to order!\\n\\nFree delivery on orders above Rs. 3,000\"}}",
+              "value": "={{\"Assalamualaikum! 🤍\\n\\n🆕 *New This Week at Varkaya*\\n\\n\" + ($('Get Featured Products').first().json.products ? $('Get Featured Products').first().json.products.slice(0,3).map((p,i) => (i+1) + '. ' + p.name + ' — Rs. ' + p.price).join('\\n') : 'Check our latest collection!') + \"\\n\\n🛒 Shop: varkaya.com\\n📱 Reply to this message to order!\"}}",
               "type": "string"
             }
           ]
@@ -110,7 +127,8 @@
       "position": [
         950,
         200
-      ]
+      ],
+      "id": "6ed29f99-a341-4196-8bb1-465c482684de"
     },
     {
       "parameters": {
@@ -118,7 +136,7 @@
           "assignments": [
             {
               "name": "broadcastMessage",
-              "value": "={{\"Assalamualaikum! 🤍\\n\\n🔥 *Weekend Deals at Varkaya*\\n\\n\" + ($json.saleItems ? $json.saleItems.map((p,i) => '⭐ ' + p.name + ' — Rs. ' + p.price + ' (Save ' + (p.compareAtPrice ? (p.compareAtPrice - p.price) : 0) + ')').join('\\n') : 'Special discounts this weekend!') + \"\\n\\n⏰ Limited stock — order now!\\n🛒 varkaya.com\\n💳 COD | JazzCash | EasyPaisa\"}}",
+              "value": "={{\"Assalamualaikum! 🤍\\n\\n🔥 *Weekend Deals at Varkaya*\\n\\n\" + ($json.products ? $json.products.map((p,i) => '⭐ ' + p.name + ' — Rs. ' + p.price + ' (Save ' + (p.compareAtPrice ? (p.compareAtPrice - p.price) : 0) + ')').join('\\n') : 'Special discounts this weekend!') + \"\\n\\n⏰ Limited stock — order now!\\n🛒 varkaya.com\\n💳 COD | JazzCash | EasyPaisa\"}}",
               "type": "string"
             }
           ]
@@ -130,7 +148,8 @@
       "position": [
         950,
         400
-      ]
+      ],
+      "id": "a6cba46f-2870-42ac-8b17-e9116d53a52c"
     },
     {
       "parameters": {
@@ -143,7 +162,8 @@
         1200,
         300
       ],
-      "notes": "Replace with HTTP Request node:\nPOST https://graph.facebook.com/v18.0/{phone-number-id}/messages\n\nFor each opted-in customer:\n{\n  messaging_product: 'whatsapp',\n  to: customer.phone,\n  type: 'template',\n  template: {\n    name: 'weekly_catalog',\n    language: { code: 'en' },\n    components: [{ type: 'body', parameters: [{ type: 'text', text: broadcastMessage }] }]\n  }\n}\n\nIMPORTANT: Template messages must be pre-approved in Meta Business Suite.\nAlternative: Use interactive list messages for product catalogs."
+      "notes": "Replace with HTTP Request node:\nPOST https://graph.facebook.com/v18.0/{phone-number-id}/messages\n\nFor each opted-in customer:\n{\n  messaging_product: 'whatsapp',\n  to: customer.phone,\n  type: 'template',\n  template: {\n    name: 'weekly_catalog',\n    language: { code: 'en' },\n    components: [{ type: 'body', parameters: [{ type: 'text', text: broadcastMessage }] }]\n  }\n}\n\nIMPORTANT: Template messages must be pre-approved in Meta Business Suite.\nAlternative: Use interactive list messages for product catalogs.",
+      "id": "6cf4ba42-fea3-4fbd-89d2-54b3a399b6cc"
     },
     {
       "parameters": {
@@ -156,7 +176,8 @@
         1200,
         500
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)",
+      "id": "5fbf4a6f-f498-439c-8c32-22d53bd9b810"
     }
   ],
   "connections": {
@@ -167,11 +188,6 @@
             "node": "Get Featured Products",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "Get Sale Items",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -180,7 +196,7 @@
       "main": [
         [
           {
-            "node": "Day Router",
+            "node": "Get Sale Items",
             "type": "main",
             "index": 0
           }
@@ -248,5 +264,9 @@
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

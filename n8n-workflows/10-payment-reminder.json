@@ -6,190 +6,132 @@
         "rule": {
           "interval": [
             {
-              "field": "hours",
-              "hoursInterval": 2
+              "field": "cronExpression",
+              "expression": "0 9-21/2 * * *"
             }
           ]
         }
       },
-      "name": "Every 2 Hours",
+      "name": "Every 2 Hours, 9am-9pm",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
         250,
         300
       ],
-      "notes": "Runs every 2 hours during business hours. Add a time-of-day filter (9am-9pm PKT) if needed."
+      "id": "9f296f0a-ff30-4a28-8254-7162c1d3921f"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/pending-payments\"}}",
-        "authentication": "genericCredentialType",
+        "method": "GET",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/orders/pending-payments\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
+        },
         "options": {}
       },
       "name": "Get Pending Payments",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        450,
+        470,
         300
       ],
-      "notes": "Fetches orders with pending JazzCash/EasyPaisa payments. Returns ageHours for each."
+      "id": "599d87c4-4113-441b-8280-2a5243d5a288"
     },
     {
       "parameters": {
-        "rules": {
-          "rules": [
-            {
-              "outputIndex": 0,
-              "conditions": {
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.ageHours }}",
-                    "rightValue": 6,
-                    "operator": {
-                      "type": "number",
-                      "operation": "smallerEqual"
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "outputIndex": 1,
-              "conditions": {
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.ageHours }}",
-                    "rightValue": 24,
-                    "operator": {
-                      "type": "number",
-                      "operation": "smallerEqual"
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "outputIndex": 2,
-              "conditions": {
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.ageHours }}",
-                    "rightValue": 24,
-                    "operator": {
-                      "type": "number",
-                      "operation": "larger"
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        }
+        "jsCode": "return $input.all().filter((i) => i.json.status === 'pending' && i.json.ageHours > 24);"
       },
-      "name": "Age Router",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3,
+      "name": "Unpaid For Over 24 Hours",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        650,
+        690,
         300
-      ]
+      ],
+      "notes": "WhatsApp reminders before this point need a WhatsApp Business account.",
+      "id": "ad2a67ab-0cd6-4568-8ae1-864f0ba83bf2"
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "name": "message",
-              "value": "={{\"Assalam o Alaikum! Gentle reminder — please send Rs. \" + $json.total + \" via \" + $json.paymentMethod + \" to complete order #\" + $json.orderNumber + \". Reference: \" + $json.orderNumber}}",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "name": "Gentle Reminder",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        900,
-        150
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "name": "message",
-              "value": "={{\"Assalam o Alaikum! Your order #\" + $json.orderNumber + \" (Rs. \" + $json.total + \") will be cancelled if payment is not received soon. Please send via \" + $json.paymentMethod + \" using reference: \" + $json.orderNumber}}",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "name": "Urgent Reminder",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        900,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/\" + $json.id + \"/status\"}}",
         "method": "PUT",
-        "body": {
-          "status": "cancelled"
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/orders/\" + $json.id + \"/status\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: \"cancelled\" }) }}",
         "options": {}
       },
-      "name": "Auto Cancel",
+      "name": "Cancel Order",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        900,
-        450
+        910,
+        300
       ],
-      "notes": "Auto-cancels orders unpaid after 24h"
+      "onError": "continueErrorOutput",
+      "notes": "Puts the stock back and emails the customer. The API refuses if the order was paid in the meantime.",
+      "id": "153a256f-1987-4a0a-86ce-9e06bf739eda"
     },
     {
       "parameters": {
-        "note": "Send reminder message via WhatsApp"
+        "jsCode": "const numbers = $input.all().map((i) => i.json.orderNumber);\nreturn [{ json: { title: `${numbers.length} unpaid ${numbers.length === 1 ? 'order' : 'orders'} cancelled`, message: `No payment arrived within 24 hours: ${numbers.join(', ')}` } }];"
       },
-      "name": "WhatsApp Remind",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
+      "name": "Write Notice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        1150,
-        200
+        1130,
+        300
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "id": "325904d3-5e3b-4462-8d41-a14fd5192d7b"
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
+        "method": "POST",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/notifications/webhook\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
             {
-              "name": "cancelMsg",
-              "value": "={{\"Your order #\" + $json.orderNumber + \" has been cancelled due to non-payment. If this was a mistake, please place a new order at varkaya.com\"}}",
-              "type": "string"
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
             }
           ]
-        }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: \"payment\", title: $json.title, message: $json.message }) }}",
+        "options": {}
       },
-      "name": "Cancel Notice",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "name": "Notify Admin Panel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        1100,
-        450
-      ]
+        1350,
+        300
+      ],
+      "notes": "Appears under Notifications in the admin panel and as a push message.",
+      "id": "78f8d1f9-9615-468d-843e-483bf55bc558"
     }
   ],
   "connections": {
-    "Every 2 Hours": {
+    "Every 2 Hours, 9am-9pm": {
       "main": [
         [
           {
@@ -204,70 +146,49 @@
       "main": [
         [
           {
-            "node": "Age Router",
+            "node": "Unpaid For Over 24 Hours",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Age Router": {
+    "Unpaid For Over 24 Hours": {
       "main": [
         [
           {
-            "node": "Gentle Reminder",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Urgent Reminder",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Auto Cancel",
+            "node": "Cancel Order",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Gentle Reminder": {
+    "Cancel Order": {
       "main": [
         [
           {
-            "node": "WhatsApp Remind",
+            "node": "Write Notice",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Urgent Reminder": {
+    "Write Notice": {
       "main": [
         [
           {
-            "node": "WhatsApp Remind",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Auto Cancel": {
-      "main": [
-        [
-          {
-            "node": "Cancel Notice",
+            "node": "Notify Admin Panel",
             "type": "main",
             "index": 0
           }
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

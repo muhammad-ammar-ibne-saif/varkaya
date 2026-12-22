@@ -1,13 +1,22 @@
 {
-  "name": "Varkaya - Order Notifications & Tracking",
+  "name": "Varkaya - OLD Order Notifications (replaced by 07, do not activate)",
   "nodes": [
     {
-      "parameters": { "httpMethod": "POST", "path": "varkaya-order", "options": {} },
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "varkaya-order",
+        "options": {}
+      },
       "name": "Order Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [250, 300],
-      "notes": "Your API calls this webhook when a new order is placed.\nWebhook URL: http://localhost:5678/webhook/varkaya-order\n\nAdd this to your checkout route:\nfetch('http://n8n:5678/webhook/varkaya-order', { method: 'POST', body: JSON.stringify(order) })"
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Your API calls this webhook when a new order is placed.\nWebhook URL: http://localhost:5678/webhook/varkaya-order\n\nAdd this to your checkout route:\nfetch('http://n8n:5678/webhook/varkaya-order', { method: 'POST', body: JSON.stringify(order) })",
+      "id": "e56e6534-e4b7-4545-890d-a59e1b768fa0",
+      "webhookId": "86c21716-6196-4d65-89da-3fb72a91fbe7"
     },
     {
       "parameters": {
@@ -24,27 +33,96 @@
       "name": "Format Notification",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [450, 300]
+      "position": [
+        450,
+        300
+      ],
+      "id": "a4d56379-53d4-4734-8c2e-9e08417c1a07"
     },
     {
-      "parameters": { "note": "Send via WhatsApp Business API to your personal number" },
+      "parameters": {
+        "note": "Send via WhatsApp Business API to your personal number"
+      },
       "name": "WhatsApp Alert",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [650, 200],
-      "notes": "Replace with WhatsApp/Telegram/Email node"
+      "position": [
+        650,
+        200
+      ],
+      "notes": "Replace with WhatsApp/Telegram/Email node",
+      "id": "d449a9b0-2ba1-4eea-86e8-436b6ef5d991"
     },
     {
-      "parameters": { "note": "Send order confirmation to customer via email/WhatsApp" },
+      "parameters": {
+        "note": "Send order confirmation to customer via email/WhatsApp"
+      },
       "name": "Customer Confirmation",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [650, 400],
-      "notes": "Replace with SMTP email node for customer confirmation"
+      "position": [
+        650,
+        400
+      ],
+      "notes": "Replace with SMTP email node for customer confirmation",
+      "id": "f692a25a-5cd6-43e8-8c28-7cf38aa352c0"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Anyone can find a webhook address, so only calls that carry the shop's secret are accepted.\nif ($input.first().json.headers['x-webhook-secret'] !== $env.WEBHOOK_SECRET) throw new Error('Wrong or missing x-webhook-secret');\nreturn [{ json: $input.first().json.body }];"
+      },
+      "name": "Check Secret",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        430
+      ],
+      "id": "5e85f2af-825a-4847-8b2b-89da453a290e"
     }
   ],
   "connections": {
-    "Order Webhook": { "main": [[{ "node": "Format Notification", "type": "main", "index": 0 }]] },
-    "Format Notification": { "main": [[{ "node": "WhatsApp Alert", "type": "main", "index": 0 }, { "node": "Customer Confirmation", "type": "main", "index": 0 }]] }
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Notification": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Customer Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Secret": {
+      "main": [
+        [
+          {
+            "node": "Format Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

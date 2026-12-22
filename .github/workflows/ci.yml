@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -34,7 +37,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: "pnpm"
 
       - name: Install dependencies
@@ -48,8 +51,23 @@ jobs:
           DATABASE_URL: postgresql://varkaya:test_password@localhost:5432/varkaya_test
         run: cd packages/database && npx prisma db push --accept-data-loss
 
-      - name: Build all packages
-        run: pnpm turbo build
-
       - name: Type check
-        run: pnpm turbo typecheck
+        run: pnpm typecheck
+
+      - name: Set up test data
+        env:
+          DATABASE_URL: postgresql://varkaya:test_password@localhost:5432/varkaya_test
+          ADMIN_EMAIL: ci@example.com
+          ADMIN_PASSWORD: only-for-this-test-run
+        run: pnpm db:seed
+
+      - name: Test
+        env:
+          TEST_DATABASE_URL: postgresql://varkaya:test_password@localhost:5432/varkaya_test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Check for known vulnerabilities
+        run: pnpm audit --prod --audit-level high

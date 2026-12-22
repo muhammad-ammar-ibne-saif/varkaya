@@ -1,9 +1,14 @@
 import nodemailer from "nodemailer";
+import { SITE_URL } from "./config";
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || "smtp.gmail.com",
   port: Number(process.env.SMTP_PORT) || 587,
-  secure: false,
+  secure: Number(process.env.SMTP_PORT) === 465,
+  // Never let a slow mail server hold on to memory and connections
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 20_000,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
@@ -14,6 +19,10 @@ const FROM = process.env.EMAIL_FROM || "Varkaya <noreply@varkaya.com>";
 const BRAND = "VARKAYA";
 const PRIMARY = "#7B2332";
 const CREAM = "#FFFAF5";
+
+function escHtml(str: string): string {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 
 function baseTemplate(title: string, body: string): string {
   return `<!DOCTYPE html>
@@ -28,7 +37,7 @@ function baseTemplate(title: string, body: string): string {
     ${body}
   </td></tr>
   <tr><td style="background:#1E0F0A;padding:20px 32px;text-align:center;">
-    <span style="color:rgba(255,255,255,0.4);font-size:11px;">&copy; 2026 ${BRAND}. All rights reserved.</span>
+    <span style="color:rgba(255,255,255,0.4);font-size:11px;">&copy; ${new Date().getFullYear()} ${BRAND}. All rights reserved.</span>
   </td></tr>
 </table>
 </body>
@@ -43,22 +52,24 @@ export async function sendOrderConfirmation(to: string, order: {
   shippingCost: number;
   discount: number;
   total: number;
-  paymentMethod: string;
+  paymentLabel: string;
+  paymentInstructions?: string;
   shippingAddress: { address: string; city: string; province: string };
 }) {
   const itemRows = order.items.map((item) => `
     <tr>
-      <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;">${item.name}${item.size ? ` (${item.size})` : ""}${item.color ? ` — ${item.color}` : ""}</td>
+      <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;">${escHtml(item.name)}${item.size ? ` (${escHtml(item.size)})` : ""}${item.color ? ` — ${escHtml(item.color)}` : ""}</td>
       <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;text-align:center;">${item.quantity}</td>
       <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;text-align:right;">Rs. ${(item.price * item.quantity).toLocaleString()}</td>
     </tr>
   `).join("");
 
-  const paymentLabel = order.paymentMethod === "cod" ? "Cash on Delivery" : order.paymentMethod === "jazzcash" ? "JazzCash" : "EasyPaisa";
+  // Wallet orders are only confirmed once the payment arrives.
+  const heading = order.paymentInstructions ? "Order Received" : "Order Confirmed";
 
   const body = `
-    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Order Confirmed!</h2>
-    <p style="font-size:13px;color:#666;margin:0 0 24px;">Thank you, ${order.customerName}. Your order <strong>${order.orderNumber}</strong> has been received.</p>
+    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">${heading}!</h2>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Thank you, ${escHtml(order.customerName)}. Your order <strong>${escHtml(order.orderNumber)}</strong> has been received.</p>
 
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
       <tr style="background:#f9f6f3;">
@@ -78,18 +89,19 @@ export async function sendOrderConfirmation(to: string, order: {
 
     <div style="background:#f9f6f3;padding:16px;margin-bottom:16px;">
       <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:0 0 8px;">Shipping To</p>
-      <p style="font-size:13px;color:#333;margin:0;">${order.shippingAddress.address}, ${order.shippingAddress.city}, ${order.shippingAddress.province}</p>
+      <p style="font-size:13px;color:#333;margin:0;">${escHtml(order.shippingAddress.address)}, ${escHtml(order.shippingAddress.city)}, ${escHtml(order.shippingAddress.province)}</p>
     </div>
     <div style="background:#f9f6f3;padding:16px;">
       <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:0 0 8px;">Payment Method</p>
-      <p style="font-size:13px;color:#333;margin:0;">${paymentLabel}</p>
+      <p style="font-size:13px;color:#333;margin:0;">${escHtml(order.paymentLabel)}</p>
+      ${order.paymentInstructions ? `<p style="font-size:13px;color:#333;margin:8px 0 0;">${escHtml(order.paymentInstructions)}</p>` : ""}
     </div>
   `;
 
   await transporter.sendMail({
     from: FROM,
     to,
-    subject: `Order Confirmed — ${order.orderNumber}`,
+    subject: `${heading} — ${order.orderNumber}`,
     html: baseTemplate("Order Confirmation", body),
   });
 }
@@ -111,10 +123,10 @@ export async function sendShippingUpdate(to: string, data: {
 
   const body = `
     <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Order Update</h2>
-    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${data.customerName}, your order <strong>${data.orderNumber}</strong> ${message}.</p>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${escHtml(data.customerName)}, your order <strong>${escHtml(data.orderNumber)}</strong> ${message}.</p>
     ${data.trackingNumber ? `<div style="background:#f9f6f3;padding:16px;margin-bottom:16px;">
       <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:0 0 8px;">Tracking Number</p>
-      <p style="font-size:16px;font-weight:600;color:#1E0F0A;margin:0;font-family:monospace;">${data.trackingNumber}</p>
+      <p style="font-size:16px;font-weight:600;color:#1E0F0A;margin:0;font-family:monospace;">${escHtml(data.trackingNumber)}</p>
     </div>` : ""}
     <p style="font-size:13px;color:#666;">If you have any questions, please don't hesitate to contact us.</p>
   `;
@@ -130,14 +142,14 @@ export async function sendShippingUpdate(to: string, data: {
 export async function sendWelcomeEmail(to: string, name: string) {
   const body = `
     <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Welcome to Varkaya!</h2>
-    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${name}, thank you for creating your account. You now have access to:</p>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${escHtml(name)}, thank you for creating your account. You now have access to:</p>
     <ul style="font-size:13px;color:#666;padding-left:20px;margin:0 0 24px;">
       <li style="margin-bottom:8px;">Order tracking and history</li>
       <li style="margin-bottom:8px;">Wishlist to save your favorite pieces</li>
       <li style="margin-bottom:8px;">AI Virtual Try-On for personalized styling</li>
       <li style="margin-bottom:8px;">Exclusive promotions and early access</li>
     </ul>
-    <a href="${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/products"
+    <a href="${SITE_URL}/products"
        style="display:inline-block;background:${PRIMARY};color:${CREAM};padding:12px 32px;text-decoration:none;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:600;">
       Start Shopping
     </a>
@@ -152,11 +164,11 @@ export async function sendWelcomeEmail(to: string, name: string) {
 }
 
 export async function sendPasswordReset(to: string, name: string, resetToken: string) {
-  const resetUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/reset-password?token=${resetToken}`;
+  const resetUrl = `${SITE_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
 
   const body = `
     <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Reset Your Password</h2>
-    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${name}, we received a request to reset your password. Click the button below to set a new one.</p>
+    <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${escHtml(name)}, we received a request to reset your password. Click the button below to set a new one.</p>
     <a href="${resetUrl}"
        style="display:inline-block;background:${PRIMARY};color:${CREAM};padding:12px 32px;text-decoration:none;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:600;margin-bottom:24px;">
       Reset Password
@@ -169,5 +181,18 @@ export async function sendPasswordReset(to: string, name: string, resetToken: st
     to,
     subject: "Reset Your Varkaya Password",
     html: baseTemplate("Password Reset", body),
+  });
+}
+
+export async function sendContactMessage(to: string, data: { name: string; email: string; message: string }) {
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    replyTo: data.email,
+    subject: `Website message from ${data.name}`,
+    html: baseTemplate("Website Message", `
+      <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Message from ${escHtml(data.name)}</h2>
+      <p style="font-size:13px;color:#666;margin:0 0 24px;">${escHtml(data.email)}</p>
+      <p style="font-size:13px;color:#333;white-space:pre-wrap;">${escHtml(data.message)}</p>`),
   });
 }

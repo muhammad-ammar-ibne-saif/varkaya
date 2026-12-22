@@ -1,120 +1,72 @@
-import { Router } from "express";
 import { prisma } from "@varkaya/database";
+import { createRouter } from "../lib/http";
+import { SALE_FILTER } from "../lib/orders";
+import { pktDayKey, startOfPktDay } from "../lib/time";
 
-export const analyticsRouter = Router();
+export const analyticsRouter = createRouter();
 
-// Dashboard overview stats
-analyticsRouter.get("/overview", async (_req, res) => {
-  const now = new Date();
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+const DAY = 24 * 60 * 60 * 1000;
 
-  const [
-    totalOrders,
-    totalRevenue,
-    monthlyOrders,
-    weeklyOrders,
-    totalCustomers,
-    totalProducts,
-    pendingOrders,
-    publishedProducts,
-  ] = await Promise.all([
+export async function analyticsOverview() {
+  const since = (days: number) => ({ createdAt: { gte: new Date(Date.now() - days * DAY) } });
+  const [totalOrders, revenue, monthlyOrders, weeklyOrders, totalCustomers, totalProducts, pendingOrders, publishedProducts] = await Promise.all([
     prisma.order.count(),
-    prisma.order.aggregate({ _sum: { total: true } }),
-    prisma.order.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
-    prisma.order.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
+    prisma.order.aggregate({ _sum: { total: true }, where: SALE_FILTER }),
+    prisma.order.count({ where: since(30) }),
+    prisma.order.count({ where: since(7) }),
     prisma.customer.count(),
     prisma.product.count(),
-    prisma.order.count({ where: { status: "pending" } }),
+    prisma.order.count({ where: { status: { in: ["pending", "needs_verification"] } } }),
     prisma.product.count({ where: { status: "published" } }),
   ]);
+  return { totalOrders, totalRevenue: Number(revenue._sum.total ?? 0), monthlyOrders, weeklyOrders, totalCustomers, totalProducts, pendingOrders, publishedProducts };
+}
 
-  res.json({
-    totalOrders,
-    totalRevenue: Number(totalRevenue._sum.total) || 0,
-    monthlyOrders,
-    weeklyOrders,
-    totalCustomers,
-    totalProducts,
-    pendingOrders,
-    publishedProducts,
-  });
+analyticsRouter.get("/overview", async (_req, res) => {
+  res.json(await analyticsOverview());
 });
 
-// Revenue over time (last 30 days grouped by day)
+// Last 30 days, grouped by the database so the cost does not grow with the number of orders
 analyticsRouter.get("/revenue", async (_req, res) => {
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
-  const orders = await prisma.order.findMany({
-    where: { createdAt: { gte: thirtyDaysAgo } },
-    select: { createdAt: true, total: true },
-    orderBy: { createdAt: "asc" },
-  });
-
-  const dailyRevenue: Record<string, number> = {};
-  for (let i = 0; i < 30; i++) {
-    const date = new Date(Date.now() - (29 - i) * 24 * 60 * 60 * 1000);
-    dailyRevenue[date.toISOString().split("T")[0]] = 0;
-  }
-
-  for (const order of orders) {
-    const day = order.createdAt.toISOString().split("T")[0];
-    dailyRevenue[day] = (dailyRevenue[day] || 0) + Number(order.total);
-  }
-
-  res.json(Object.entries(dailyRevenue).map(([date, revenue]) => ({ date, revenue })));
+  const start = new Date(startOfPktDay().getTime() - 29 * DAY);
+  const rows = await prisma.$queryRaw<{ day: string; revenue: number }[]>`
+    SELECT to_char("createdAt" + interval '5 hours', 'YYYY-MM-DD') AS day, SUM("total")::float8 AS revenue
+    FROM "orders" WHERE "createdAt" >= ${start} AND "status" <> 'cancelled'
+    GROUP BY 1`;
+  const byDay = new Map(rows.map((r) => [r.day, r.revenue]));
+  res.json(Array.from({ length: 30 }, (_, i) => {
+    const date = pktDayKey(new Date(start.getTime() + i * DAY));
+    return { date, revenue: byDay.get(date) ?? 0 };
+  }));
 });
 
-// Top selling products
 analyticsRouter.get("/top-products", async (_req, res) => {
-  const topItems = await prisma.orderItem.groupBy({
-    by: ["productId"],
-    _sum: { quantity: true, price: true },
-    _count: { id: true },
-    orderBy: { _sum: { quantity: "desc" } },
-    take: 10,
-  });
-
-  const productIds = topItems.map((i) => i.productId);
+  // "price" on an order line is the price of one piece, so it has to be multiplied by the quantity.
+  const top = await prisma.$queryRaw<{ productId: string; totalQuantity: number; totalRevenue: number; orderCount: number }[]>`
+    SELECT i."productId", SUM(i."quantity")::int AS "totalQuantity",
+           SUM(i."price" * i."quantity")::float8 AS "totalRevenue", COUNT(DISTINCT i."orderId")::int AS "orderCount"
+    FROM "order_items" i JOIN "orders" o ON o."id" = i."orderId"
+    WHERE o."status" <> 'cancelled'
+    GROUP BY i."productId" ORDER BY "totalQuantity" DESC LIMIT 10`;
   const products = await prisma.product.findMany({
-    where: { id: { in: productIds } },
-    include: { images: { take: 1, orderBy: { order: "asc" } } },
+    where: { id: { in: top.map((t) => t.productId) } },
+    select: { id: true, name: true, images: { take: 1, orderBy: { order: "asc" } } },
   });
-
-  const result = topItems.map((item) => {
+  res.json(top.map((item) => {
     const product = products.find((p) => p.id === item.productId);
-    return {
-      productId: item.productId,
-      name: product?.name || "Unknown",
-      image: product?.images[0]?.url,
-      totalQuantity: item._sum.quantity,
-      totalRevenue: Number(item._sum.price) * (item._sum.quantity || 1),
-      orderCount: item._count.id,
-    };
-  });
-
-  res.json(result);
+    return { ...item, name: product?.name ?? "Unknown", image: product?.images[0]?.url };
+  }));
 });
 
-// Orders by status
 analyticsRouter.get("/order-status", async (_req, res) => {
-  const statuses = await prisma.order.groupBy({
-    by: ["status"],
-    _count: { id: true },
-  });
-
+  const statuses = await prisma.order.groupBy({ by: ["status"], _count: { id: true } });
   res.json(statuses.map((s) => ({ status: s.status, count: s._count.id })));
 });
 
-// Recent orders (for dashboard feed)
 analyticsRouter.get("/recent-orders", async (_req, res) => {
-  const orders = await prisma.order.findMany({
+  res.json(await prisma.order.findMany({
     orderBy: { createdAt: "desc" },
     take: 10,
-    include: {
-      items: { take: 3, include: { product: { select: { name: true } } } },
-    },
-  });
-
-  res.json(orders);
+    include: { items: { take: 3, include: { product: { select: { name: true } } } } },
+  }));
 });

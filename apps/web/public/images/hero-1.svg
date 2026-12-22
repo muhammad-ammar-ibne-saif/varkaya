@@ -29,10 +29,4 @@
     <path d="M42 200 Q70 195 98 200" fill="none" stroke="#B8956A" stroke-width="0.5" opacity="0.4"/>
     <path d="M38 220 Q70 215 102 220" fill="none" stroke="#B8956A" stroke-width="0.5" opacity="0.3"/>
   </g>
-  <!-- Text area -->
-  <text x="120" y="280" font-family="Georgia, 'Cormorant Garamond', serif" font-size="16" letter-spacing="8" fill="#B8956A" opacity="0.8">AI-POWERED</text>
-  <text x="120" y="360" font-family="Georgia, 'Cormorant Garamond', serif" font-size="72" font-weight="300" fill="#FFFAF5" letter-spacing="2">Pakistani</text>
-  <text x="120" y="440" font-family="Georgia, 'Cormorant Garamond', serif" font-size="72" font-weight="300" fill="#FFFAF5" letter-spacing="2" font-style="italic">Fashion</text>
-  <line x1="120" y1="470" x2="320" y2="470" stroke="#B8956A" stroke-width="1" opacity="0.6"/>
-  <text x="120" y="510" font-family="Inter, Helvetica, sans-serif" font-size="14" fill="#FFFAF5" opacity="0.5" letter-spacing="2">VIRTUAL TRY-ON · STUDENT DESIGNERS · CURATED STYLE</text>
 </svg>

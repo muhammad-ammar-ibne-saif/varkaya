@@ -1,5 +1,4 @@
-version: "3.9"
-
+# For your own computer. Set DB_PASSWORD, JWT_SECRET and WEBHOOK_SECRET in .env first (see .env.example).
 services:
   postgres:
     image: postgres:16-alpine
@@ -7,9 +6,9 @@ services:
     environment:
       POSTGRES_DB: varkaya
       POSTGRES_USER: varkaya
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-varkaya_secret}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init-db:/docker-entrypoint-initdb.d
@@ -28,8 +27,10 @@ services:
     ports:
       - "4000:4000"
     environment:
-      DATABASE_URL: postgresql://varkaya:${DB_PASSWORD:-varkaya_secret}@postgres:5432/varkaya
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      DATABASE_URL: postgresql://varkaya:${DB_PASSWORD:?set DB_PASSWORD in .env}@postgres:5432/varkaya
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set WEBHOOK_SECRET in .env}
+      N8N_WEBHOOK_URL: http://n8n:5678
       PORT: 4000
       NODE_ENV: production
     volumes:
@@ -43,11 +44,13 @@ services:
       context: .
       dockerfile: Dockerfile.compose
       target: web
+      args:
+        NEXT_PUBLIC_API_URL: ${API_URL:-http://localhost:4000}
     restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
-      NEXT_PUBLIC_API_URL: ${API_URL:-http://api:4000}
+      NEXT_PUBLIC_API_URL: ${API_URL:-http://localhost:4000}
       NODE_ENV: production
     depends_on:
       - api
@@ -57,11 +60,13 @@ services:
       context: .
       dockerfile: Dockerfile.compose
       target: admin
+      args:
+        NEXT_PUBLIC_API_URL: ${API_URL:-http://localhost:4000}
     restart: unless-stopped
     ports:
       - "3001:3001"
     environment:
-      NEXT_PUBLIC_API_URL: ${API_URL:-http://api:4000}
+      NEXT_PUBLIC_API_URL: ${API_URL:-http://localhost:4000}
       NODE_ENV: production
     depends_on:
       - api
@@ -71,7 +76,7 @@ services:
     image: n8nio/n8n:latest
     restart: unless-stopped
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"
     environment:
       # Basic config
       N8N_HOST: localhost
@@ -85,7 +90,7 @@ services:
       DB_POSTGRESDB_PORT: 5432
       DB_POSTGRESDB_DATABASE: n8n
       DB_POSTGRESDB_USER: varkaya
-      DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD:-varkaya_secret}
+      DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
 
       # Timezone
       GENERIC_TIMEZONE: Asia/Karachi
@@ -95,7 +100,10 @@ services:
       N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE: "true"
 
       # Your Varkaya API endpoint (for n8n to call)
-      VARKAYA_API_URL: ${API_URL:-http://api:4000}
+      VARKAYA_API_URL: http://api:4000
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set WEBHOOK_SECRET in .env}
+      # The workflows read the two values above
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
     volumes:
       - n8n_data:/home/node/.n8n
     depends_on:

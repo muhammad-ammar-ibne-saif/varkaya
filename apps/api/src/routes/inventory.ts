@@ -1,105 +1,92 @@
-import { Router } from "express";
-import { prisma } from "@varkaya/database";
+import { z } from "zod";
+import { prisma, Prisma } from "@varkaya/database";
+import { LOW_STOCK_THRESHOLD } from "../lib/config";
+import { createRouter, HttpError, parsePagination, queryString } from "../lib/http";
 
-export const inventoryRouter = Router();
+export const inventoryRouter = createRouter();
 
-// Get inventory overview
+const stockField = z.number().int().min(0).max(100_000);
+const LOW: Prisma.ProductVariantWhereInput = { stock: { gt: 0, lte: LOW_STOCK_THRESHOLD } };
+
 inventoryRouter.get("/", async (req, res) => {
-  const { status, page = "1", limit = "20" } = req.query;
-  const take = Math.min(Number(limit), 50);
-  const skip = (Number(page) - 1) * take;
+  const { page, take, skip } = parsePagination(req.query, 20, 100);
+  const search = queryString(req.query.search);
+  const where: Prisma.ProductWhereInput = {
+    ...(req.query.status === "low_stock" && { variants: { some: LOW } }),
+    ...(req.query.status === "out_of_stock" && { variants: { none: { stock: { gt: 0 } } } }),
+    ...(search && { name: { contains: search, mode: "insensitive" } }),
+  };
 
-  const products = await prisma.product.findMany({
-    where: status === "low_stock" ? {
-      variants: { some: { stock: { lte: 5, gt: 0 } } },
-    } : status === "out_of_stock" ? {
-      variants: { every: { stock: 0 } },
-    } : undefined,
-    orderBy: { updatedAt: "desc" },
-    skip,
-    take,
-    include: {
-      variants: { select: { id: true, size: true, color: true, stock: true, sku: true } },
-      images: { take: 1, orderBy: { order: "asc" } },
-    },
-  });
+  const [products, total] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip,
+      take,
+      include: {
+        variants: { select: { id: true, size: true, color: true, stock: true, sku: true } },
+        images: { take: 1, orderBy: { order: "asc" } },
+      },
+    }),
+    prisma.product.count({ where }),
+  ]);
 
   const enriched = products.map((p) => {
     const totalStock = p.variants.reduce((sum, v) => sum + v.stock, 0);
-    const lowStockVariants = p.variants.filter((v) => v.stock > 0 && v.stock <= 5);
-    const outOfStockVariants = p.variants.filter((v) => v.stock === 0);
+    const lowStockCount = p.variants.filter((v) => v.stock > 0 && v.stock <= LOW_STOCK_THRESHOLD).length;
     return {
       ...p,
       totalStock,
-      lowStockCount: lowStockVariants.length,
-      outOfStockCount: outOfStockVariants.length,
-      stockStatus: totalStock === 0 ? "out_of_stock" : lowStockVariants.length > 0 ? "low_stock" : "in_stock",
+      lowStockCount,
+      outOfStockCount: p.variants.filter((v) => v.stock === 0).length,
+      stockStatus: totalStock === 0 ? "out_of_stock" : lowStockCount > 0 ? "low_stock" : "in_stock",
     };
   });
-
-  const total = await prisma.product.count();
-  res.json({ products: enriched, total, page: Number(page), pages: Math.ceil(total / take) });
+  res.json({ products: enriched, total, page, pages: Math.ceil(total / take) });
 });
 
-// Get stock summary
 inventoryRouter.get("/summary", async (_req, res) => {
-  const allVariants = await prisma.productVariant.findMany({ select: { stock: true } });
-  const totalStock = allVariants.reduce((sum, v) => sum + v.stock, 0);
-  const lowStock = allVariants.filter((v) => v.stock > 0 && v.stock <= 5).length;
-  const outOfStock = allVariants.filter((v) => v.stock === 0).length;
-  const totalProducts = await prisma.product.count();
-  const totalVariants = allVariants.length;
-
-  res.json({ totalStock, lowStock, outOfStock, totalProducts, totalVariants });
+  const [totals, lowStock, outOfStock, totalProducts] = await Promise.all([
+    prisma.productVariant.aggregate({ _sum: { stock: true }, _count: true }),
+    prisma.productVariant.count({ where: LOW }),
+    prisma.productVariant.count({ where: { stock: 0 } }),
+    prisma.product.count(),
+  ]);
+  res.json({ totalStock: totals._sum.stock ?? 0, lowStock, outOfStock, totalProducts, totalVariants: totals._count });
 });
 
-// Update variant stock
 inventoryRouter.put("/variant/:variantId", async (req, res) => {
-  const { stock } = req.body;
-  if (typeof stock !== "number" || stock < 0) {
-    res.status(400).json({ error: "Stock must be a non-negative number" });
-    return;
-  }
-
-  const variant = await prisma.productVariant.update({
+  const stock = stockField.safeParse(req.body?.stock);
+  if (!stock.success) throw new HttpError(400, "Stock must be a whole number from 0 to 100000");
+  res.json(await prisma.productVariant.update({
     where: { id: req.params.variantId },
-    data: { stock },
+    data: { stock: stock.data },
     include: { product: { select: { name: true } } },
-  });
-
-  res.json(variant);
+  }));
 });
 
-// Bulk update stock
 inventoryRouter.put("/bulk", async (req, res) => {
-  const { updates } = req.body;
-  if (!Array.isArray(updates)) {
-    res.status(400).json({ error: "Updates must be an array of { variantId, stock }" });
-    return;
-  }
-
-  const results = await Promise.all(
-    updates.map(({ variantId, stock }: { variantId: string; stock: number }) =>
-      prisma.productVariant.update({ where: { id: variantId }, data: { stock } })
-    )
+  const updates = z.array(z.object({ variantId: z.string().max(50), stock: stockField })).min(1).max(100).safeParse(req.body?.updates);
+  if (!updates.success) throw new HttpError(400, "Send 1 to 100 updates, each with a variantId and a stock from 0 to 100000");
+  const results = await prisma.$transaction(
+    updates.data.map(({ variantId, stock }) => prisma.productVariant.update({ where: { id: variantId }, data: { stock } }))
   );
-
   res.json({ updated: results.length });
 });
 
-// Get low stock alerts
-inventoryRouter.get("/alerts", async (_req, res) => {
-  const lowStockProducts = await prisma.product.findMany({
-    where: {
-      variants: { some: { stock: { lte: 5 } } },
-      status: "published",
-    },
+export function stockAlerts(take: number) {
+  const low = { stock: { lte: LOW_STOCK_THRESHOLD } };
+  return prisma.product.findMany({
+    where: { variants: { some: low }, status: "published" },
     include: {
-      variants: { where: { stock: { lte: 5 } }, select: { id: true, size: true, color: true, stock: true } },
+      variants: { where: low, select: { id: true, size: true, color: true, stock: true } },
       images: { take: 1, orderBy: { order: "asc" } },
     },
     orderBy: { updatedAt: "desc" },
+    take,
   });
+}
 
-  res.json(lowStockProducts);
+inventoryRouter.get("/alerts", async (req, res) => {
+  res.json(await stockAlerts(parsePagination(req.query, 50, 100).take));
 });

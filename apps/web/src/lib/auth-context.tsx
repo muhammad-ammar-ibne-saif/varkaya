@@ -1,14 +1,23 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { request, RequestError } from "./client-api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+export interface Address {
+  fullName: string;
+  address: string;
+  city: string;
+  province: string;
+  postalCode?: string;
+  phone: string;
+}
 
-interface Customer {
+export interface Customer {
   id: string;
   name: string;
   email: string;
   phone: string | null;
+  addresses?: Address[] | null;
 }
 
 interface AuthContextType {
@@ -16,10 +25,12 @@ interface AuthContextType {
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
   register: (data: { email: string; password: string; name: string; phone?: string }) => Promise<void>;
+  updateProfile: (data: { name?: string; phone?: string; addresses?: Address[] }) => Promise<void>;
   logout: () => void;
   loading: boolean;
 }
 
+const TOKEN_KEY = "varkaya-customer-token";
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -27,65 +38,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const stored = localStorage.getItem("varkaya-customer-token");
-    if (stored) {
-      setToken(stored);
-      fetch(`${API_URL}/api/customer/me`, {
-        headers: { Authorization: `Bearer ${stored}` },
-      })
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((data) => setCustomer(data))
-        .catch(() => {
-          localStorage.removeItem("varkaya-customer-token");
-          setToken(null);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
-  }, []);
-
-  async function login(email: string, password: string) {
-    const res = await fetch(`${API_URL}/api/customer/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || "Login failed");
-    }
-    const data = await res.json();
-    localStorage.setItem("varkaya-customer-token", data.token);
-    setToken(data.token);
-    setCustomer(data.customer);
-  }
-
-  async function register(formData: { email: string; password: string; name: string; phone?: string }) {
-    const res = await fetch(`${API_URL}/api/customer/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formData),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || "Registration failed");
-    }
-    const data = await res.json();
-    localStorage.setItem("varkaya-customer-token", data.token);
-    setToken(data.token);
-    setCustomer(data.customer);
-  }
-
-  function logout() {
-    localStorage.removeItem("varkaya-customer-token");
+  const logout = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setCustomer(null);
+  }, []);
+
+  const loadProfile = useCallback(async (saved: string) => {
+    try {
+      setCustomer(await request<Customer>("/api/customer/me", { token: saved }));
+      setToken(saved);
+    } catch (err) {
+      // Only an expired session signs the shopper out. A weak connection must not.
+      if (err instanceof RequestError && err.status === 401) logout();
+    }
+  }, [logout]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem(TOKEN_KEY);
+    if (saved) loadProfile(saved).finally(() => setLoading(false));
+    else setLoading(false);
+  }, [loadProfile]);
+
+  async function start(path: string, body: unknown) {
+    const data = await request<{ token: string; customer: Customer }>(path, { method: "POST", body });
+    localStorage.setItem(TOKEN_KEY, data.token);
+    setToken(data.token);
+    setCustomer(data.customer);
+    void loadProfile(data.token);
   }
 
   return (
-    <AuthContext.Provider value={{ customer, token, login, register, logout, loading }}>
+    <AuthContext.Provider
+      value={{
+        customer, token, loading, logout,
+        login: (email, password) => start("/api/customer/login", { email, password }),
+        register: (data) => start("/api/customer/register", data),
+        updateProfile: async (data) => setCustomer(await request<Customer>("/api/customer/me", { method: "PUT", body: data, token })),
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

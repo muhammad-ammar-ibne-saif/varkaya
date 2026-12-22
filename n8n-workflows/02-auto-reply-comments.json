@@ -19,7 +19,8 @@
         250,
         300
       ],
-      "notes": "Checks for new comments and DMs every 10 minutes"
+      "notes": "Checks for new comments and DMs every 10 minutes",
+      "id": "6fa90fbf-da69-4fba-8467-0d96f4ed57b6"
     },
     {
       "parameters": {
@@ -32,7 +33,8 @@
         450,
         150
       ],
-      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/media?fields=id,comments{text,from,timestamp,id}&access_token={token}\nFilter: only new/unreplied comments since last run (store last check time in n8n static data)"
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/media?fields=id,comments{text,from,timestamp,id}&access_token={token}\nFilter: only new/unreplied comments since last run (store last check time in n8n static data)",
+      "id": "502eea7b-5c3d-44c4-83f9-a28f4059ef7c"
     },
     {
       "parameters": {
@@ -45,7 +47,8 @@
         450,
         300
       ],
-      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/feed?fields=comments{message,from,created_time,id}&access_token={token}"
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/feed?fields=comments{message,from,created_time,id}&access_token={token}",
+      "id": "1323bd0c-ed93-480a-8dc7-adca899ae397"
     },
     {
       "parameters": {
@@ -58,17 +61,24 @@
         450,
         450
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)",
+      "id": "19f8857b-69ff-495b-8119-6f19cd3d4c0c"
     },
     {
       "parameters": {
         "rules": {
-          "rules": [
+          "values": [
             {
-              "outputIndex": 0,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "a181fde8-c146-40a7-8b40-ead86afbbef9",
                     "leftValue": "={{ $json.text.toLowerCase() }}",
                     "rightValue": "price|cost|kitne|kya rate|how much|قیمت|rate",
                     "operator": {
@@ -80,10 +90,16 @@
               }
             },
             {
-              "outputIndex": 1,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "f3fe3de9-7d90-4ad1-846c-ee8fc4c7304b",
                     "leftValue": "={{ $json.text.toLowerCase() }}",
                     "rightValue": "order|buy|kharidna|خرید|purchase|lena|chahiye",
                     "operator": {
@@ -95,10 +111,16 @@
               }
             },
             {
-              "outputIndex": 2,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "ab0578a7-92ff-4a99-8296-af0aee2498de",
                     "leftValue": "={{ $json.text.toLowerCase() }}",
                     "rightValue": "delivery|shipping|kab|time|days|track|parcel",
                     "operator": {
@@ -110,10 +132,16 @@
               }
             },
             {
-              "outputIndex": 3,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "a5aea54f-40ca-4466-80ac-552120f2d959",
                     "leftValue": "={{ $json.text.toLowerCase() }}",
                     "rightValue": "return|refund|exchange|wapas|واپس|complaint|issue",
                     "operator": {
@@ -125,7 +153,8 @@
               }
             }
           ]
-        }
+        },
+        "options": {}
       },
       "name": "Intent Router",
       "type": "n8n-nodes-base.switch",
@@ -134,7 +163,8 @@
         700,
         300
       ],
-      "notes": "Routes by intent. Supports English, Roman Urdu, and Urdu keywords. Default output goes to generic reply + admin alert."
+      "notes": "Routes by intent. Supports English, Roman Urdu, and Urdu keywords. Default output goes to generic reply + admin alert.",
+      "id": "ea8c49ad-ae97-4a62-8bc6-152399286fe7"
     },
     {
       "parameters": {
@@ -154,7 +184,8 @@
       "position": [
         950,
         100
-      ]
+      ],
+      "id": "5fa13aa6-c954-4290-8f4d-51d90ca5e284"
     },
     {
       "parameters": {
@@ -162,7 +193,7 @@
           "assignments": [
             {
               "name": "reply",
-              "value": "Shukriya! 🛒 Order directly from varkaya.com — we accept COD, JazzCash & EasyPaisa. Free delivery above Rs. 3,000! Need help? Just DM us.",
+              "value": "Shukriya! 🛒 Order directly from varkaya.com — we accept COD, JazzCash & EasyPaisa. Need help? Just DM us.",
               "type": "string"
             }
           ]
@@ -174,7 +205,8 @@
       "position": [
         950,
         250
-      ]
+      ],
+      "id": "34b9e7db-9dd3-4d08-89a6-eaec6421d057"
     },
     {
       "parameters": {
@@ -182,7 +214,7 @@
           "assignments": [
             {
               "name": "reply",
-              "value": "We deliver across Pakistan! 🚚 3-5 business days standard delivery. Track your order at varkaya.com/account. Need help with an existing order? DM us your order number!",
+              "value": "We deliver across Pakistan! 🚚 3-5 business days standard delivery. Track your order at varkaya.com/track-order. Need help with an existing order? DM us your order number!",
               "type": "string"
             }
           ]
@@ -194,7 +226,8 @@
       "position": [
         950,
         400
-      ]
+      ],
+      "id": "39d5f252-926c-41a7-8767-ed5e8ddfa07b"
     },
     {
       "parameters": {
@@ -219,7 +252,8 @@
       "position": [
         950,
         550
-      ]
+      ],
+      "id": "1e867569-9a3f-4c14-8b2e-9ff6bbb35267"
     },
     {
       "parameters": {
@@ -232,7 +266,8 @@
         1200,
         250
       ],
-      "notes": "Replace with HTTP Request:\n- Instagram: POST https://graph.facebook.com/v18.0/{comment-id}/replies { message }\n- Facebook: POST https://graph.facebook.com/v18.0/{comment-id}/comments { message }\n- WhatsApp: POST https://graph.facebook.com/v18.0/{phone-number-id}/messages { to, type:text, text:{body} }"
+      "notes": "Replace with HTTP Request:\n- Instagram: POST https://graph.facebook.com/v18.0/{comment-id}/replies { message }\n- Facebook: POST https://graph.facebook.com/v18.0/{comment-id}/comments { message }\n- WhatsApp: POST https://graph.facebook.com/v18.0/{phone-number-id}/messages { to, type:text, text:{body} }",
+      "id": "c6d6a921-3f81-450a-82be-5d9cca08a541"
     },
     {
       "parameters": {
@@ -253,7 +288,8 @@
         1200,
         500
       ],
-      "notes": "Sends alert to admin WhatsApp/Telegram for complaints, returns, or unrecognized messages."
+      "notes": "Sends alert to admin WhatsApp/Telegram for complaints, returns, or unrecognized messages.",
+      "id": "740c4f07-4def-4c24-832f-05b219011c4f"
     }
   ],
   "connections": {
@@ -392,5 +428,9 @@
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

@@ -1,153 +1,204 @@
-import { Router } from "express";
-import { prisma } from "@varkaya/database";
+import { z } from "zod";
+import { prisma, Prisma } from "@varkaya/database";
+import { createRouter, HttpError, parsePagination, queryString } from "../lib/http";
 
-export const productsRouter = Router();
+/** Read-only and limited to published products. Safe to expose. */
+export const publicProductsRouter = createRouter();
+/** Full access. Must only be mounted behind authMiddleware. */
+export const productsRouter = createRouter();
 
-productsRouter.get("/", async (req, res) => {
-  const { category, collection, search, status, sort, page = "1", limit = "12" } = req.query;
-  const take = Math.min(Number(limit), 50);
-  const skip = (Number(page) - 1) * take;
+const PRODUCT_STATUSES = ["draft", "published", "archived"] as const;
 
-  const where: Record<string, unknown> = {};
-  if (status) where.status = status;
-  else where.status = "published";
-  if (category) where.category = { slug: category };
-  if (search) where.name = { contains: search, mode: "insensitive" };
-  if (collection) {
-    where.collections = { some: { collection: { slug: collection } } };
-  }
+export const productCardInclude = {
+  images: { orderBy: { order: "asc" }, take: 1 },
+  category: { select: { name: true, slug: true } },
+  designer: { select: { name: true, slug: true } },
+  variants: { select: { size: true, color: true, colorHex: true, stock: true } },
+} satisfies Prisma.ProductInclude;
 
-  let orderBy: Record<string, string> = { createdAt: "desc" };
-  if (sort === "price_asc") orderBy = { price: "asc" };
-  if (sort === "price_desc") orderBy = { price: "desc" };
-  if (sort === "newest") orderBy = { createdAt: "desc" };
+const productDetailInclude = {
+  images: { orderBy: { order: "asc" } },
+  category: true,
+  designer: true,
+  variants: true,
+} satisfies Prisma.ProductInclude;
 
-  const [products, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      orderBy,
-      skip,
-      take,
-      include: {
-        images: { orderBy: { order: "asc" }, take: 1 },
-        category: { select: { name: true, slug: true } },
-        designer: { select: { name: true, slug: true } },
-        variants: { select: { size: true, color: true, colorHex: true, stock: true } },
-      },
-    }),
-    prisma.product.count({ where }),
-  ]);
+/** Matches each word of the search anywhere in the name, description, category or designer. */
+export function searchFilter(search: string): Prisma.ProductWhereInput {
+  const contains = (word: string) => ({ contains: word, mode: "insensitive" as const });
+  return {
+    AND: search.split(/\s+/).filter(Boolean).slice(0, 8).map((word) => ({
+      OR: [
+        { name: contains(word) },
+        { description: contains(word) },
+        { category: { name: contains(word) } },
+        { designer: { name: contains(word) } },
+      ],
+    })),
+  };
+}
 
-  res.json({ products, total, page: Number(page), pages: Math.ceil(total / take) });
-});
+async function listProducts(query: Record<string, unknown>, status: Prisma.ProductWhereInput["status"]) {
+  const { page, take, skip } = parsePagination(query as never, 12, 100);
+  const category = queryString(query.category);
+  const collection = queryString(query.collection);
+  const search = queryString(query.search) ?? queryString(query.q);
 
-productsRouter.get("/search", async (req, res) => {
-  const { q, page = "1", limit = "12" } = req.query;
-  const take = Math.min(Number(limit), 50);
-  const skip = (Number(page) - 1) * take;
-  const query = (q as string) || "";
+  const where: Prisma.ProductWhereInput = {
+    status,
+    // A main category also shows what is in its sub-categories.
+    ...(category && { category: { OR: [{ slug: category }, { parent: { slug: category } }] } }),
+    ...(collection && { collections: { some: { collection: { slug: collection } } } }),
+    ...(query.featured === "true" && { featured: true }),
+    ...(query.trending === "true" && { trending: true }),
+    ...(query.tryOn === "true" && { aiTryOnEnabled: true }),
+    ...(query.onSale === "true" && { compareAtPrice: { gt: prisma.product.fields.price } }),
+    ...(search && searchFilter(search)),
+  };
 
-  const where = {
-    status: "published" as const,
-    OR: query
-      ? [
-          { name: { contains: query } },
-          { description: { contains: query } },
-          { category: { name: { contains: query } } },
-          { designer: { name: { contains: query } } },
-        ]
-      : undefined,
+  // The id keeps pages stable when several products share a price or date.
+  const newest: Prisma.ProductOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
+  const sorts: Record<string, Prisma.ProductOrderByWithRelationInput[]> = {
+    price_asc: [{ price: "asc" }, { id: "asc" }],
+    price_desc: [{ price: "desc" }, { id: "asc" }],
+    trending: [{ trending: "desc" }, ...newest],
+    popular: [{ orderItems: { _count: "desc" } }, ...newest],
   };
 
   const [products, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip,
-      take,
-      include: {
-        images: { orderBy: { order: "asc" }, take: 1 },
-        category: { select: { name: true, slug: true } },
-        designer: { select: { name: true, slug: true } },
-      },
-    }),
+    prisma.product.findMany({ where, orderBy: sorts[String(query.sort)] ?? newest, skip, take, include: productCardInclude }),
     prisma.product.count({ where }),
   ]);
+  return { products, total, page, pages: Math.ceil(total / take) };
+}
 
-  res.json({ products, total, page: Number(page), pages: Math.ceil(total / take) });
+// ── Storefront ──
+
+publicProductsRouter.get("/", async (req, res) => {
+  res.json(await listProducts(req.query, "published"));
 });
 
-productsRouter.get("/:slug", async (req, res) => {
-  const product = await prisma.product.findUnique({
-    where: { slug: req.params.slug },
-    include: {
-      images: { orderBy: { order: "asc" } },
-      category: true,
-      designer: true,
-      variants: true,
-    },
+publicProductsRouter.get("/search", async (req, res) => {
+  res.json(await listProducts(req.query, "published"));
+});
+
+publicProductsRouter.get("/:slug", async (req, res) => {
+  const product = await prisma.product.findFirst({
+    where: { slug: req.params.slug, status: "published" },
+    include: productDetailInclude,
   });
-  if (!product) {
-    res.status(404).json({ error: "Product not found" });
-    return;
-  }
+  if (!product) throw new HttpError(404, "Product not found");
   res.json(product);
 });
 
-productsRouter.post("/", async (req, res) => {
-  try {
-    const { images, variants, name, slug, description, price, compareAtPrice, status, categoryId, designerId, aiTryOnEnabled, trending, featured } = req.body;
-    const product = await prisma.product.create({
-      data: {
-        name, slug, description,
-        price: price ?? 0,
-        compareAtPrice: compareAtPrice ?? null,
-        status: status || "draft",
-        categoryId: categoryId || null,
-        designerId: designerId || null,
-        aiTryOnEnabled: aiTryOnEnabled ?? false,
-        trending: trending ?? false,
-        featured: featured ?? false,
-        images: images?.length ? { create: images.map((img: { url: string; alt?: string; order?: number }) => ({ url: img.url, alt: img.alt || "", order: img.order || 0 })) } : undefined,
-        variants: variants?.length ? { create: variants.map((v: { size?: string; color?: string; colorHex?: string; stock?: number; sku?: string }) => ({ size: v.size || null, color: v.color || null, colorHex: v.colorHex || null, stock: v.stock ?? 0, sku: v.sku || null })) } : undefined,
-      },
-      include: { images: true, variants: true, category: true, designer: true },
-    });
-    res.status(201).json(product);
-  } catch (err) {
-    console.error("Product create error:", err);
-    res.status(500).json({ error: err instanceof Error ? err.message : "Failed to create product" });
+// ── Admin ──
+
+productsRouter.get("/", async (req, res) => {
+  const status = PRODUCT_STATUSES.find((s) => s === req.query.status);
+  const all = req.query.status === "all" || req.query.status === undefined;
+  res.json(await listProducts(req.query, status ?? (all ? undefined : "published")));
+});
+
+productsRouter.get("/:slug", async (req, res) => {
+  const product = await prisma.product.findFirst({
+    where: { OR: [{ slug: req.params.slug }, { id: req.params.slug }] },
+    include: productDetailInclude,
+  });
+  if (!product) throw new HttpError(404, "Product not found");
+  res.json(product);
+});
+
+const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+const money = z.coerce.number().finite().min(0).max(10_000_000);
+
+const productSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(300),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug may only contain letters, numbers and dashes").max(300),
+  description: optionalText(20_000),
+  price: money,
+  compareAtPrice: z.preprocess((v) => (v === "" ? null : v), money.nullable()),
+  status: z.enum(PRODUCT_STATUSES),
+  categoryId: optionalText(50),
+  designerId: optionalText(50),
+  aiTryOnEnabled: z.boolean(),
+  trending: z.boolean(),
+  featured: z.boolean(),
+  images: z.array(z.object({
+    url: z.string().min(1).max(2048).regex(/^(https?:\/\/|\/(?!\/))/, "Invalid image address"),
+    alt: optionalText(300),
+  })).max(20),
+  variants: z.array(z.object({
+    id: z.string().max(50).nullish(),
+    size: optionalText(50),
+    color: optionalText(50),
+    colorHex: optionalText(20),
+    stock: z.coerce.number().int().min(0).max(100_000),
+    sku: optionalText(100),
+  })).max(100),
+}).partial();
+
+function parseProduct(body: unknown) {
+  const parsed = productSchema.safeParse(body);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new HttpError(400, `${issue.path.join(".") || "product"}: ${issue.message}`);
   }
+  return parsed.data;
+}
+
+productsRouter.post("/", async (req, res) => {
+  const { images = [], variants = [], ...data } = parseProduct(req.body);
+  if (!data.name || !data.slug || data.price === undefined) throw new HttpError(400, "Name, slug and price are required");
+
+  const product = await prisma.product.create({
+    data: {
+      ...data,
+      name: data.name,
+      slug: data.slug,
+      price: data.price,
+      images: { create: images.map((img, order) => ({ ...img, order })) },
+      variants: { create: variants.map(({ id: _id, ...variant }) => variant) },
+    },
+    include: productDetailInclude,
+  });
+  res.status(201).json(product);
 });
 
 productsRouter.put("/:id", async (req, res) => {
-  try {
-    const { images, variants, name, slug, description, price, compareAtPrice, status, categoryId, designerId, aiTryOnEnabled, trending, featured } = req.body;
-    const product = await prisma.product.update({
-      where: { id: req.params.id },
-      data: {
-        ...(name !== undefined && { name }),
-        ...(slug !== undefined && { slug }),
-        ...(description !== undefined && { description }),
-        ...(price !== undefined && { price }),
-        ...(compareAtPrice !== undefined && { compareAtPrice }),
-        ...(status !== undefined && { status }),
-        ...(categoryId !== undefined && { categoryId: categoryId || null }),
-        ...(designerId !== undefined && { designerId: designerId || null }),
-        ...(aiTryOnEnabled !== undefined && { aiTryOnEnabled }),
-        ...(trending !== undefined && { trending }),
-        ...(featured !== undefined && { featured }),
-      },
-      include: { images: true, variants: true, category: true, designer: true },
-    });
-    res.json(product);
-  } catch (err) {
-    console.error("Product update error:", err);
-    res.status(500).json({ error: err instanceof Error ? err.message : "Failed to update product" });
-  }
+  const { id } = req.params;
+  const { images, variants, ...data } = parseProduct(req.body);
+
+  const product = await prisma.$transaction(async (tx) => {
+    await tx.product.update({ where: { id }, data });
+
+    if (images) {
+      await tx.productImage.deleteMany({ where: { productId: id } });
+      await tx.productImage.createMany({ data: images.map((img, order) => ({ ...img, order, productId: id })) });
+    }
+    if (variants) {
+      // Existing variants keep their id, because carts and past orders point at it.
+      const existing = new Set((await tx.productVariant.findMany({ where: { productId: id }, select: { id: true } })).map((v) => v.id));
+      const kept = variants.flatMap((v) => (v.id && existing.has(v.id) ? [v.id] : []));
+      await tx.productVariant.deleteMany({ where: { productId: id, id: { notIn: kept } } });
+      for (const { id: variantId, ...variant } of variants) {
+        if (variantId && existing.has(variantId)) await tx.productVariant.update({ where: { id: variantId }, data: variant });
+        else await tx.productVariant.create({ data: { ...variant, productId: id } });
+      }
+    }
+    return tx.product.findUniqueOrThrow({ where: { id }, include: productDetailInclude });
+  });
+  res.json(product);
 });
 
 productsRouter.delete("/:id", async (req, res) => {
-  await prisma.product.delete({ where: { id: req.params.id } });
-  res.status(204).send();
+  const { id } = req.params;
+  // Past orders need the product record, so a product that was sold is archived instead.
+  const sold = await prisma.orderItem.count({ where: { productId: id } });
+  if (sold > 0) {
+    await prisma.product.update({ where: { id }, data: { status: "archived" } });
+    res.json({ archived: true });
+    return;
+  }
+  await prisma.product.delete({ where: { id } });
+  res.json({ deleted: true });
 });

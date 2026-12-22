@@ -1,5 +1,5 @@
 {
-  "name": "Varkaya - Order Confirmation + Admin Alert",
+  "name": "Varkaya - Order Confirmation on WhatsApp",
   "nodes": [
     {
       "parameters": {
@@ -14,17 +14,25 @@
         250,
         300
       ],
-      "notes": "Triggered by checkout.ts after order creation.\nReceives: orderNumber, customerName, customerEmail, customerPhone, items, total, paymentMethod, shippingAddress"
+      "notes": "Triggered by checkout.ts after order creation.\nReceives: orderNumber, customerName, customerEmail, customerPhone, items, total, paymentMethod, shippingAddress",
+      "id": "ae361782-f3a9-4fcb-8f15-9fe6ac06a11e",
+      "webhookId": "c2f93bcf-c3b8-4ca9-8fcb-987eecca2318"
     },
     {
       "parameters": {
         "rules": {
-          "rules": [
+          "values": [
             {
-              "outputIndex": 0,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "d04eabf2-234d-4c44-800b-dd6e234f446d",
                     "leftValue": "={{ $json.paymentMethod }}",
                     "rightValue": "cod",
                     "operator": {
@@ -36,10 +44,16 @@
               }
             },
             {
-              "outputIndex": 1,
               "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
                 "conditions": [
                   {
+                    "id": "8d96fe35-9936-4d18-8798-3fa6b41ab01a",
                     "leftValue": "={{ $json.paymentMethod }}",
                     "rightValue": "cod",
                     "operator": {
@@ -51,7 +65,8 @@
               }
             }
           ]
-        }
+        },
+        "options": {}
       },
       "name": "Payment Method",
       "type": "n8n-nodes-base.switch",
@@ -59,7 +74,8 @@
       "position": [
         450,
         300
-      ]
+      ],
+      "id": "7aace6cd-0e32-47cc-8163-f479ede07451"
     },
     {
       "parameters": {
@@ -79,7 +95,8 @@
       "position": [
         650,
         200
-      ]
+      ],
+      "id": "61e856bf-5328-47cb-88b3-2ab5848f7827"
     },
     {
       "parameters": {
@@ -87,7 +104,7 @@
           "assignments": [
             {
               "name": "customerMessage",
-              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \"! Order #\" + $json.orderNumber + \" received. Please send Rs. \" + $json.total + \" to our \" + $json.paymentMethod + \" account. Use reference: \" + $json.orderNumber}}",
+              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \"! Order #\" + $json.orderNumber + \" received. Please send Rs. \" + ($json.advanceDue || $json.total) + \" to our \" + $json.paymentMethod + \" account. Use reference: \" + $json.orderNumber}}",
               "type": "string"
             }
           ]
@@ -99,7 +116,8 @@
       "position": [
         650,
         400
-      ]
+      ],
+      "id": "caa094d5-f447-4bec-838e-fd49a51b5705"
     },
     {
       "parameters": {
@@ -112,57 +130,21 @@
         900,
         300
       ],
-      "notes": "Replace with WhatsApp Business API node. Use $json.customerPhone as recipient and $json.customerMessage as body."
+      "notes": "Replace with WhatsApp Business API node. Use $json.customerPhone as recipient and $json.customerMessage as body.",
+      "id": "9a4969c3-77c8-47b6-85c6-c4f5d8548dec"
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "name": "adminAlert",
-              "value": "={{\"🛒 New Order #\" + $json.orderNumber + \"\\nCustomer: \" + $json.customerName + \"\\nTotal: Rs. \" + $json.total + \"\\nPayment: \" + $json.paymentMethod.toUpperCase() + \"\\nPhone: \" + ($json.customerPhone || 'N/A')}}",
-              "type": "string"
-            }
-          ]
-        }
+        "jsCode": "// Anyone can find a webhook address, so only calls that carry the shop's secret are accepted.\nif ($input.first().json.headers['x-webhook-secret'] !== $env.WEBHOOK_SECRET) throw new Error('Wrong or missing x-webhook-secret');\nreturn [{ json: $input.first().json.body }];"
       },
-      "name": "Format Admin Alert",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "name": "Check Secret",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        450,
-        550
-      ]
-    },
-    {
-      "parameters": {
-        "note": "Send admin alert via WhatsApp + Telegram"
-      },
-      "name": "Admin WhatsApp/Telegram",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        700,
-        550
+        360,
+        430
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
-    },
-    {
-      "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/inventory/variant/\" + $json.variantId}}",
-        "method": "PUT",
-        "body": {
-          "stock": "={{ $json.currentStock - $json.quantity }}"
-        }
-      },
-      "name": "Decrement Stock",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        700,
-        700
-      ],
-      "notes": "Optional: Replace with HTTP Request node to decrement stock per variant. Loop over $json.items for each ordered variant."
+      "id": "818a2faf-52fc-47e6-8fe1-2324e3277ca2"
     }
   ],
   "connections": {
@@ -170,12 +152,7 @@
       "main": [
         [
           {
-            "node": "Payment Method",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Format Admin Alert",
+            "node": "Check Secret",
             "type": "main",
             "index": 0
           }
@@ -222,16 +199,20 @@
         ]
       ]
     },
-    "Format Admin Alert": {
+    "Check Secret": {
       "main": [
         [
           {
-            "node": "Admin WhatsApp/Telegram",
+            "node": "Payment Method",
             "type": "main",
             "index": 0
           }
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

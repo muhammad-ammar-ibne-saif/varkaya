@@ -28,10 +28,4 @@
     <path d="M1250 0 Q1230 180 1260 380 Q1280 520 1260 700" fill="none" stroke="#FFFAF5" stroke-width="1.5"/>
     <path d="M1300 0 Q1290 160 1310 360 Q1330 510 1310 700" fill="none" stroke="#FFFAF5" stroke-width="1"/>
   </g>
-  <!-- Text -->
-  <text x="120" y="260" font-family="Georgia, 'Cormorant Garamond', serif" font-size="14" letter-spacing="6" fill="#B8956A">JUST DROPPED</text>
-  <text x="120" y="340" font-family="Georgia, 'Cormorant Garamond', serif" font-size="68" font-weight="300" fill="#FFFAF5" letter-spacing="2">New</text>
-  <text x="120" y="420" font-family="Georgia, 'Cormorant Garamond', serif" font-size="68" font-weight="300" fill="#FFFAF5" letter-spacing="2" font-style="italic">Arrivals</text>
-  <line x1="120" y1="450" x2="260" y2="450" stroke="#B8956A" stroke-width="1" opacity="0.6"/>
-  <text x="120" y="490" font-family="Inter, Helvetica, sans-serif" font-size="15" fill="#FFFAF5" opacity="0.5" letter-spacing="1">Fresh styles for the season — curated with care</text>
 </svg>

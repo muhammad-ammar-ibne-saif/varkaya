@@ -1,131 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import Link from "next/link";
+import { useState } from "react";
+import { Badge, Input, Load, Page, Pager, Table, Tabs } from "@/components/ui";
+import { formatDateTime, money, plural } from "@/lib/format";
+import { ORDER_STATUSES, orderStatus, paymentMethod } from "@/lib/orders";
+import { useDebounced, useLoad } from "@/lib/use-load";
 
 interface Order {
   id: string;
   orderNumber: string;
   status: string;
   customerName: string;
+  customerPhone: string | null;
   customerEmail: string;
   paymentMethod: string;
   paymentStatus: string;
-  total: number;
+  total: string;
   createdAt: string;
-  items: { id: string; name: string; quantity: number; price: number }[];
+  items: { quantity: number }[];
 }
 
-const statusColors: Record<string, string> = {
-  pending: "bg-yellow-50 text-yellow-700",
-  confirmed: "bg-blue-50 text-blue-700",
-  processing: "bg-purple-50 text-purple-700",
-  shipped: "bg-indigo-50 text-indigo-700",
-  delivered: "bg-green-50 text-green-700",
-  cancelled: "bg-red-50 text-red-700",
-};
-
-const paymentLabels: Record<string, string> = {
-  card: "Card",
-  jazzcash: "JazzCash",
-  easypaisa: "EasyPaisa",
-  cod: "COD",
-};
-
 export default function OrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [total, setTotal] = useState(0);
-  const [statusFilter, setStatusFilter] = useState("all");
-
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (statusFilter !== "all") params.set("status", statusFilter);
-    api<{ orders: Order[]; total: number }>(`/api/admin/orders?${params}`).then((data) => {
-      setOrders(data.orders);
-      setTotal(data.total);
-    });
-  }, [statusFilter]);
-
-  async function updateStatus(orderId: string, status: string) {
-    await api(`/api/admin/orders/${orderId}/status`, {
-      method: "PUT",
-      body: JSON.stringify({ status }),
-    });
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
-  }
+  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const query = new URLSearchParams({ status, search: useDebounced(search.trim()), page: String(page) });
+  const state = useLoad<{ orders: Order[]; total: number; pages: number }>(`/api/admin/orders?${query}`);
 
   return (
-    <div className="p-8">
-      <div className="mb-6">
-        <h1 className="font-heading text-3xl font-light text-varkaya-dark">Orders</h1>
-        <p className="text-sm text-gray-500 mt-1">{total} orders total</p>
-      </div>
-
-      <div className="flex gap-1 mb-5">
-        {["all", "pending", "confirmed", "processing", "shipped", "delivered", "cancelled"].map((s) => (
-          <button
-            key={s}
-            onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 text-xs rounded capitalize ${
-              statusFilter === s
-                ? "bg-varkaya-primary text-white"
-                : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
-            }`}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-white rounded-lg border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-gray-100">
-              <th className="text-left p-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Order</th>
-              <th className="text-left p-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Customer</th>
-              <th className="text-left p-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Payment</th>
-              <th className="text-right p-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Total</th>
-              <th className="text-center p-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Status</th>
-              <th className="text-right p-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((order) => (
-              <tr key={order.id} className="border-b border-gray-50 hover:bg-gray-50/50">
-                <td className="p-3 font-medium text-varkaya-dark">{order.orderNumber}</td>
-                <td className="p-3">
-                  <div className="text-varkaya-dark">{order.customerName}</div>
-                  <div className="text-xs text-gray-400">{order.customerEmail}</div>
-                </td>
-                <td className="p-3">
-                  <span className="text-gray-600">{paymentLabels[order.paymentMethod] || order.paymentMethod}</span>
-                  <span className={`ml-2 text-xs ${order.paymentStatus === "paid" ? "text-green-600" : "text-yellow-600"}`}>
-                    {order.paymentStatus}
-                  </span>
-                </td>
-                <td className="p-3 text-right font-medium">Rs. {Number(order.total).toLocaleString()}</td>
-                <td className="p-3 text-center">
-                  <select
-                    value={order.status}
-                    onChange={(e) => updateStatus(order.id, e.target.value)}
-                    className={`px-2 py-0.5 text-xs rounded-full border-0 cursor-pointer ${statusColors[order.status] || "bg-gray-100 text-gray-600"}`}
-                  >
-                    {["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"].map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                </td>
-                <td className="p-3 text-right text-gray-500 text-xs">
-                  {new Date(order.createdAt).toLocaleDateString()}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {orders.length === 0 && (
-          <div className="text-center py-12 text-gray-400 text-sm">No orders found.</div>
+    <Page wide title="Orders" subtitle={state.data && plural(state.data.total, "order")}>
+      <Input label="Find an order" type="search" placeholder="Order number, name, email or phone" wrapperClass="max-w-md mb-4" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+      <Tabs value={status} onChange={(s) => { setStatus(s); setPage(1); }} options={[{ value: "all", label: "All" }, ...ORDER_STATUSES]} />
+      <Load state={state}>
+        {({ orders, pages }) => (
+          <>
+            <Table head={[{ label: "Order" }, { label: "Customer" }, { label: "Payment" }, { label: "Status" }, { label: "Total", right: true }]} empty={orders.length === 0 && "No orders found."}>
+              {orders.map((o) => {
+                const s = orderStatus(o.status);
+                return (
+                  <tr key={o.id} className="hover:bg-gray-50">
+                    <td className="p-3 whitespace-nowrap"><Link href={`/orders/${o.id}`} className="font-medium text-varkaya-primary hover:underline">{o.orderNumber}</Link><div className="text-xs text-gray-500">{formatDateTime(o.createdAt)}</div></td>
+                    <td className="p-3">{o.customerName}<div className="text-xs text-gray-500">{o.customerPhone || o.customerEmail}</div></td>
+                    <td className="p-3 whitespace-nowrap">{paymentMethod(o.paymentMethod)}<div className={`text-xs ${o.paymentStatus === "paid" ? "text-green-700" : "text-gray-500"}`}>{o.paymentStatus === "pending" ? "Not received" : o.paymentStatus === "paid" ? "Received" : "Refunded"}</div></td>
+                    <td className="p-3"><Badge color={s.color}>{s.label}</Badge></td>
+                    <td className="p-3 text-right whitespace-nowrap font-medium">{money(o.total)}<div className="text-xs text-gray-500 font-normal">{plural(o.items.reduce((n, i) => n + i.quantity, 0), "piece")}</div></td>
+                  </tr>
+                );
+              })}
+            </Table>
+            <Pager page={page} pages={pages} onChange={setPage} />
+          </>
         )}
-      </div>
-    </div>
+      </Load>
+    </Page>
   );
 }

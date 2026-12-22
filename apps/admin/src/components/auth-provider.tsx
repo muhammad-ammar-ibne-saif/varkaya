@@ -1,10 +1,10 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import { api } from "@/lib/api";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { api, errorText, getToken, setToken, SIGNED_OUT_EVENT } from "@/lib/api";
 
-interface Admin {
+export interface Admin {
   id: string;
   name: string;
   email: string;
@@ -14,66 +14,59 @@ interface Admin {
 interface AuthContextType {
   admin: Admin | null;
   loading: boolean;
+  /** Set when the session could not be checked, for example because the server is down. */
+  error: string;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
-const AuthContext = createContext<AuthContextType>({
-  admin: null,
-  loading: true,
-  login: async () => {},
-  logout: () => {},
-});
-
-export function useAuth() {
-  return useContext(AuthContext);
-}
+const AuthContext = createContext<AuthContextType>({ admin: null, loading: true, error: "", login: async () => {}, logout: () => {} });
+export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [admin, setAdmin] = useState<Admin | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const router = useRouter();
-  const pathname = usePathname();
+  const onLoginPage = usePathname() === "/login";
 
   useEffect(() => {
-    const token = localStorage.getItem("varkaya_token");
-    if (!token) {
-      setLoading(false);
-      if (pathname !== "/login") router.push("/login");
-      return;
-    }
+    if (!getToken()) return setLoading(false);
+    // A failure other than a rejected session keeps the token, so a short outage does not sign anyone out.
+    api<Admin>("/api/auth/me").then(setAdmin).catch((err) => { if (getToken()) setError(errorText(err)); }).finally(() => setLoading(false));
+  }, []);
 
-    api<Admin>("/api/auth/me")
-      .then((data) => {
-        setAdmin(data);
-        if (pathname === "/login") router.push("/");
-      })
-      .catch(() => {
-        localStorage.removeItem("varkaya_token");
-        if (pathname !== "/login") router.push("/login");
-      })
-      .finally(() => setLoading(false));
-  }, [pathname, router]);
+  useEffect(() => {
+    const signedOut = () => setAdmin(null);
+    window.addEventListener(SIGNED_OUT_EVENT, signedOut);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
+  }, []);
+
+  useEffect(() => {
+    if (loading || error) return;
+    if (!admin && !onLoginPage) router.replace("/login");
+    if (admin && onLoginPage) router.replace("/");
+  }, [admin, loading, error, onLoginPage, router]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const data = await api<{ token: string; admin: Admin }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    localStorage.setItem("varkaya_token", data.token);
+    const data = await api<{ token: string; admin: Admin }>("/api/auth/login", { method: "POST", body: { email, password } });
+    setToken(data.token);
+    setError("");
     setAdmin(data.admin);
-    router.push("/");
-  }, [router]);
+  }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem("varkaya_token");
+  const logout = useCallback(async () => {
+    // This device should stop receiving order details once nobody is signed in on it.
+    try {
+      const subscription = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+      if (subscription) {
+        await api("/api/admin/notifications/push-unsubscribe", { method: "POST", body: { endpoint: subscription.endpoint } });
+        await subscription.unsubscribe();
+      }
+    } catch {}
+    setToken(null);
     setAdmin(null);
-    router.push("/login");
-  }, [router]);
+  }, []);
 
-  return (
-    <AuthContext.Provider value={{ admin, loading, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ admin, loading, error, login, logout }}>{children}</AuthContext.Provider>;
 }

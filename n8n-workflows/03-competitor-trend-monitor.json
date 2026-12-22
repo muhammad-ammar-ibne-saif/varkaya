@@ -19,7 +19,8 @@
         250,
         300
       ],
-      "notes": "Runs weekly on Monday at 8am PKT"
+      "notes": "Runs weekly on Monday at 8am PKT",
+      "id": "a4f39c03-952d-44e7-8e5a-f505a5a483f3"
     },
     {
       "parameters": {
@@ -32,7 +33,8 @@
         500,
         100
       ],
-      "notes": "Replace with HTTP Request nodes to scrape/monitor Pakistani fashion competitors:\n\nTier 1 (Direct competitors - premium ethnic/designer wear):\n1. Khaadi - khaadi.com / @khaaborebykhaadi\n2. Sapphire - sapphireonline.pk / @sapphirepakistan\n3. Alkaram Studio - alkaram.pk / @alkaramstudio\n4. Maria B - mariab.pk / @mariaborig\n\nTier 2 (Broader market):\n5. Gul Ahmed - gulahmedshop.com\n6. J. / Junaid Jamshed - junaidjamshed.com\n7. Cross Stitch - crossstitch.pk\n8. Ethnic by Outfitters - outfitters.com.pk\n9. Limelight - limelight.pk\n10. Bonanza Satrangi - bonanzasatrangi.com\n\nTrack: new collections, pricing, sale events, ad campaigns, engagement rates.\nUse Apify Instagram Scraper or Meta Graph API (for public business accounts)."
+      "notes": "Replace with HTTP Request nodes to scrape/monitor Pakistani fashion competitors:\n\nTier 1 (Direct competitors - premium ethnic/designer wear):\n1. Khaadi - khaadi.com / @khaaborebykhaadi\n2. Sapphire - sapphireonline.pk / @sapphirepakistan\n3. Alkaram Studio - alkaram.pk / @alkaramstudio\n4. Maria B - mariab.pk / @mariaborig\n\nTier 2 (Broader market):\n5. Gul Ahmed - gulahmedshop.com\n6. J. / Junaid Jamshed - junaidjamshed.com\n7. Cross Stitch - crossstitch.pk\n8. Ethnic by Outfitters - outfitters.com.pk\n9. Limelight - limelight.pk\n10. Bonanza Satrangi - bonanzasatrangi.com\n\nTrack: new collections, pricing, sale events, ad campaigns, engagement rates.\nUse Apify Instagram Scraper or Meta Graph API (for public business accounts).",
+      "id": "9c117cd6-7dbb-4bb8-8c66-d6e83bb59f2d"
     },
     {
       "parameters": {
@@ -45,7 +47,8 @@
         500,
         300
       ],
-      "notes": "Replace with HTTP Request + HTML Extract nodes:\n- Scrape new arrivals pages for each competitor\n- Compare price ranges for similar product categories\n- Detect sale announcements and discount percentages\n- Track free delivery thresholds\n- Monitor their payment method offerings\n\nStore results in Google Sheets for week-over-week comparison."
+      "notes": "Replace with HTTP Request + HTML Extract nodes:\n- Scrape new arrivals pages for each competitor\n- Compare price ranges for similar product categories\n- Detect sale announcements and discount percentages\n- Track free delivery thresholds\n- Monitor their payment method offerings\n\nStore results in Google Sheets for week-over-week comparison.",
+      "id": "c80a79bc-cded-4748-8a99-ee2460576426"
     },
     {
       "parameters": {
@@ -58,7 +61,8 @@
         500,
         500
       ],
-      "notes": "Replace with HTTP Request nodes:\n\n1. Google Trends API for Pakistan:\n   - 'pakistani dresses online', 'lawn collection 2027'\n   - 'eid dresses', 'wedding collection pakistan'\n   - Regional interest breakdown (Punjab, Sindh, KPK)\n\n2. Social listening:\n   - #PakistaniFashion #LawnCollection trending posts\n   - Twitter/X Pakistan fashion conversations\n   - TikTok trending fashion sounds/hashtags in PK\n\n3. Daraz.pk / other marketplaces:\n   - Best sellers in women's fashion\n   - Price trends"
+      "notes": "Replace with HTTP Request nodes:\n\n1. Google Trends API for Pakistan:\n   - 'pakistani dresses online', 'lawn collection 2027'\n   - 'eid dresses', 'wedding collection pakistan'\n   - Regional interest breakdown (Punjab, Sindh, KPK)\n\n2. Social listening:\n   - #PakistaniFashion #LawnCollection trending posts\n   - Twitter/X Pakistan fashion conversations\n   - TikTok trending fashion sounds/hashtags in PK\n\n3. Daraz.pk / other marketplaces:\n   - Best sellers in women's fashion\n   - Price trends",
+      "id": "d3fd29c2-573c-4ba3-8d74-ba303edec431"
     },
     {
       "parameters": {
@@ -78,7 +82,8 @@
       "position": [
         800,
         300
-      ]
+      ],
+      "id": "5585e040-dcd2-485b-80e0-6e398e91af55"
     },
     {
       "parameters": {
@@ -91,7 +96,8 @@
         1050,
         250
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)",
+      "id": "67888282-7173-4a46-84ee-3b09ac4f356d"
     },
     {
       "parameters": {
@@ -104,7 +110,8 @@
         1050,
         400
       ],
-      "notes": "Replace with Google Sheets node. Append weekly data for historical tracking."
+      "notes": "Replace with Google Sheets node. Append weekly data for historical tracking.",
+      "id": "4de10991-0430-43ea-84d1-eaa17896d874"
     }
   ],
   "connections": {
@@ -178,5 +185,9 @@
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

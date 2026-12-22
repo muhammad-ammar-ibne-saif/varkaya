@@ -4,8 +4,11 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
     "db:push": "pnpm --filter @varkaya/database db:push",
     "db:seed": "pnpm --filter @varkaya/database db:seed",
+    "db:upgrade": "pnpm --filter @varkaya/database db:upgrade",
     "db:studio": "pnpm --filter @varkaya/database db:studio"
   },
   "devDependencies": {

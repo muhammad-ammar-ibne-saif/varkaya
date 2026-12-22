@@ -1,150 +1,99 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { Search, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { request } from "@/lib/client-api";
+import { formatPrice, imageUrl } from "@/lib/format";
+import type { ProductPage, ProductSummary } from "@/lib/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+type Status = "idle" | "loading" | "done" | "error";
 
-interface SearchProduct {
-  id: string;
-  name: string;
-  slug: string;
-  price: number;
-  images: { url: string }[];
-  designer: { name: string } | null;
-}
-
-export function SearchDropdown() {
+export function SearchDropdown({ tags }: { tags: string[] }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchProduct[]>([]);
-  const [loading, setLoading] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const search = useCallback(async (q: string) => {
-    if (q.length < 2) { setResults([]); return; }
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/api/products?search=${encodeURIComponent(q)}&limit=6`);
-      if (res.ok) {
-        const data = await res.json();
-        setResults(data.products || []);
-      }
-    } catch { setResults([]); }
-    setLoading(false);
-  }, []);
+  const [results, setResults] = useState<ProductSummary[]>([]);
+  const [status, setStatus] = useState<Status>("idle");
+  const input = useRef<HTMLInputElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const term = query.trim();
 
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(query), 300);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [query, search]);
+    if (term.length < 2) {
+      setStatus("idle");
+      return;
+    }
+    setStatus("loading");
+    let stale = false;
+    const timer = setTimeout(() => {
+      request<ProductPage>(`/api/ai/search?${new URLSearchParams({ q: term, limit: "6" })}`)
+        .then((data) => {
+          if (stale) return;
+          setResults(data.products);
+          setStatus("done");
+        })
+        .catch(() => { if (!stale) setStatus("error"); });
+    }, 300);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [term]);
 
   useEffect(() => {
-    if (open && inputRef.current) inputRef.current.focus();
+    if (!open) return;
+    input.current?.focus();
+    const onClick = (e: MouseEvent) => { if (!container.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleKey);
-    return () => { document.removeEventListener("mousedown", handleClick); document.removeEventListener("keydown", handleKey); };
-  }, []);
-
-  const imgSrc = (p: SearchProduct) => {
-    const url = p.images?.[0]?.url;
-    if (!url) return "/placeholder.jpg";
-    if (url.startsWith("http")) return url;
-    return `${API_URL}${url}`;
-  };
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!term) return;
+    setOpen(false);
+    router.push(`/search?q=${encodeURIComponent(term)}`);
+  }
 
   return (
-    <div ref={containerRef} className="relative">
-      <button onClick={() => setOpen(!open)} className="text-varkaya-dark hover:opacity-70">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
-      </button>
+    <div ref={container} className="sm:relative">
+      <button onClick={() => setOpen(!open)} aria-label="Search" aria-expanded={open} className="p-2 text-varkaya-dark hover:opacity-70"><Search size={19} strokeWidth={1.5} /></button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-3 w-[340px] sm:w-[420px] bg-white shadow-2xl border border-black/5 rounded-lg z-[60] overflow-hidden">
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-black/5">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#999" strokeWidth="1.5"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search products, designers..."
-              className="flex-1 text-sm outline-none bg-transparent placeholder:text-gray-400"
-            />
-            {query && (
-              <button onClick={() => { setQuery(""); setResults([]); }} className="text-gray-400 hover:text-gray-600">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </button>
-            )}
-          </div>
+        <div className="absolute inset-x-3 sm:inset-x-auto sm:right-0 top-full mt-2 sm:w-[420px] bg-white shadow-2xl border border-black/5 rounded-lg z-[60] overflow-hidden">
+          <form onSubmit={submit} className="flex items-center gap-3 px-4 py-3 border-b border-black/5">
+            <Search size={16} strokeWidth={1.5} className="text-gray-500" />
+            <input ref={input} type="search" enterKeyHint="search" aria-label="Search products" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try “maroon kurta under 9000”" className="flex-1 min-w-0 text-base sm:text-sm outline-none bg-transparent placeholder:text-gray-500 [&::-webkit-search-cancel-button]:hidden" />
+            {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="p-1 text-gray-500 hover:text-gray-700"><X size={16} /></button>}
+          </form>
 
-          <div className="max-h-[400px] overflow-y-auto">
-            {loading && (
-              <div className="flex items-center justify-center py-8">
-                <div className="w-5 h-5 border-2 border-varkaya-primary/30 border-t-varkaya-primary rounded-full animate-spin" />
-              </div>
-            )}
-
-            {!loading && query.length >= 2 && results.length === 0 && (
-              <div className="py-8 text-center text-sm text-gray-400">No products found for &ldquo;{query}&rdquo;</div>
-            )}
-
-            {!loading && results.length > 0 && (
+          <div className="max-h-[60vh] overflow-y-auto" aria-live="polite">
+            {status === "loading" && <div className="py-8 text-center text-sm text-varkaya-text-light">Searching…</div>}
+            {status === "error" && <div className="py-8 text-center text-sm text-varkaya-text-light">Search is not available right now. Please try again.</div>}
+            {status === "done" && results.length === 0 && <div className="py-8 px-4 text-center text-sm text-varkaya-text-light">No products found for &ldquo;{term}&rdquo;</div>}
+            {status === "done" && results.length > 0 && (
               <>
                 {results.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/products/${p.slug}`}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors"
-                  >
-                    <div className="w-12 h-12 rounded bg-gray-100 overflow-hidden flex-shrink-0">
-                      <img src={imgSrc(p)} alt={p.name} className="w-full h-full object-cover" />
+                  <Link key={p.id} href={`/products/${p.slug}`} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
+                    <div className="w-12 h-14 rounded bg-gray-100 overflow-hidden flex-shrink-0">
+                      {p.images[0] && <img src={imageUrl(p.images[0].url, 150)} alt="" className="w-full h-full object-cover" />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">{p.name}</div>
-                      {p.designer && <div className="text-[11px] text-gray-400">by {p.designer.name}</div>}
+                      {p.designer && <div className="text-xs text-varkaya-text-light">by {p.designer.name}</div>}
                     </div>
-                    <div className="text-sm font-semibold text-varkaya-primary flex-shrink-0">
-                      Rs. {p.price.toLocaleString()}
-                    </div>
+                    <div className="text-sm font-semibold text-varkaya-primary flex-shrink-0">{formatPrice(p.price)}</div>
                   </Link>
                 ))}
-                <Link
-                  href={`/search?q=${encodeURIComponent(query)}`}
-                  onClick={() => setOpen(false)}
-                  className="block text-center py-3 text-xs text-varkaya-primary font-medium border-t border-black/5 hover:bg-gray-50"
-                >
-                  View all results &rarr;
-                </Link>
+                <Link href={`/search?q=${encodeURIComponent(term)}`} onClick={() => setOpen(false)} className="block text-center py-3 text-sm text-varkaya-primary font-medium border-t border-black/5 hover:bg-gray-50">View all results</Link>
               </>
             )}
-
-            {!loading && query.length < 2 && (
+            {status === "idle" && tags.length > 0 && (
               <div className="p-4">
-                <div className="text-[10px] tracking-wider uppercase text-gray-400 mb-3">Popular Searches</div>
+                <div className="text-xs text-varkaya-text-light mb-3">Popular searches</div>
                 <div className="flex flex-wrap gap-2">
-                  {["Pant Suits", "Blazers", "Office Wear", "Formal Kurta", "Accessories"].map((term) => (
-                    <button
-                      key={term}
-                      onClick={() => setQuery(term)}
-                      className="px-3 py-1.5 text-xs bg-gray-50 hover:bg-gray-100 rounded-full transition-colors"
-                    >
-                      {term}
-                    </button>
-                  ))}
+                  {tags.map((tag) => <button key={tag} onClick={() => setQuery(tag)} className="px-3 py-2 text-xs bg-gray-100 hover:bg-gray-200 rounded-full transition-colors capitalize">{tag}</button>)}
                 </div>
               </div>
             )}

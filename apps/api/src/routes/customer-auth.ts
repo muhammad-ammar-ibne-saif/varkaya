@@ -1,134 +1,137 @@
-import { Router, Request, Response, NextFunction } from "express";
 import { prisma } from "@varkaya/database";
 import { hash, compare } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { sendWelcomeEmail } from "../lib/email";
+import { DUMMY_HASH, JWT_SECRET } from "../lib/config";
+import { sendPasswordReset, sendWelcomeEmail } from "../lib/email";
+import { createRouter, HttpError } from "../lib/http";
 import { fireN8nWebhook } from "../lib/n8n";
+import { passwordStamp } from "../middleware/auth";
+import { CustomerRequest, customerAuthMiddleware } from "../middleware/customer-auth";
+import { loginLimiter, passwordResetLimiter, registerLimiter } from "../middleware/rate-limit";
 
-const JWT_SECRET = process.env.JWT_SECRET || "change-me-in-production";
+export const customerAuthRouter = createRouter();
 
-export const customerAuthRouter = Router();
+const emailField = z.string().trim().toLowerCase().email().max(254);
+// bcrypt ignores everything after 72 bytes
+const passwordField = z.string().min(8, "Password must be at least 8 characters").max(72);
+const publicFields = { id: true, name: true, email: true, phone: true } as const;
 
-export interface CustomerRequest extends Request {
-  customerId?: string;
-}
+const signToken = (customer: { id: string; passwordHash: string }) =>
+  jwt.sign({ id: customer.id, type: "customer", pw: passwordStamp(customer.passwordHash) }, JWT_SECRET, { expiresIn: "7d" });
 
-export function customerAuthMiddleware(req: CustomerRequest, res: Response, next: NextFunction) {
-  const token = req.headers.authorization?.replace("Bearer ", "");
-  if (!token) {
-    res.status(401).json({ error: "Authentication required" });
-    return;
-  }
-  try {
-    const payload = jwt.verify(token, JWT_SECRET) as { id: string; type: string };
-    if (payload.type !== "customer") {
-      res.status(401).json({ error: "Invalid token type" });
-      return;
-    }
-    req.customerId = payload.id;
-    next();
-  } catch {
-    res.status(401).json({ error: "Invalid token" });
-  }
-}
+// Older accounts may have been saved with capital letters in the address.
+const findByEmail = (email: string) => prisma.customer.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
 
 const registerSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
-  name: z.string().min(1),
-  phone: z.string().optional(),
+  email: emailField,
+  password: passwordField,
+  name: z.string().trim().min(1).max(100),
+  phone: z.string().trim().max(20).optional(),
 });
 
-customerAuthRouter.post("/register", async (req, res) => {
+customerAuthRouter.post("/register", registerLimiter, async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
-    return;
-  }
-
+  if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
   const { email, password, name, phone } = parsed.data;
 
-  const existing = await prisma.customer.findUnique({ where: { email } });
-  if (existing) {
-    res.status(409).json({ error: "Email already registered" });
-    return;
-  }
-
-  const passwordHash = await hash(password, 12);
-  const customer = await prisma.customer.create({
-    data: { email, passwordHash, name, phone },
-  });
-
-  const token = jwt.sign({ id: customer.id, type: "customer" }, JWT_SECRET, { expiresIn: "7d" });
+  if (await findByEmail(email)) throw new HttpError(409, "Email already registered");
+  const customer = await prisma.customer.create({ data: { email, passwordHash: await hash(password, 12), name, phone } });
 
   sendWelcomeEmail(customer.email, customer.name).catch((err) => console.error("Failed to send welcome email:", err));
-
-  fireN8nWebhook("varkaya-customer-registered", {
+  void fireN8nWebhook("varkaya-customer-registered", {
     customerId: customer.id,
     name: customer.name,
     email: customer.email,
     phone: customer.phone,
     registeredAt: customer.createdAt,
-  }).catch(() => {});
+  });
 
   res.status(201).json({
-    token,
+    token: signToken(customer),
     customer: { id: customer.id, name: customer.name, email: customer.email, phone: customer.phone },
   });
 });
 
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-});
+const loginSchema = z.object({ email: emailField, password: z.string().min(1).max(200) });
 
-customerAuthRouter.post("/login", async (req, res) => {
+customerAuthRouter.post("/login", loginLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid input" });
-    return;
-  }
+  if (!parsed.success) throw new HttpError(400, "Enter your email and password");
 
-  const { email, password } = parsed.data;
-  const customer = await prisma.customer.findUnique({ where: { email } });
-  if (!customer) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-
-  const valid = await compare(password, customer.passwordHash);
-  if (!valid) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-
-  const token = jwt.sign({ id: customer.id, type: "customer" }, JWT_SECRET, { expiresIn: "7d" });
+  const customer = await findByEmail(parsed.data.email);
+  const valid = await compare(parsed.data.password, customer?.passwordHash ?? DUMMY_HASH);
+  if (!customer || !valid) throw new HttpError(401, "Incorrect email or password");
 
   res.json({
-    token,
+    token: signToken(customer),
     customer: { id: customer.id, name: customer.name, email: customer.email, phone: customer.phone },
   });
+});
+
+// The old password hash is part of the signing key, so a link stops working once it has been used.
+const resetKey = (passwordHash: string) => `${JWT_SECRET}:${passwordHash}`;
+
+customerAuthRouter.post("/forgot-password", passwordResetLimiter, async (req, res) => {
+  const email = emailField.safeParse(req.body?.email);
+  if (!email.success) throw new HttpError(400, "Enter a valid email address");
+
+  // The reply is the same either way, so it does not reveal who has an account.
+  res.json({ message: "If that email has an account, a reset link is on its way." });
+
+  const customer = await findByEmail(email.data);
+  if (!customer) return;
+  const token = jwt.sign({ id: customer.id, type: "password-reset" }, resetKey(customer.passwordHash), { expiresIn: "1h" });
+  sendPasswordReset(customer.email, customer.name, token).catch((err) => console.error("Failed to send reset email:", err));
+});
+
+const resetSchema = z.object({ token: z.string().max(2000), password: passwordField });
+
+customerAuthRouter.post("/reset-password", loginLimiter, async (req, res) => {
+  const parsed = resetSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
+  const expired = new HttpError(400, "This reset link is invalid or has expired. Please request a new one.");
+
+  const claimed = jwt.decode(parsed.data.token) as { id?: unknown } | null;
+  const customer = typeof claimed?.id === "string" ? await prisma.customer.findUnique({ where: { id: claimed.id } }) : null;
+  if (!customer) throw expired;
+  try {
+    const payload = jwt.verify(parsed.data.token, resetKey(customer.passwordHash), { algorithms: ["HS256"] }) as { type?: unknown };
+    if (payload.type !== "password-reset") throw expired;
+  } catch {
+    throw expired;
+  }
+
+  await prisma.customer.update({ where: { id: customer.id }, data: { passwordHash: await hash(parsed.data.password, 12) } });
+  res.json({ success: true });
 });
 
 customerAuthRouter.get("/me", customerAuthMiddleware, async (req: CustomerRequest, res) => {
-  const customer = await prisma.customer.findUnique({
+  res.json(await prisma.customer.findUniqueOrThrow({
     where: { id: req.customerId },
-    select: { id: true, name: true, email: true, phone: true, addresses: true, createdAt: true },
-  });
-  if (!customer) {
-    res.status(404).json({ error: "Customer not found" });
-    return;
-  }
-  res.json(customer);
+    select: { ...publicFields, addresses: true, createdAt: true },
+  }));
+});
+
+const updateProfileSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(100).optional(),
+  phone: z.string().trim().max(20).optional(),
+  addresses: z.array(z.object({
+    fullName: z.string().max(100),
+    address: z.string().max(500),
+    city: z.string().max(100),
+    province: z.string().max(100),
+    postalCode: z.string().max(20).optional(),
+    phone: z.string().max(20),
+  })).max(10).optional(),
 });
 
 customerAuthRouter.put("/me", customerAuthMiddleware, async (req: CustomerRequest, res) => {
-  const { name, phone, addresses } = req.body;
-  const customer = await prisma.customer.update({
+  const parsed = updateProfileSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
+  res.json(await prisma.customer.update({
     where: { id: req.customerId },
-    data: { ...(name && { name }), ...(phone !== undefined && { phone }), ...(addresses !== undefined && { addresses }) },
-    select: { id: true, name: true, email: true, phone: true, addresses: true },
-  });
-  res.json(customer);
+    data: parsed.data,
+    select: { ...publicFields, addresses: true },
+  }));
 });

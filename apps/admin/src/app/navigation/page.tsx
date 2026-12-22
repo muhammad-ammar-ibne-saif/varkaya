@@ -1,116 +1,96 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Edit, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { checkFields, FieldDef, FormFields, Values } from "@/components/form-fields";
+import { useAction } from "@/components/toast";
+import { Button, Empty, ErrorBox, IconButton, Load, Modal, MoveButtons, moveItem, Page, Tabs, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
-import { Plus, Trash2, Save, GripVertical } from "lucide-react";
+import { useLoad } from "@/lib/use-load";
 
-interface NavItem {
-  id: string;
-  label: string;
-  href: string;
-  order: number;
-  location: string;
-  visible: boolean;
-}
+interface Item { id: string; label: string; href: string; order: number; location: string; parentId: string | null; visible: boolean }
+type Location = "header" | "mobile" | "footer";
+
+const PATH = "/api/admin/content/navigation";
+const FIELDS: FieldDef[] = [{ key: "label", label: "Text", required: true, max: 60 }, { key: "href", label: "Link", type: "link", required: true }];
+const ABOUT: Record<Location, string> = {
+  header: "Links at the top of the shop. The link to /products lists your categories and collections by itself, unless you give it links of its own.",
+  mobile: "Links in the menu on phones.",
+  footer: "An entry with links below it becomes a column with that title. Other entries are listed under “Explore”.",
+};
 
 export default function NavigationPage() {
-  const [items, setItems] = useState<NavItem[]>([]);
-  const [location, setLocation] = useState("header");
+  const state = useLoad<Item[]>(`${PATH}/all`);
+  const { busy, run } = useAction();
+  const [location, setLocation] = useState<Location>("header");
+  const [editing, setEditing] = useState<{ item?: Item; parentId: string | null; order: number } | null>(null);
+  const items = (parentId: string | null) => state.data!.filter((i) => i.parentId === parentId && (parentId || i.location === location));
 
-  useEffect(() => {
-    api<NavItem[]>("/api/content/navigation/all").then(setItems);
-  }, []);
-
-  const filtered = items.filter((i) => i.location === location);
-
-  async function addItem() {
-    const item = await api<NavItem>("/api/admin/content/navigation", {
-      method: "POST",
-      body: JSON.stringify({
-        label: "New Link",
-        href: "/",
-        order: filtered.length,
-        location,
-        visible: true,
-      }),
-    });
-    setItems([...items, item]);
+  async function change(action: () => Promise<unknown>, done?: string) {
+    await run(action, done);
+    await state.reload();
   }
 
-  async function updateItem(id: string, data: Partial<NavItem>) {
-    await api(`/api/admin/content/navigation/${id}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    });
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...data } : i)));
+  const reorder = (list: Item[]) => change(async () => {
+    for (const [order, item] of list.entries()) if (item.order !== order) await api(`${PATH}/${item.id}`, { method: "PUT", body: { order } });
+  });
+
+  function remove(item: Item) {
+    const children = items(item.id);
+    if (!confirm(children.length ? `Delete “${item.label}” and the ${children.length} links below it?` : `Delete “${item.label}”?`)) return;
+    void change(async () => { for (const i of [...children, item]) await api(`${PATH}/${i.id}`, { method: "DELETE" }); }, "Deleted");
   }
 
-  async function deleteItem(id: string) {
-    await api(`/api/admin/content/navigation/${id}`, { method: "DELETE" });
-    setItems((prev) => prev.filter((i) => i.id !== id));
+  function List({ parentId }: { parentId: string | null }) {
+    const list = items(parentId);
+    return (
+      <ul className={parentId ? "ml-6 mt-2 space-y-2" : "space-y-3"}>
+        {list.map((item, i) => (
+          <li key={item.id}>
+            <div className="bg-white rounded-lg border border-gray-200 p-3 flex flex-wrap items-center gap-2">
+              <MoveButtons index={i} count={list.length} name={item.label} onMove={(to) => { if (!busy) void reorder(moveItem(list, i, to)); }} />
+              <div className="flex-1 min-w-32 text-sm"><span className="font-medium">{item.label}</span><span className="block text-xs text-gray-600 break-all">{item.href}</span></div>
+              <Toggle label="Visible" checked={item.visible} disabled={busy} onChange={(visible) => change(() => api(`${PATH}/${item.id}`, { method: "PUT", body: { visible } }), "Saved")} />
+              {!parentId && location !== "mobile" && <IconButton label={`Add a link below ${item.label}`} onClick={() => setEditing({ parentId: item.id, order: items(item.id).length })}><Plus size={16} /></IconButton>}
+              <IconButton label={`Edit ${item.label}`} onClick={() => setEditing({ item, parentId, order: item.order })}><Edit size={16} /></IconButton>
+              <IconButton label={`Delete ${item.label}`} disabled={busy} onClick={() => remove(item)} className="!text-red-700"><Trash2 size={16} /></IconButton>
+            </div>
+            {!parentId && items(item.id).length > 0 && List({ parentId: item.id })}
+          </li>
+        ))}
+      </ul>
+    );
   }
 
   return (
-    <div className="p-8 max-w-3xl">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="font-heading text-3xl font-light text-varkaya-dark">Navigation</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage header, footer, and mobile navigation links.</p>
-        </div>
-        <button
-          onClick={addItem}
-          className="px-4 py-2 bg-varkaya-primary text-white text-sm rounded flex items-center gap-2 hover:opacity-90"
-        >
-          <Plus size={14} /> Add Link
-        </button>
-      </div>
+    <Page title="Menus" subtitle="The links in the header, the phone menu and the footer." actions={<Button disabled={!state.data} onClick={() => setEditing({ parentId: null, order: items(null).length })}><Plus size={16} />Add link</Button>}>
+      <Tabs<Location> value={location} onChange={setLocation} options={[{ value: "header", label: "Header" }, { value: "mobile", label: "Phone menu" }, { value: "footer", label: "Footer" }]} />
+      <p className="text-sm text-gray-600 mb-4">{ABOUT[location]}</p>
+      <Load state={state}>{() => items(null).length === 0 ? <Empty>No links yet, so the shop shows its standard menu here.</Empty> : List({ parentId: null })}</Load>
+      {editing && <Editor {...editing} location={location} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await state.reload(); }} />}
+    </Page>
+  );
+}
 
-      <div className="flex gap-1 mb-5">
-        {["header", "footer", "mobile"].map((loc) => (
-          <button
-            key={loc}
-            onClick={() => setLocation(loc)}
-            className={`px-3 py-1.5 text-xs rounded capitalize ${
-              location === loc
-                ? "bg-varkaya-primary text-white"
-                : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
-            }`}
-          >
-            {loc}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-2">
-        {filtered.map((item) => (
-          <div key={item.id} className="bg-white rounded-lg border border-gray-100 p-4 flex items-center gap-3">
-            <GripVertical size={14} className="text-gray-300" />
-            <input
-              type="text"
-              value={item.label}
-              onChange={(e) => setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, label: e.target.value } : i)))}
-              className="flex-1 px-2 py-1.5 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary"
-              placeholder="Label"
-            />
-            <input
-              type="text"
-              value={item.href}
-              onChange={(e) => setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, href: e.target.value } : i)))}
-              className="flex-1 px-2 py-1.5 border border-gray-200 rounded text-sm font-mono focus:outline-none focus:border-varkaya-primary"
-              placeholder="/path"
-            />
-            <button onClick={() => updateItem(item.id, { label: item.label, href: item.href })} className="p-1.5 rounded hover:bg-gray-50">
-              <Save size={14} className="text-varkaya-green" />
-            </button>
-            <button onClick={() => deleteItem(item.id)} className="p-1.5 rounded hover:bg-red-50">
-              <Trash2 size={14} className="text-red-400" />
-            </button>
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <div className="text-center py-8 text-gray-400 text-sm">No {location} navigation items.</div>
-        )}
-      </div>
-    </div>
+function Editor({ item, parentId, order, location, onClose, onSaved }: { item?: Item; parentId: string | null; order: number; location: Location; onClose: () => void; onSaved: () => Promise<void> }) {
+  const { busy, run } = useAction();
+  const [values, setValues] = useState<Values>({ label: item?.label, href: item?.href });
+  const [error, setError] = useState("");
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const problem = checkFields(FIELDS, values);
+    setError(problem);
+    if (problem) return;
+    const text = { label: String(values.label).trim(), href: String(values.href).trim() };
+    if (await run(() => api(item ? `${PATH}/${item.id}` : PATH, { method: item ? "PUT" : "POST", body: item ? text : { ...text, parentId, order, location, visible: true } }), "Saved")) await onSaved();
+  }
+  return (
+    <Modal title={item ? "Edit link" : "Add link"} onClose={onClose}>
+      <form onSubmit={submit} noValidate>
+        {error && <ErrorBox message={error} />}
+        <FormFields fields={FIELDS} values={values} onChange={setValues} />
+        <div className="flex gap-2 mt-6"><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button><Button variant="secondary" onClick={onClose}>Cancel</Button></div>
+      </form>
+    </Modal>
   );
 }

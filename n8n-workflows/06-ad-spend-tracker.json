@@ -19,7 +19,8 @@
         250,
         300
       ],
-      "notes": "Runs daily at 11pm PKT to pull today's ad spend from all platforms."
+      "notes": "Runs daily at 11pm PKT to pull today's ad spend from all platforms.",
+      "id": "e62be91b-5237-4652-8f19-7b0ee9cce6fe"
     },
     {
       "parameters": {
@@ -32,7 +33,8 @@
         500,
         150
       ],
-      "notes": "Replace with HTTP Request node:\nGET https://graph.facebook.com/v18.0/act_{ad-account-id}/insights\nParams: { fields: 'spend,impressions,clicks,actions', date_preset: 'today', level: 'campaign', access_token }\n\nThis returns spend per campaign. Sum for total daily spend.\n\nRequires: Meta Business Suite → Ad Account → Marketing API access token with ads_read permission.\n\nSplit by platform:\n- publisher_platform = 'instagram' → Instagram spend\n- publisher_platform = 'facebook' → Facebook spend\n- publisher_platform = 'audience_network' → Audience Network"
+      "notes": "Replace with HTTP Request node:\nGET https://graph.facebook.com/v18.0/act_{ad-account-id}/insights\nParams: { fields: 'spend,impressions,clicks,actions', date_preset: 'today', level: 'campaign', access_token }\n\nThis returns spend per campaign. Sum for total daily spend.\n\nRequires: Meta Business Suite → Ad Account → Marketing API access token with ads_read permission.\n\nSplit by platform:\n- publisher_platform = 'instagram' → Instagram spend\n- publisher_platform = 'facebook' → Facebook spend\n- publisher_platform = 'audience_network' → Audience Network",
+      "id": "bf60a9e3-4b22-447f-88c3-620c9f640f04"
     },
     {
       "parameters": {
@@ -45,7 +47,8 @@
         500,
         350
       ],
-      "notes": "Replace with HTTP Request node:\nPOST https://googleads.googleapis.com/v14/customers/{customer-id}/googleAds:searchStream\nBody: { query: 'SELECT campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks FROM campaign WHERE segments.date = TODAY' }\n\nRequires: Google Ads API + OAuth2 credentials.\nIf not using Google Ads yet, remove this node."
+      "notes": "Replace with HTTP Request node:\nPOST https://googleads.googleapis.com/v14/customers/{customer-id}/googleAds:searchStream\nBody: { query: 'SELECT campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks FROM campaign WHERE segments.date = TODAY' }\n\nRequires: Google Ads API + OAuth2 credentials.\nIf not using Google Ads yet, remove this node.",
+      "id": "2554b587-80fe-4850-82a3-ff019a4921b8"
     },
     {
       "parameters": {
@@ -58,7 +61,8 @@
         500,
         550
       ],
-      "notes": "Replace with HTTP Request:\nGET https://business-api.tiktok.com/open_api/v1.3/report/integrated/get/\nParams: { advertiser_id, metrics: ['spend'], data_level: 'AUCTION_ADVERTISER', start_date: today, end_date: today }\n\nRequires: TikTok Business Center API access.\nRemove if not running TikTok ads."
+      "notes": "Replace with HTTP Request:\nGET https://business-api.tiktok.com/open_api/v1.3/report/integrated/get/\nParams: { advertiser_id, metrics: ['spend'], data_level: 'AUCTION_ADVERTISER', start_date: today, end_date: today }\n\nRequires: TikTok Business Center API access.\nRemove if not running TikTok ads.",
+      "id": "09c31004-c3fb-4975-8dbb-debdc7799d52"
     },
     {
       "parameters": {
@@ -98,7 +102,8 @@
       "position": [
         750,
         300
-      ]
+      ],
+      "id": "46fbd07a-e99b-4a00-80fa-06b27a8e9b52"
     },
     {
       "parameters": {
@@ -119,7 +124,8 @@
         1000,
         100
       ],
-      "notes": "Replace with HTTP Request node. Posts Instagram spend as expense to Varkaya finance API. Only if igSpend > 0."
+      "notes": "Replace with HTTP Request node. Posts Instagram spend as expense to Varkaya finance API. Only if igSpend > 0.",
+      "id": "2e0c5880-272a-447d-8c98-291252cf358c"
     },
     {
       "parameters": {
@@ -140,7 +146,8 @@
         1000,
         250
       ],
-      "notes": "Replace with HTTP Request node. Posts Facebook spend as expense. Only if fbSpend > 0."
+      "notes": "Replace with HTTP Request node. Posts Facebook spend as expense. Only if fbSpend > 0.",
+      "id": "9a5f829a-6cf0-43e6-865d-086ab00bf002"
     },
     {
       "parameters": {
@@ -161,7 +168,8 @@
         1000,
         400
       ],
-      "notes": "Replace with HTTP Request node. Posts Google spend as expense. Only if googleSpend > 0."
+      "notes": "Replace with HTTP Request node. Posts Google spend as expense. Only if googleSpend > 0.",
+      "id": "170f188e-8626-4dae-8dee-80b57d559904"
     },
     {
       "parameters": {
@@ -181,7 +189,8 @@
       "position": [
         1000,
         550
-      ]
+      ],
+      "id": "1b903d7e-2b94-4e41-8984-6c6a068c0655"
     },
     {
       "parameters": {
@@ -194,7 +203,8 @@
         1250,
         550
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)",
+      "id": "5900f419-f9ae-4df8-86f4-8efdfed88bc6"
     }
   ],
   "connections": {
@@ -289,5 +299,9 @@
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

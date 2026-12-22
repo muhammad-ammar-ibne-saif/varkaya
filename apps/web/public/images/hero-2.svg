@@ -31,12 +31,4 @@
     <circle cx="1250" cy="450" r="60" fill="none" stroke="#B8956A" stroke-width="0.8"/>
     <circle cx="1250" cy="450" r="40" fill="none" stroke="#B8956A" stroke-width="0.4"/>
   </g>
-  <!-- Text -->
-  <text x="120" y="240" font-family="Georgia, 'Cormorant Garamond', serif" font-size="14" letter-spacing="6" fill="#B8956A">EMERGING TALENT</text>
-  <text x="120" y="320" font-family="Georgia, 'Cormorant Garamond', serif" font-size="68" font-weight="300" fill="#1E0F0A" letter-spacing="1">Student</text>
-  <text x="120" y="400" font-family="Georgia, 'Cormorant Garamond', serif" font-size="68" font-weight="300" fill="#7B2332" letter-spacing="1" font-style="italic">Designers</text>
-  <line x1="120" y1="430" x2="280" y2="430" stroke="#B8956A" stroke-width="1" opacity="0.5"/>
-  <text x="120" y="470" font-family="Inter, Helvetica, sans-serif" font-size="15" fill="#4A3228" opacity="0.6" letter-spacing="1">Unique pieces from Pakistan's finest fashion graduates</text>
-  <!-- Decorative border -->
-  <rect x="80" y="200" width="520" height="310" fill="none" stroke="#7B2332" stroke-width="0.5" opacity="0.1" rx="2"/>
 </svg>

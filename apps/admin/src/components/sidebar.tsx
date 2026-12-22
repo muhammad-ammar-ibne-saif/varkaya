@@ -1,171 +1,103 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 import {
-  LayoutDashboard, Package, ShoppingCart, Image, Settings,
-  Navigation, Megaphone, PanelsTopLeft, SlidersHorizontal,
-  CreditCard, Truck, Tags, Users, Shield, Clock,
-  FolderOpen, Cpu, FileText, HelpCircle, UserCircle, LogOut,
-  BarChart3, DollarSign, Bell,
+  BarChart3, Bell, Boxes, Clock, Cpu, CreditCard, DollarSign, ExternalLink, FileText, FolderOpen, HelpCircle, Image, LayoutDashboard, LogOut, Mail,
+  Megaphone, Navigation, Package, PanelsTopLeft, Settings, Shapes, Shield, ShoppingCart, SlidersHorizontal, Tags, Truck, UserCircle, Users, X,
 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { Admin } from "@/components/auth-provider";
+import { api } from "@/lib/api";
+import { storeUrl } from "@/lib/format";
 
-interface Admin {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-}
-
-const sections = [
-  {
-    label: "Overview",
-    items: [
-      { label: "Dashboard", href: "/", icon: LayoutDashboard },
-      { label: "Notifications", href: "/notifications", icon: Bell },
-    ],
-  },
-  {
-    label: "Site & Branding",
-    items: [
-      { label: "Site Settings", href: "/site-settings", icon: Settings },
-      { label: "Navigation", href: "/navigation", icon: Navigation },
-      { label: "Announcements", href: "/announcements", icon: Megaphone },
-    ],
-  },
-  {
-    label: "Pages & Layout",
-    items: [
-      { label: "Homepage Builder", href: "/homepage", icon: PanelsTopLeft },
-      { label: "Carousel", href: "/carousel", icon: SlidersHorizontal },
-      { label: "Collections", href: "/collections", icon: FolderOpen },
-      { label: "Policy Pages", href: "/pages", icon: FileText },
-      { label: "FAQs", href: "/faqs", icon: HelpCircle },
-    ],
-  },
-  {
-    label: "Catalog",
-    items: [
-      { label: "Products", href: "/products", icon: Package },
-      { label: "Designers", href: "/designers", icon: UserCircle },
-    ],
-  },
-  {
-    label: "Commerce",
-    items: [
-      { label: "Orders", href: "/orders", icon: ShoppingCart },
-      { label: "Payment Methods", href: "/payment-methods", icon: CreditCard },
-      { label: "Shipping", href: "/shipping", icon: Truck },
-      { label: "Promotions", href: "/promotions", icon: Tags },
-    ],
-  },
-  {
-    label: "Finance",
-    items: [
-      { label: "Finance", href: "/finance", icon: DollarSign },
-      { label: "Analytics", href: "/analytics", icon: BarChart3 },
-    ],
-  },
-  {
-    label: "AI Features",
-    items: [
-      { label: "AI Settings", href: "/ai-settings", icon: Cpu },
-    ],
-  },
-  {
-    label: "Users & Access",
-    items: [
-      { label: "Customers", href: "/customers", icon: Users },
-      { label: "Admin Roles", href: "/admin-roles", icon: Shield },
-      { label: "Activity Log", href: "/activity-log", icon: Clock },
-    ],
-  },
-  {
-    label: "Media",
-    items: [
-      { label: "Media Library", href: "/media", icon: Image },
-    ],
-  },
+const SECTIONS = [
+  { label: "Overview", items: [
+    { label: "Dashboard", href: "/", icon: LayoutDashboard },
+    { label: "Notifications", href: "/notifications", icon: Bell },
+    { label: "Analytics", href: "/analytics", icon: BarChart3 },
+    { label: "Finance", href: "/finance", icon: DollarSign },
+  ] },
+  { label: "Sales", items: [
+    { label: "Orders", href: "/orders", icon: ShoppingCart },
+    { label: "Customers", href: "/customers", icon: Users },
+    { label: "Promotions", href: "/promotions", icon: Tags },
+    { label: "Newsletter", href: "/subscribers", icon: Mail },
+  ] },
+  { label: "Catalog", items: [
+    { label: "Products", href: "/products", icon: Package },
+    { label: "Inventory", href: "/inventory", icon: Boxes },
+    { label: "Categories", href: "/categories", icon: Shapes },
+    { label: "Collections", href: "/collections", icon: FolderOpen },
+    { label: "Designers", href: "/designers", icon: UserCircle },
+    { label: "Media library", href: "/media", icon: Image },
+  ] },
+  { label: "Website", items: [
+    { label: "Homepage", href: "/homepage", icon: PanelsTopLeft },
+    { label: "Hero slides", href: "/carousel", icon: SlidersHorizontal },
+    { label: "Menus", href: "/navigation", icon: Navigation },
+    { label: "Announcement bar", href: "/announcements", icon: Megaphone },
+    { label: "Pages", href: "/pages", icon: FileText },
+    { label: "FAQs", href: "/faqs", icon: HelpCircle },
+  ] },
+  { label: "Settings", items: [
+    { label: "Site settings", href: "/site-settings", icon: Settings },
+    { label: "Payment methods", href: "/payment-methods", icon: CreditCard },
+    { label: "Delivery", href: "/shipping", icon: Truck },
+    { label: "AI features", href: "/ai-settings", icon: Cpu },
+    { label: "Team and password", href: "/admin-roles", icon: Shield },
+    { label: "Activity log", href: "/activity-log", icon: Clock },
+  ] },
 ];
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+export const NOTIFICATIONS_CHANGED_EVENT = "varkaya:notifications-changed";
 
-export function Sidebar({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
+export function Sidebar({ admin, open, onClose, onLogout }: { admin: Admin; open: boolean; onClose: () => void; onLogout: () => void }) {
   const pathname = usePathname();
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
-    const token = localStorage.getItem("varkaya_token");
-    if (!token) return;
-    const fetchCount = () =>
-      fetch(`${API}/api/admin/notifications?limit=1`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((r) => r.json())
-        .then((d) => setUnreadCount(d.unreadCount || 0))
-        .catch(() => {});
-    fetchCount();
-    const id = setInterval(fetchCount, 30_000);
-    return () => clearInterval(id);
+    const load = () => {
+      if (!document.hidden) api<{ unreadCount: number }>("/api/admin/notifications?limit=1").then((d) => setUnread(d.unreadCount)).catch(() => {});
+    };
+    load();
+    const id = setInterval(load, 30_000);
+    document.addEventListener("visibilitychange", load);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, load);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", load);
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, load);
+    };
   }, []);
 
   return (
-    <aside className="w-64 bg-varkaya-dark text-white/80 h-screen overflow-y-auto flex flex-col flex-shrink-0 sticky top-0">
-      <div className="p-6 border-b border-white/10">
-        <Link href="/" className="font-heading text-xl tracking-[0.14em] text-varkaya-cream font-semibold">
-          VARKAYA
-        </Link>
-        <div className="text-[10px] tracking-[0.2em] uppercase text-white/40 mt-1">Content Management</div>
+    <aside className={clsx("fixed inset-y-0 left-0 z-50 w-64 bg-varkaya-dark text-white/80 flex flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex-shrink-0 lg:translate-x-0 lg:visible", open ? "translate-x-0" : "-translate-x-full invisible")}>
+      <div className="p-5 border-b border-white/10 flex items-center justify-between">
+        <Link href="/" className="font-heading text-xl tracking-[0.14em] text-varkaya-cream font-semibold">VARKAYA</Link>
+        <button type="button" onClick={onClose} aria-label="Close menu" className="lg:hidden p-2"><X size={18} /></button>
       </div>
-      <nav className="flex-1 py-4 space-y-5">
-        {sections.map((section) => (
+      <nav aria-label="Admin" className="flex-1 overflow-y-auto py-4 space-y-5">
+        <a href={storeUrl()} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 py-2 text-[13px] hover:text-varkaya-cream hover:bg-white/5"><ExternalLink size={16} strokeWidth={1.5} />Open the shop</a>
+        {SECTIONS.map((section) => (
           <div key={section.label}>
-            <div className="px-6 mb-1.5 text-[10px] font-medium tracking-[0.12em] uppercase text-white/30">
-              {section.label}
-            </div>
-            {section.items.map((item) => {
-              const Icon = item.icon;
-              const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href.split("#")[0]));
+            <div className="px-5 mb-1.5 text-xs text-white/60">{section.label}</div>
+            {section.items.map(({ label, href, icon: Icon }) => {
+              const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={clsx(
-                    "flex items-center gap-3 px-6 py-2 text-[13px] transition-colors",
-                    active
-                      ? "text-varkaya-cream bg-white/10 border-r-2 border-varkaya-primary"
-                      : "hover:text-varkaya-cream hover:bg-white/5"
-                  )}
-                >
-                  <Icon size={16} strokeWidth={1.5} />
-                  {item.label}
-                  {item.label === "Notifications" && unreadCount > 0 && (
-                    <span className="ml-auto bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
+                <Link key={href} href={href} aria-current={active ? "page" : undefined} className={clsx("flex items-center gap-3 px-5 py-2 text-[13px]", active ? "text-varkaya-cream bg-white/10" : "hover:text-varkaya-cream hover:bg-white/5")}>
+                  <Icon size={16} strokeWidth={1.5} />{label}
+                  {href === "/notifications" && unread > 0 && <span className="ml-auto bg-red-600 text-white text-xs px-1.5 rounded-full min-w-5 text-center">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span>}
                 </Link>
               );
             })}
           </div>
         ))}
       </nav>
-      <div className="p-4 border-t border-white/10">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-sm text-varkaya-cream font-medium">{admin.name}</div>
-            <div className="text-[10px] text-white/40 tracking-wider uppercase">{admin.role.replace("_", " ")}</div>
-          </div>
-          <button
-            onClick={onLogout}
-            className="p-2 text-white/40 hover:text-white/80 transition-colors"
-            title="Sign out"
-          >
-            <LogOut size={16} strokeWidth={1.5} />
-          </button>
-        </div>
+      <div className="p-4 border-t border-white/10 flex items-center justify-between gap-2">
+        <div className="min-w-0"><div className="text-sm text-varkaya-cream truncate">{admin.name}</div><div className="text-xs text-white/60 capitalize">{admin.role.replace("_", " ")}</div></div>
+        <button type="button" onClick={onLogout} aria-label="Sign out" title="Sign out" className="p-2 text-white/70 hover:text-white"><LogOut size={18} strokeWidth={1.5} /></button>
       </div>
     </aside>
   );

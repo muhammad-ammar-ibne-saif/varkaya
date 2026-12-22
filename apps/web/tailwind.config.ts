@@ -1,23 +1,27 @@
 import type { Config } from "tailwindcss";
 
+// The values come from the admin panel (Site Settings) as CSS variables set in layout.tsx.
+const color = (name: string) => `rgb(var(--vk-${name}) / <alpha-value>)`;
+
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
         varkaya: {
-          primary: "#7B2332",
-          cream: "#FFFAF5",
-          dark: "#1E0F0A",
-          gold: "#B8956A",
-          green: "#5B6B4A",
-          text: "#4A3228",
-          "text-light": "#6B5B54",
+          primary: color("primary"),
+          cream: color("background"),
+          dark: color("dark"),
+          gold: color("gold"),
+          green: color("green"),
+          text: color("text"),
+          "text-light": color("textLight"),
         },
       },
+      opacity: { 3: "0.03", 6: "0.06" },
       fontFamily: {
-        heading: ["Cormorant Garamond", "Georgia", "serif"],
-        body: ["Inter", "system-ui", "sans-serif"],
+        heading: ["var(--vk-font-heading)", "Georgia", "serif"],
+        body: ["var(--vk-font-body)", "system-ui", "sans-serif"],
       },
     },
   },

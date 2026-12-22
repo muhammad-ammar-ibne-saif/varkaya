@@ -2,143 +2,431 @@
   "name": "Varkaya - Instagram Stories & Reels Automation",
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 9,13,17,21 * * *" }] } },
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9,13,17,21 * * *"
+            }
+          ]
+        }
+      },
       "name": "Stories Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300],
-      "notes": "Post stories at 9am, 1pm, 5pm, 9pm PKT. Stories are more frequent than feed posts."
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Post stories at 9am, 1pm, 5pm, 9pm PKT. Stories are more frequent than feed posts.",
+      "id": "1055c2d8-4930-4c28-8fc4-e02b3794e656"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/products?status=published&sort=newest&limit=10\"}}",
+        "url": "={{$env.VARKAYA_API_URL + \"/api/products?sort=newest&limit=10\"}}",
         "options": {}
       },
       "name": "Get Products",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [450, 200]
+      "position": [
+        450,
+        200
+      ],
+      "id": "c84f8cd7-993e-4d8a-87b3-50d07e1f2481"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/stats\"}}",
-        "options": {}
+        "url": "={{$env.VARKAYA_API_URL + \"/api/webhook/orders/stats\"}}",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
+        }
       },
       "name": "Get Stats",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [450, 400]
+      "position": [
+        450,
+        400
+      ],
+      "id": "90a167df-1b17-4cf8-8e2f-01198be3f21f"
     },
     {
       "parameters": {
         "rules": {
-          "rules": [
-            { "outputIndex": 0, "conditions": { "conditions": [{ "leftValue": "={{ new Date().getHours() }}", "rightValue": "9", "operator": { "type": "number", "operation": "equals" } }] } },
-            { "outputIndex": 1, "conditions": { "conditions": [{ "leftValue": "={{ new Date().getHours() }}", "rightValue": "13", "operator": { "type": "number", "operation": "equals" } }] } },
-            { "outputIndex": 2, "conditions": { "conditions": [{ "leftValue": "={{ new Date().getHours() }}", "rightValue": "17", "operator": { "type": "number", "operation": "equals" } }] } },
-            { "outputIndex": 3, "conditions": { "conditions": [{ "leftValue": "={{ new Date().getHours() }}", "rightValue": "21", "operator": { "type": "number", "operation": "equals" } }] } }
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "8e5231e8-4a55-4081-83a5-7e3462d695db",
+                    "leftValue": "={{ $now.hour }}",
+                    "rightValue": 9,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "ec8bf276-288a-4d34-82ce-e725038b1ac5",
+                    "leftValue": "={{ $now.hour }}",
+                    "rightValue": 13,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "3633d629-024e-4068-8a34-7fa6283e9cbf",
+                    "leftValue": "={{ $now.hour }}",
+                    "rightValue": 17,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "b7cc16bb-1db9-4821-882c-304255f8c0f5",
+                    "leftValue": "={{ $now.hour }}",
+                    "rightValue": 21,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            }
           ]
-        }
+        },
+        "options": {}
       },
       "name": "Time Router",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
-      "position": [700, 300],
-      "notes": "Routes to different story types based on time of day"
+      "position": [
+        700,
+        300
+      ],
+      "notes": "Routes to different story types based on time of day",
+      "id": "91b55bce-7021-4509-800e-c0763468ec31"
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
-            { "name": "storyType", "value": "new_arrival", "type": "string" },
-            { "name": "content", "value": "={{\"🆕 NEW ARRIVAL\\n\\n\" + $json.products[0].name + \"\\n\\nRs. \" + $json.products[0].price + \"\\n\\n👆 Swipe up to shop\"}}", "type": "string" }
+            {
+              "name": "storyType",
+              "value": "new_arrival",
+              "type": "string"
+            },
+            {
+              "name": "content",
+              "value": "={{\"🆕 NEW ARRIVAL\\n\\n\" + $('Get Products').first().json.products[0].name + \"\\n\\nRs. \" + $('Get Products').first().json.products[0].price + \"\\n\\n👆 Swipe up to shop\"}}",
+              "type": "string"
+            }
           ]
         }
       },
       "name": "Morning: New Arrival",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [950, 100]
+      "position": [
+        950,
+        100
+      ],
+      "id": "2a73009c-b66d-496f-8112-bbbef6f13816"
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
-            { "name": "storyType", "value": "product_showcase", "type": "string" },
-            { "name": "content", "value": "={{\"✨ PRODUCT SPOTLIGHT\\n\\n\" + $json.products[Math.floor(Math.random() * Math.min($json.products.length, 5))].name + \"\\n\\n🛒 Available at varkaya.com\"}}", "type": "string" }
+            {
+              "name": "storyType",
+              "value": "product_showcase",
+              "type": "string"
+            },
+            {
+              "name": "content",
+              "value": "={{\"✨ PRODUCT SPOTLIGHT\\n\\n\" + $('Get Products').first().json.products[Math.floor(Math.random() * Math.min($('Get Products').first().json.products.length, 5))].name + \"\\n\\n🛒 Available at varkaya.com\"}}",
+              "type": "string"
+            }
           ]
         }
       },
       "name": "Afternoon: Spotlight",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [950, 250]
+      "position": [
+        950,
+        250
+      ],
+      "id": "9553d079-ae74-4ac9-8ed7-f0f61c552db0"
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
-            { "name": "storyType", "value": "engagement", "type": "string" },
-            { "name": "content", "value": "Which style do you prefer? 🤔\n\nA) Classic Elegance\nB) Modern Chic\nC) Bold & Beautiful\n\nDM us your choice! 💬", "type": "string" }
+            {
+              "name": "storyType",
+              "value": "engagement",
+              "type": "string"
+            },
+            {
+              "name": "content",
+              "value": "Which style do you prefer? 🤔\n\nA) Classic Elegance\nB) Modern Chic\nC) Bold & Beautiful\n\nDM us your choice! 💬",
+              "type": "string"
+            }
           ]
         }
       },
       "name": "Evening: Poll/Question",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [950, 400]
+      "position": [
+        950,
+        400
+      ],
+      "id": "269d93f6-1970-4f20-8da5-4a19b76c4f43"
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
-            { "name": "storyType", "value": "social_proof", "type": "string" },
-            { "name": "content", "value": "={{\"🔥 TODAY'S HIGHLIGHTS\\n\\n📦 \" + ($json.stats ? $json.stats.todayOrders : '10+') + \" orders today!\\n⭐ Happy customers across Pakistan\\n\\n🛒 Join them: varkaya.com\"}}", "type": "string" }
+            {
+              "name": "storyType",
+              "value": "social_proof",
+              "type": "string"
+            },
+            {
+              "name": "content",
+              "value": "={{ $json.todayOrders >= 5 ? \"🔥 \" + $json.todayOrders + \" orders today!\\n\\n🛒 varkaya.com\" : \"🌙 Shop the latest designs at varkaya.com\" }}",
+              "type": "string"
+            }
           ]
         }
       },
       "name": "Night: Social Proof",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [950, 550]
+      "position": [
+        950,
+        550
+      ],
+      "id": "f6ef30d2-7860-42a1-8ab9-f44001b8a328"
     },
     {
-      "parameters": { "note": "Post story to Instagram via Graph API" },
+      "parameters": {
+        "note": "Post story to Instagram via Graph API"
+      },
       "name": "Post IG Story",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1200, 250],
-      "notes": "Replace with HTTP Request:\n1. POST https://graph.facebook.com/v18.0/{ig-user-id}/media\n   Body: { image_url, media_type: 'STORIES', access_token }\n   (For video/reel: video_url, media_type: 'REELS')\n2. POST https://graph.facebook.com/v18.0/{ig-user-id}/media_publish\n   Body: { creation_id, access_token }\n\nFor Reels: Use media_type='REELS' with share_to_feed=true"
+      "position": [
+        1200,
+        250
+      ],
+      "notes": "Replace with HTTP Request:\n1. POST https://graph.facebook.com/v18.0/{ig-user-id}/media\n   Body: { image_url, media_type: 'STORIES', access_token }\n   (For video/reel: video_url, media_type: 'REELS')\n2. POST https://graph.facebook.com/v18.0/{ig-user-id}/media_publish\n   Body: { creation_id, access_token }\n\nFor Reels: Use media_type='REELS' with share_to_feed=true",
+      "id": "b5079ebd-f5e7-41b6-8953-a0f1176f0c2d"
     },
     {
-      "parameters": { "note": "Post story to Facebook Page" },
+      "parameters": {
+        "note": "Post story to Facebook Page"
+      },
       "name": "Post FB Story",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1200, 450],
-      "notes": "Replace with HTTP Request:\nPOST https://graph.facebook.com/v18.0/{page-id}/photo_stories\nBody: { photo_id (upload first), access_token }\n\nFor video stories:\nPOST https://graph.facebook.com/v18.0/{page-id}/video_stories\nBody: { video_id, access_token }"
+      "position": [
+        1200,
+        450
+      ],
+      "notes": "Replace with HTTP Request:\nPOST https://graph.facebook.com/v18.0/{page-id}/photo_stories\nBody: { photo_id (upload first), access_token }\n\nFor video stories:\nPOST https://graph.facebook.com/v18.0/{page-id}/video_stories\nBody: { video_id, access_token }",
+      "id": "d3fbd743-b170-4b3a-8949-7c20948bb380"
     }
   ],
   "connections": {
     "Stories Schedule": {
-      "main": [[
-        { "node": "Get Products", "type": "main", "index": 0 },
-        { "node": "Get Stats", "type": "main", "index": 0 }
-      ]]
-    },
-    "Get Products": { "main": [[{ "node": "Time Router", "type": "main", "index": 0 }]] },
-    "Get Stats": { "main": [[{ "node": "Time Router", "type": "main", "index": 0 }]] },
-    "Time Router": {
       "main": [
-        [{ "node": "Morning: New Arrival", "type": "main", "index": 0 }],
-        [{ "node": "Afternoon: Spotlight", "type": "main", "index": 0 }],
-        [{ "node": "Evening: Poll/Question", "type": "main", "index": 0 }],
-        [{ "node": "Night: Social Proof", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Get Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Morning: New Arrival": { "main": [[{ "node": "Post IG Story", "type": "main", "index": 0 }, { "node": "Post FB Story", "type": "main", "index": 0 }]] },
-    "Afternoon: Spotlight": { "main": [[{ "node": "Post IG Story", "type": "main", "index": 0 }, { "node": "Post FB Story", "type": "main", "index": 0 }]] },
-    "Evening: Poll/Question": { "main": [[{ "node": "Post IG Story", "type": "main", "index": 0 }, { "node": "Post FB Story", "type": "main", "index": 0 }]] },
-    "Night: Social Proof": { "main": [[{ "node": "Post IG Story", "type": "main", "index": 0 }, { "node": "Post FB Story", "type": "main", "index": 0 }]] }
+    "Get Products": {
+      "main": [
+        [
+          {
+            "node": "Get Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Stats": {
+      "main": [
+        [
+          {
+            "node": "Time Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Time Router": {
+      "main": [
+        [
+          {
+            "node": "Morning: New Arrival",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Afternoon: Spotlight",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Evening: Poll/Question",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Night: Social Proof",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Morning: New Arrival": {
+      "main": [
+        [
+          {
+            "node": "Post IG Story",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post FB Story",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Afternoon: Spotlight": {
+      "main": [
+        [
+          {
+            "node": "Post IG Story",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post FB Story",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evening: Poll/Question": {
+      "main": [
+        [
+          {
+            "node": "Post IG Story",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post FB Story",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Night: Social Proof": {
+      "main": [
+        [
+          {
+            "node": "Post IG Story",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post FB Story",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

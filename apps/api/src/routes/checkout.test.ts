@@ -1,84 +1,53 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
+import type { Promotion } from "@varkaya/database";
+import { promotionDiscount } from "../lib/promotions";
+import { walletInstructions } from "../lib/payments";
+import { pktMonthRange, startOfPktDay } from "../lib/time";
 
-describe("Checkout schema validation", () => {
-  const validOrder = {
-    items: [{ productId: "prod_1", name: "Silk Kurta", quantity: 2, price: 3500 }],
-    customerName: "Amina Khan",
-    customerEmail: "amina@example.com",
-    customerPhone: "0300-1234567",
-    shippingAddress: {
-      fullName: "Amina Khan",
-      address: "House 23, Street 5, DHA Phase 6",
-      city: "Lahore",
-      province: "Punjab",
-      phone: "0300-1234567",
-    },
-    paymentMethod: "cod" as const,
-  };
+const promo = (over: Record<string, unknown> = {}) => ({
+  id: "p", code: "SAVE", type: "percentage", value: 10, minOrder: null, maxUses: null, usedCount: 0,
+  startsAt: new Date("2020-01-01"), expiresAt: null, active: true, ...over,
+}) as unknown as Promotion;
 
-  it("should calculate subtotal correctly", () => {
-    const subtotal = validOrder.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    expect(subtotal).toBe(7000);
+describe("promotionDiscount", () => {
+  it("works out percentage and fixed discounts", () => {
+    expect(promotionDiscount(promo(), 4999)).toBe(500);
+    expect(promotionDiscount(promo({ type: "fixed", value: 300 }), 1000)).toBe(300);
   });
-
-  it("should apply free shipping above Rs. 5000", () => {
-    const subtotal = 7000;
-    const freeAbove = 5000;
-    const baseShipping = 250;
-    const shippingCost = subtotal >= freeAbove ? 0 : baseShipping;
-    expect(shippingCost).toBe(0);
+  it("never gives more than the order is worth", () => {
+    expect(promotionDiscount(promo({ type: "fixed", value: 5000 }), 1200)).toBe(1200);
   });
-
-  it("should charge shipping below threshold", () => {
-    const subtotal = 3500;
-    const freeAbove = 5000;
-    const baseShipping = 250;
-    const shippingCost = subtotal >= freeAbove ? 0 : baseShipping;
-    expect(shippingCost).toBe(250);
-  });
-
-  it("should validate order items have positive prices", () => {
-    const item = validOrder.items[0];
-    expect(item.price).toBeGreaterThan(0);
-    expect(item.quantity).toBeGreaterThanOrEqual(1);
-  });
-
-  it("should generate unique order numbers", () => {
-    function generateOrderNumber(): string {
-      const prefix = "VK";
-      const timestamp = Date.now().toString(36).toUpperCase();
-      const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-      return `${prefix}-${timestamp}-${random}`;
-    }
-
-    const orders = new Set(Array.from({ length: 100 }, () => generateOrderNumber()));
-    expect(orders.size).toBe(100);
-  });
-
-  it("should validate payment methods", () => {
-    const validMethods = ["jazzcash", "easypaisa", "cod"];
-    expect(validMethods).toContain(validOrder.paymentMethod);
-    expect(validMethods).not.toContain("stripe");
+  it.each([
+    ["missing", null],
+    ["inactive", promo({ active: false })],
+    ["not started", promo({ startsAt: new Date("2999-01-01") })],
+    ["expired", promo({ expiresAt: new Date("2021-01-01") })],
+    ["used up", promo({ maxUses: 5, usedCount: 5 })],
+    ["below its minimum", promo({ minOrder: 5000 })],
+  ])("refuses a code that is %s", (_label, value) => {
+    expect(() => promotionDiscount(value, 1000)).toThrow();
   });
 });
 
-describe("Promo code validation", () => {
-  it("should calculate percentage discount", () => {
-    const subtotal = 10000;
-    const promoValue = 20;
-    const discount = subtotal * (promoValue / 100);
-    expect(discount).toBe(2000);
+describe("walletInstructions", () => {
+  const order = { orderNumber: "VK-1", amount: 2000, balance: 2200 };
+  it("names the account and the balance", () => {
+    const text = walletInstructions({ label: "JazzCash", accountNumber: "0300-0000000", accountName: "Varkaya" }, order);
+    expect(text).toContain("0300-0000000 (Varkaya)");
+    expect(text).toContain("Rs. 2,200 is due on delivery");
   });
-
-  it("should calculate fixed discount", () => {
-    const discount = 500;
-    expect(discount).toBe(500);
+  it("never invents an account number", () => {
+    expect(walletInstructions({ label: "JazzCash" }, order)).toContain("We will contact you");
   });
+});
 
-  it("should enforce minimum order requirement", () => {
-    const subtotal = 2000;
-    const minOrder = 3000;
-    const eligible = subtotal >= minOrder;
-    expect(eligible).toBe(false);
+describe("Pakistan time", () => {
+  it("starts months at midnight in Pakistan", () => {
+    const range = pktMonthRange(2026, 12);
+    expect(range.gte.toISOString()).toBe("2026-11-30T19:00:00.000Z");
+    expect(range.lt.toISOString()).toBe("2026-12-31T19:00:00.000Z");
+  });
+  it("starts the day at midnight in Pakistan", () => {
+    expect(startOfPktDay(new Date("2026-12-22T20:00:00Z")).toISOString()).toBe("2026-12-22T19:00:00.000Z");
   });
 });

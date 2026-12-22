@@ -6,3 +6,6 @@ allowBuilds:
   "@prisma/engines": true
   esbuild: true
   prisma: true
+# Next.js asks for an old postcss with known security problems
+overrides:
+  postcss: ">=8.5.23 <9"

@@ -1,571 +1,214 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { ArrowLeft, ArrowRight, Plus, Trash2, Upload } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useAction, useToast } from "@/components/toast";
+import { Button, buttonClass, Card, ErrorBox, IconButton, Input, inputClass, moveItem, Select, Textarea, Thumb, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
-import { Save, ArrowLeft, Plus, Trash2, Upload, Image, AlertCircle } from "lucide-react";
+import { slugify } from "@/lib/format";
+import { uploadFiles } from "@/lib/upload";
+import { useLoad } from "@/lib/use-load";
 
-interface Category { id: string; name: string; slug: string; }
-interface Designer { id: string; name: string; slug: string; }
-interface Variant { id?: string; size: string; color: string; colorHex: string; stock: number; price: number | null; sku: string; }
-interface ImageEntry { id?: string; url: string; alt: string; order: number; }
-
-interface ProductData {
-  id?: string;
+export interface SavedProduct {
+  id: string;
   name: string;
   slug: string;
-  description: string;
-  price: number;
-  compareAtPrice: number | null;
+  description: string | null;
+  price: string;
+  compareAtPrice: string | null;
   status: string;
-  categoryId: string;
-  designerId: string;
+  categoryId: string | null;
+  designerId: string | null;
   aiTryOnEnabled: boolean;
   trending: boolean;
   featured: boolean;
-  images: ImageEntry[];
-  variants: Variant[];
+  images: { url: string; alt: string | null }[];
+  variants: { id: string; size: string | null; color: string | null; colorHex: string | null; stock: number; sku: string | null }[];
 }
 
-interface FormErrors {
-  name?: string;
-  slug?: string;
-  price?: string;
-  variants?: string;
-  images?: string;
-}
+interface Variant { key: string; id?: string; size: string; color: string; colorHex: string; stock: string; sku: string }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+let nextKey = 0;
+const newVariant = (v: Partial<Variant> = {}): Variant => ({ size: "", color: "", colorHex: "#000000", stock: "0", sku: "", ...v, key: `v${++nextKey}` });
 
-const emptyProduct: ProductData = {
-  name: "", slug: "", description: "", price: 0, compareAtPrice: null,
-  status: "draft", categoryId: "", designerId: "", aiTryOnEnabled: false,
-  trending: false, featured: false,
-  images: [], variants: [],
-};
-
-export function ProductForm({ productSlug }: { productSlug?: string }) {
+export function ProductForm({ saved }: { saved?: SavedProduct }) {
   const router = useRouter();
-  const [product, setProduct] = useState<ProductData>(emptyProduct);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [designers, setDesigners] = useState<Designer[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(!!productSlug);
-  const [resolvedId, setResolvedId] = useState<string | null>(null);
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [saveError, setSaveError] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
+  const toast = useToast();
+  const { busy, run } = useAction();
+  const categories = useLoad<{ id: string; name: string }[]>("/api/admin/content/categories");
+  const designers = useLoad<{ id: string; name: string }[]>("/api/admin/content/designers");
 
-  useEffect(() => {
-    Promise.all([
-      api<Category[]>("/api/content/categories"),
-      api<Designer[]>("/api/content/designers"),
-    ]).then(([cats, des]) => {
-      setCategories(cats);
-      setDesigners(des);
-    });
+  const [form, setForm] = useState({
+    name: saved?.name ?? "", slug: saved?.slug ?? "", description: saved?.description ?? "",
+    price: saved ? String(Number(saved.price)) : "", compareAtPrice: saved?.compareAtPrice ? String(Number(saved.compareAtPrice)) : "",
+    status: saved?.status ?? "draft", categoryId: saved?.categoryId ?? "", designerId: saved?.designerId ?? "",
+    aiTryOnEnabled: saved?.aiTryOnEnabled ?? false, trending: saved?.trending ?? false, featured: saved?.featured ?? false,
+  });
+  // The address of a product people may have bookmarked only changes when it is edited on purpose.
+  const [slugEdited, setSlugEdited] = useState(!!saved);
+  const [images, setImages] = useState(saved?.images.map((i) => ({ url: i.url, alt: i.alt ?? "" })) ?? []);
+  const [variants, setVariants] = useState<Variant[]>(() => saved?.variants.map((v) => newVariant({ id: v.id, size: v.size ?? "", color: v.color ?? "", colorHex: v.colorHex ?? "#000000", stock: String(v.stock), sku: v.sku ?? "" })) ?? []);
+  const [quick, setQuick] = useState({ sizes: "S, M, L, XL", color: "", colorHex: "#000000", stock: "5" });
+  const [imageLink, setImageLink] = useState("");
+  const [uploading, setUploading] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
 
-    if (productSlug) {
-      api<ProductData & { id: string }>(`/api/admin/products/${productSlug}`).then((p) => {
-        setResolvedId(p.id!);
-        setProduct({
-          ...p,
-          categoryId: (p as unknown as { categoryId: string }).categoryId || "",
-          designerId: (p as unknown as { designerId: string }).designerId || "",
-          featured: (p as unknown as { featured: boolean }).featured ?? false,
-          images: (p.images || []).map((img, i) => ({ ...img, order: i })),
-          variants: p.variants || [],
-        });
-        setLoading(false);
-      });
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const setVariant = (key: string, data: Partial<Variant>) => setVariants((list) => list.map((v) => (v.key === key ? { ...v, ...data } : v)));
+
+  async function addFiles(list: FileList) {
+    const files = [...list].filter((f) => f.type.startsWith("image/"));
+    if (files.length === 0) return toast("Please choose pictures", "error");
+    setUploading(`Uploading 0 of ${files.length}…`);
+    const { uploaded, failed } = await uploadFiles(files, "products", (done) => setUploading(`Uploading ${done} of ${files.length}…`));
+    setImages((prev) => [...prev, ...uploaded.map((m) => ({ url: m.url, alt: "" }))]);
+    setUploading("");
+    for (const message of failed) toast(message, "error");
+  }
+
+  function addSizes() {
+    const sizes = [...new Set(quick.sizes.split(",").map((s) => s.trim()).filter(Boolean))];
+    const color = quick.color.trim();
+    const exists = (size: string) => variants.some((v) => v.size.trim().toLowerCase() === size.toLowerCase() && v.color.trim().toLowerCase() === color.toLowerCase());
+    const added = (sizes.length ? sizes : [""]).filter((s) => !exists(s)).map((size) => newVariant({ size, color, colorHex: quick.colorHex, stock: quick.stock || "0" }));
+    if (added.length === 0) return toast("These sizes are already in the list", "error");
+    setVariants([...variants, ...added]);
+  }
+
+  function check(): string[] {
+    const found: string[] = [];
+    const price = Number(form.price);
+    if (!form.name.trim()) found.push("Enter a name.");
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug)) found.push("The web address may only contain small letters, numbers and dashes.");
+    if (!(price > 0)) found.push("Enter a price.");
+    if (form.compareAtPrice && !(Number(form.compareAtPrice) > price)) found.push("The price before discount must be higher than the price.");
+    if (form.status === "published" && variants.length === 0) found.push("Enter sizes and stock and press \"Add to the list\". Without them the shop shows this product as sold out.");
+    const seen = new Set<string>();
+    for (const v of variants) {
+      const key = `${v.size.trim()}|${v.color.trim()}`.toLowerCase();
+      if (seen.has(key)) found.push(`Size ${v.size || "(none)"} in ${v.color || "no colour"} is listed twice.`);
+      seen.add(key);
+      if (!/^\d+$/.test(v.stock)) found.push(`Stock of ${[v.size, v.color].filter(Boolean).join(" ") || "a size"} must be a whole number.`);
     }
-  }, [productSlug]);
-
-  function updateField<K extends keyof ProductData>(key: K, value: ProductData[K]) {
-    setProduct((p) => ({ ...p, [key]: value }));
-    if (key === "name") {
-      const slug = (value as string).toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-      setProduct((p) => ({ ...p, slug }));
-    }
-    if (errors[key as keyof FormErrors]) {
-      setErrors((e) => ({ ...e, [key]: undefined }));
-    }
+    return found;
   }
 
-  function addVariant() {
-    setProduct((p) => ({
-      ...p,
-      variants: [...p.variants, { size: "", color: "", colorHex: "#000000", stock: 0, price: null, sku: "" }],
-    }));
-  }
-
-  function updateVariant(index: number, field: string, value: string | number | null) {
-    setProduct((p) => ({
-      ...p,
-      variants: p.variants.map((v, i) => (i === index ? { ...v, [field]: value } : v)),
-    }));
-  }
-
-  function removeVariant(index: number) {
-    setProduct((p) => ({ ...p, variants: p.variants.filter((_, i) => i !== index) }));
-  }
-
-  function addImage() {
-    setProduct((p) => ({
-      ...p,
-      images: [...p.images, { url: "", alt: "", order: p.images.length }],
-    }));
-  }
-
-  function updateImage(index: number, field: string, value: string) {
-    setProduct((p) => ({
-      ...p,
-      images: p.images.map((img, i) => (i === index ? { ...img, [field]: value } : img)),
-    }));
-  }
-
-  function removeImage(index: number) {
-    setProduct((p) => ({ ...p, images: p.images.filter((_, i) => i !== index) }));
-  }
-
-  function compressImage(file: File, maxWidth = 1600, quality = 0.8): Promise<File> {
-    return new Promise((resolve) => {
-      if (!file.type.startsWith("image/") || file.size < 200 * 1024) return resolve(file);
-      const img = new window.Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const canvas = document.createElement("canvas");
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => {
-          if (blob && blob.size < file.size) {
-            resolve(new File([blob], file.name, { type: "image/jpeg" }));
-          } else {
-            resolve(file);
-          }
-        }, "image/jpeg", quality);
-      };
-      img.onerror = () => resolve(file);
-      img.src = URL.createObjectURL(file);
-    });
-  }
-
-  const uploadFiles = useCallback(async (fileList: FileList) => {
-    setUploading(true);
-    const token = localStorage.getItem("varkaya_token");
-    const newImages: ImageEntry[] = [];
-
-    const uploadOne = async (file: File) => {
-      if (!file.type.startsWith("image/")) return;
-      const compressed = await compressImage(file);
-      const formData = new FormData();
-      formData.append("file", compressed);
-      formData.append("folder", "/products");
-      try {
-        const res = await fetch(`${API_URL}/api/admin/media/upload`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        });
-        if (res.ok) {
-          const media = await res.json();
-          const fullUrl = media.url.startsWith("http") ? media.url : `${API_URL}${media.url}`;
-          newImages.push({ url: fullUrl, alt: file.name.replace(/\.[^.]+$/, ""), order: 0 });
-        }
-      } catch {}
-    };
-
-    const files = Array.from(fileList);
-    const batchSize = 3;
-    for (let i = 0; i < files.length; i += batchSize) {
-      await Promise.all(files.slice(i, i + batchSize).map(uploadOne));
-    }
-
-    if (newImages.length > 0) {
-      setProduct((p) => ({
-        ...p,
-        images: [...p.images, ...newImages.map((img, i) => ({ ...img, order: p.images.length + i }))],
-      }));
-    }
-    setUploading(false);
-  }, []);
-
-  function handleDrop(e: React.DragEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setDragOver(false);
-    if (e.dataTransfer.files.length > 0) {
-      uploadFiles(e.dataTransfer.files);
-    }
+    const found = check();
+    setErrors(found);
+    if (found.length) return window.scrollTo({ top: 0, behavior: "smooth" });
+    const body = {
+      ...form,
+      price: Number(form.price),
+      compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
+      images,
+      variants: variants.map(({ key: _key, ...v }) => ({ ...v, colorHex: v.color.trim() ? v.colorHex : null, stock: Number(v.stock) })),
+    };
+    const ok = await run(() => api(saved ? `/api/admin/products/${saved.id}` : "/api/admin/products", { method: saved ? "PUT" : "POST", body }), "Product saved");
+    if (ok) router.push("/products");
   }
 
-  function validate(): boolean {
-    const errs: FormErrors = {};
-    if (!product.name.trim()) errs.name = "Product name is required";
-    if (!product.slug.trim()) errs.slug = "Slug is required";
-    if (product.price <= 0) errs.price = "Price must be greater than 0";
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  }
-
-  async function handleSave() {
-    setSaveError("");
-    if (!validate()) return;
-
-    setSaving(true);
-    try {
-      const payload = {
-        name: product.name,
-        slug: product.slug,
-        description: product.description,
-        price: Number(product.price),
-        compareAtPrice: product.compareAtPrice ? Number(product.compareAtPrice) : null,
-        status: product.status,
-        categoryId: product.categoryId || null,
-        designerId: product.designerId || null,
-        aiTryOnEnabled: product.aiTryOnEnabled,
-        trending: product.trending,
-        featured: product.featured,
-        images: product.images.filter((img) => img.url),
-        variants: product.variants.filter((v) => v.size || v.color),
-      };
-
-      if (resolvedId) {
-        await api(`/api/admin/products/${resolvedId}`, {
-          method: "PUT",
-          body: JSON.stringify(payload),
-        });
-      } else {
-        await api("/api/admin/products", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-      }
-      router.push("/products");
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to save product");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function getImageSrc(url: string): string {
-    if (!url) return "";
-    if (url.startsWith("http") || url.startsWith("data:")) return url;
-    return `${API_URL}${url}`;
-  }
-
-  if (loading) {
-    return <div className="p-8 text-gray-400 text-sm">Loading product...</div>;
-  }
-
+  const cell = `${inputClass} !py-2`;
   return (
-    <div className="p-8 max-w-4xl">
-      <div className="flex items-center gap-4 mb-8">
-        <button onClick={() => router.push("/products")} className="p-2 rounded hover:bg-gray-100">
-          <ArrowLeft size={18} className="text-gray-400" />
-        </button>
-        <div>
-          <h1 className="font-heading text-3xl font-light text-varkaya-dark">
-            {productSlug ? "Edit Product" : "New Product"}
-          </h1>
-        </div>
-      </div>
+    <form onSubmit={submit} noValidate className="space-y-5">
+      {errors.length > 0 && <ErrorBox message={errors.join(" ")} />}
+      <div className="grid lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2 space-y-5 min-w-0">
+          <Card title="Description">
+            <div className="space-y-4">
+              <Input label="Name" maxLength={300} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value, ...(!slugEdited && { slug: slugify(e.target.value) }) })} />
+              <Input label="Web address" className="font-mono" maxLength={300} value={form.slug} hint={saved && form.slug !== saved.slug ? "Old links to this product will stop working." : `/products/${form.slug}`} onChange={(e) => { setSlugEdited(true); set("slug", e.target.value.toLowerCase()); }} />
+              <Textarea label="Description" rows={6} maxLength={20000} value={form.description} onChange={(e) => set("description", e.target.value)} />
+            </div>
+          </Card>
 
-      {saveError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 flex items-center gap-3 text-sm text-red-700">
-          <AlertCircle size={16} /> {saveError}
-        </div>
-      )}
-
-      <div className="space-y-6">
-        {/* Basic Info */}
-        <section className="bg-white rounded-lg border border-gray-100 p-6">
-          <h2 className="text-sm font-medium text-varkaya-dark mb-4">Basic Information</h2>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Product Name *</label>
-              <input
-                type="text"
-                value={product.name}
-                onChange={(e) => updateField("name", e.target.value)}
-                className={`w-full px-3 py-2 border rounded text-sm focus:outline-none focus:border-varkaya-primary ${errors.name ? "border-red-300 bg-red-50/30" : "border-gray-200"}`}
-                placeholder="Enter product name"
-              />
-              {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name}</p>}
-            </div>
-            <div>
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Slug *</label>
-              <input
-                type="text"
-                value={product.slug}
-                onChange={(e) => updateField("slug", e.target.value)}
-                className={`w-full px-3 py-2 border rounded text-sm font-mono focus:outline-none focus:border-varkaya-primary ${errors.slug ? "border-red-300 bg-red-50/30" : "border-gray-200"}`}
-              />
-              {errors.slug && <p className="text-xs text-red-500 mt-1">{errors.slug}</p>}
-            </div>
-            <div className="col-span-2">
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Description</label>
-              <textarea
-                value={product.description}
-                onChange={(e) => updateField("description", e.target.value)}
-                rows={4}
-                className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary resize-none"
-                placeholder="Describe the product..."
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Pricing & Status */}
-        <section className="bg-white rounded-lg border border-gray-100 p-6">
-          <h2 className="text-sm font-medium text-varkaya-dark mb-4">Pricing & Status</h2>
-          <div className="grid grid-cols-4 gap-4">
-            <div>
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Price (Rs.) *</label>
-              <input
-                type="number"
-                value={product.price}
-                onChange={(e) => updateField("price", Number(e.target.value))}
-                className={`w-full px-3 py-2 border rounded text-sm focus:outline-none focus:border-varkaya-primary ${errors.price ? "border-red-300 bg-red-50/30" : "border-gray-200"}`}
-                min="0"
-              />
-              {errors.price && <p className="text-xs text-red-500 mt-1">{errors.price}</p>}
-            </div>
-            <div>
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Compare At Price</label>
-              <input
-                type="number"
-                value={product.compareAtPrice || ""}
-                onChange={(e) => updateField("compareAtPrice", e.target.value ? Number(e.target.value) : null)}
-                placeholder="Original price"
-                className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary"
-                min="0"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Status</label>
-              <select
-                value={product.status}
-                onChange={(e) => updateField("status", e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary"
-              >
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-                <option value="archived">Archived</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Category</label>
-              <select
-                value={product.categoryId}
-                onChange={(e) => updateField("categoryId", e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary"
-              >
-                <option value="">No category</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-4 gap-4 mt-4">
-            <div>
-              <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Designer</label>
-              <select
-                value={product.designerId}
-                onChange={(e) => updateField("designerId", e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary"
-              >
-                <option value="">No designer</option>
-                {designers.map((d) => (
-                  <option key={d.id} value={d.id}>{d.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-end gap-6 col-span-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={product.aiTryOnEnabled}
-                  onChange={(e) => updateField("aiTryOnEnabled", e.target.checked)}
-                  className="rounded border-gray-300 text-varkaya-primary focus:ring-varkaya-primary"
-                />
-                <span className="text-sm text-gray-600">AI Try-On Enabled</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={product.trending}
-                  onChange={(e) => updateField("trending", e.target.checked)}
-                  className="rounded border-gray-300 text-varkaya-primary focus:ring-varkaya-primary"
-                />
-                <span className="text-sm text-gray-600">Trending</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={product.featured}
-                  onChange={(e) => updateField("featured", e.target.checked)}
-                  className="rounded border-gray-300 text-varkaya-primary focus:ring-varkaya-primary"
-                />
-                <span className="text-sm text-gray-600">Featured</span>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        {/* Images — Upload + URL */}
-        <section className="bg-white rounded-lg border border-gray-100 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-medium text-varkaya-dark">Images</h2>
-            <div className="flex items-center gap-3">
-              <label className="text-xs text-varkaya-primary flex items-center gap-1 hover:underline cursor-pointer">
-                <Upload size={12} /> Upload
-                <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => e.target.files && uploadFiles(e.target.files)} />
-              </label>
-              <button onClick={addImage} className="text-xs text-varkaya-primary flex items-center gap-1 hover:underline">
-                <Plus size={12} /> Add URL
-              </button>
-            </div>
-          </div>
-
-          {/* Drop zone */}
-          <div
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
-            className={`border-2 border-dashed rounded-lg transition-colors mb-4 ${
-              dragOver ? "border-varkaya-primary bg-varkaya-primary/5" : "border-gray-200"
-            } ${uploading ? "opacity-50 pointer-events-none" : ""}`}
-          >
-            {product.images.length === 0 && !uploading ? (
-              <div className="text-center py-8">
-                <Image size={28} className="mx-auto text-gray-300 mb-2" />
-                <p className="text-xs text-gray-400 mb-1">Drag & drop images here, or use the buttons above</p>
-                <p className="text-[10px] text-gray-300">Supports JPG, PNG, WebP</p>
-              </div>
-            ) : (
-              <div className="p-4">
-                <div className="grid grid-cols-2 gap-3">
-                  {product.images.map((img, i) => (
-                    <div key={i} className="flex items-center gap-3 bg-gray-50 rounded-lg p-2">
-                      <div
-                        className="w-16 h-16 rounded bg-gray-200 flex-shrink-0 bg-cover bg-center overflow-hidden"
-                      >
-                        {img.url ? (
-                          <img src={getImageSrc(img.url)} alt={img.alt} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center"><Image size={16} className="text-gray-400" /></div>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <input
-                          type="text"
-                          value={img.url}
-                          onChange={(e) => updateImage(i, "url", e.target.value)}
-                          placeholder="Image URL"
-                          className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:outline-none focus:border-varkaya-primary"
-                        />
-                        <input
-                          type="text"
-                          value={img.alt}
-                          onChange={(e) => updateImage(i, "alt", e.target.value)}
-                          placeholder="Alt text"
-                          className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:outline-none focus:border-varkaya-primary"
-                        />
-                      </div>
-                      <button onClick={() => removeImage(i)} className="p-1.5 rounded hover:bg-red-50 flex-shrink-0">
-                        <Trash2 size={14} className="text-red-400" />
-                      </button>
+          <Card title="Pictures">
+            <p className="text-sm text-gray-600 mb-4">The first picture is the main one.</p>
+            {images.length > 0 && (
+              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                {images.map((image, i) => (
+                  <li key={`${image.url}-${i}`} className="border border-gray-200 rounded p-2">
+                    <Thumb url={image.url} className="w-full aspect-[3/4]" />
+                    <input aria-label={`Description of picture ${i + 1}`} placeholder="Describe the picture" maxLength={300} value={image.alt} onChange={(e) => setImages(images.map((x, j) => (j === i ? { ...x, alt: e.target.value } : x)))} className={`${cell} mt-2 text-xs`} />
+                    <div className="flex justify-between mt-1">
+                      <IconButton label={`Move picture ${i + 1} forward`} disabled={i === 0} onClick={() => setImages(moveItem(images, i, i - 1))}><ArrowLeft size={14} /></IconButton>
+                      <IconButton label={`Remove picture ${i + 1}`} onClick={() => setImages(images.filter((_, j) => j !== i))} className="!text-red-700"><Trash2 size={14} /></IconButton>
+                      <IconButton label={`Move picture ${i + 1} back`} disabled={i === images.length - 1} onClick={() => setImages(moveItem(images, i, i + 1))}><ArrowRight size={14} /></IconButton>
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </li>
+                ))}
+              </ul>
             )}
-            {uploading && (
-              <div className="text-center py-4 text-xs text-varkaya-primary">Uploading images...</div>
-            )}
-          </div>
-        </section>
-
-        {/* Variants */}
-        <section className="bg-white rounded-lg border border-gray-100 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-medium text-varkaya-dark">Variants</h2>
-            <button onClick={addVariant} className="text-xs text-varkaya-primary flex items-center gap-1 hover:underline">
-              <Plus size={12} /> Add Variant
-            </button>
-          </div>
-          {product.variants.length > 0 && (
-            <div className="border border-gray-100 rounded overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-gray-50/50 border-b border-gray-100">
-                    <th className="text-left p-2 text-[10px] font-medium text-gray-400 uppercase">Size</th>
-                    <th className="text-left p-2 text-[10px] font-medium text-gray-400 uppercase">Color</th>
-                    <th className="text-center p-2 text-[10px] font-medium text-gray-400 uppercase">Hex</th>
-                    <th className="text-left p-2 text-[10px] font-medium text-gray-400 uppercase">SKU</th>
-                    <th className="text-right p-2 text-[10px] font-medium text-gray-400 uppercase">Stock</th>
-                    <th className="text-right p-2 text-[10px] font-medium text-gray-400 uppercase">Price Override</th>
-                    <th className="p-2"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {product.variants.map((v, i) => (
-                    <tr key={i} className="border-b border-gray-50">
-                      <td className="p-2">
-                        <input type="text" value={v.size} onChange={(e) => updateVariant(i, "size", e.target.value)} placeholder="S, M, L..." className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:outline-none focus:border-varkaya-primary" />
-                      </td>
-                      <td className="p-2">
-                        <input type="text" value={v.color} onChange={(e) => updateVariant(i, "color", e.target.value)} placeholder="Color name" className="w-full px-2 py-1 border border-gray-200 rounded text-xs focus:outline-none focus:border-varkaya-primary" />
-                      </td>
-                      <td className="p-2 text-center">
-                        <input type="color" value={v.colorHex} onChange={(e) => updateVariant(i, "colorHex", e.target.value)} className="w-6 h-6 rounded border border-gray-200 cursor-pointer" />
-                      </td>
-                      <td className="p-2">
-                        <input type="text" value={v.sku} onChange={(e) => updateVariant(i, "sku", e.target.value)} placeholder="SKU" className="w-full px-2 py-1 border border-gray-200 rounded text-xs font-mono focus:outline-none focus:border-varkaya-primary" />
-                      </td>
-                      <td className="p-2">
-                        <input type="number" value={v.stock} onChange={(e) => updateVariant(i, "stock", Number(e.target.value))} className="w-full px-2 py-1 border border-gray-200 rounded text-xs text-right focus:outline-none focus:border-varkaya-primary" min="0" />
-                      </td>
-                      <td className="p-2">
-                        <input type="number" value={v.price ?? ""} onChange={(e) => updateVariant(i, "price", e.target.value ? Number(e.target.value) : null)} placeholder="—" className="w-full px-2 py-1 border border-gray-200 rounded text-xs text-right focus:outline-none focus:border-varkaya-primary" min="0" />
-                      </td>
-                      <td className="p-2">
-                        <button onClick={() => removeVariant(i)} className="p-1 rounded hover:bg-red-50">
-                          <Trash2 size={12} className="text-red-400" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!uploading) void addFiles(e.dataTransfer.files); }} className="block border-2 border-dashed border-gray-300 rounded p-6 text-center text-sm text-gray-600 cursor-pointer hover:border-varkaya-primary focus-within:border-varkaya-primary">
+              <Upload size={18} className="mx-auto mb-2" />{uploading || "Choose pictures, or drop them here"}
+              <input type="file" multiple accept="image/*" disabled={!!uploading} className="sr-only" onChange={(e) => { if (e.target.files?.length) void addFiles(e.target.files); e.target.value = ""; }} />
+            </label>
+            <div className="flex gap-2 mt-3">
+              <input aria-label="Picture address" placeholder="Or paste a picture address" value={imageLink} onChange={(e) => setImageLink(e.target.value)} className={cell} />
+              <Button variant="secondary" disabled={!/^(https?:\/\/|\/)/.test(imageLink.trim())} onClick={() => { setImages([...images, { url: imageLink.trim(), alt: "" }]); setImageLink(""); }}>Add</Button>
             </div>
-          )}
-          {product.variants.length === 0 && (
-            <p className="text-xs text-gray-400 py-4 text-center">No variants yet. Add sizes and colors above.</p>
-          )}
-        </section>
+          </Card>
 
-        {/* Save */}
-        <div className="flex gap-3">
-          <button
-            onClick={handleSave}
-            disabled={saving || !product.name}
-            className="px-6 py-2.5 bg-varkaya-primary text-white text-sm rounded flex items-center gap-2 hover:opacity-90 disabled:opacity-50"
-          >
-            <Save size={14} /> {saving ? "Saving..." : productSlug ? "Update Product" : "Create Product"}
-          </button>
-          <button
-            onClick={() => router.push("/products")}
-            className="px-6 py-2.5 bg-gray-100 text-gray-600 text-sm rounded hover:bg-gray-200"
-          >
-            Cancel
-          </button>
+          <Card title="Sizes, colours and stock">
+            {variants.length > 0 ? (
+              <div className="overflow-x-auto mb-5">
+                <table className="w-full text-sm min-w-[540px]">
+                  <thead><tr className="text-left text-xs text-gray-600"><th className="pb-2 font-medium">Size</th><th className="pb-2 font-medium">Colour</th><th className="pb-2 font-medium">Shade</th><th className="pb-2 font-medium">Stock</th><th className="pb-2 font-medium">SKU</th><th><span className="sr-only">Remove</span></th></tr></thead>
+                  <tbody>
+                    {variants.map((v, i) => (
+                      <tr key={v.key}>
+                        <td className="pr-2 pb-2"><input aria-label={`Size, row ${i + 1}`} maxLength={50} value={v.size} onChange={(e) => setVariant(v.key, { size: e.target.value })} className={cell} /></td>
+                        <td className="pr-2 pb-2"><input aria-label={`Colour, row ${i + 1}`} maxLength={50} value={v.color} onChange={(e) => setVariant(v.key, { color: e.target.value })} className={cell} /></td>
+                        <td className="pr-2 pb-2"><input type="color" aria-label={`Shade, row ${i + 1}`} value={v.colorHex} onChange={(e) => setVariant(v.key, { colorHex: e.target.value })} className="w-9 h-9 border border-gray-300 rounded cursor-pointer" /></td>
+                        <td className="pr-2 pb-2 w-24"><input type="number" min={0} step={1} aria-label={`Stock, row ${i + 1}`} value={v.stock} onChange={(e) => setVariant(v.key, { stock: e.target.value })} className={cell} /></td>
+                        <td className="pr-2 pb-2"><input aria-label={`SKU, row ${i + 1}`} maxLength={100} value={v.sku} onChange={(e) => setVariant(v.key, { sku: e.target.value })} className={cell} /></td>
+                        <td className="pb-2"><IconButton label={`Remove row ${i + 1}`} onClick={() => setVariants(variants.filter((x) => x.key !== v.key))} className="!text-red-700"><Trash2 size={16} /></IconButton></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="text-sm text-gray-600 mb-5">Without any stock the shop shows this product as sold out. For a product in one size, leave the sizes empty and only enter the stock.</p>}
+            <fieldset className="bg-gray-50 rounded p-4">
+              <legend className="sr-only">Add sizes</legend>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <Input label="Sizes, separated by commas" value={quick.sizes} onChange={(e) => setQuick({ ...quick, sizes: e.target.value })} />
+                <Input label="Colour" placeholder="Maroon" value={quick.color} onChange={(e) => setQuick({ ...quick, color: e.target.value })} />
+                <Input label="Shade" type="color" className="!p-1 h-11 cursor-pointer" value={quick.colorHex} onChange={(e) => setQuick({ ...quick, colorHex: e.target.value })} />
+                <Input label="Stock of each" type="number" min={0} value={quick.stock} onChange={(e) => setQuick({ ...quick, stock: e.target.value })} />
+              </div>
+              <Button variant="secondary" className="mt-3" onClick={addSizes}><Plus size={14} />Add to the list</Button>
+            </fieldset>
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          <Card title="Price">
+            <div className="space-y-4">
+              <Input label="Price in rupees" type="number" min={0} value={form.price} onChange={(e) => set("price", e.target.value)} />
+              <Input label="Price before discount (optional)" type="number" min={0} value={form.compareAtPrice} hint="Shown crossed out, and puts the product on sale." onChange={(e) => set("compareAtPrice", e.target.value)} />
+            </div>
+          </Card>
+          <Card title="Shop">
+            <div className="space-y-4">
+              <Select label="Status" value={form.status} onChange={(e) => set("status", e.target.value)}><option value="draft">Draft: only visible here</option><option value="published">Published: visible in the shop</option><option value="archived">Archived: no longer sold</option></Select>
+              <Select label="Category" value={form.categoryId} onChange={(e) => set("categoryId", e.target.value)}><option value="">None</option>{categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+              <Select label="Designer" value={form.designerId} onChange={(e) => set("designerId", e.target.value)}><option value="">None</option>{designers.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
+              {(categories.error || designers.error) && <ErrorBox message={categories.error || designers.error} retry={() => { void categories.reload(); void designers.reload(); }} />}
+              <Toggle label="Featured" hint="Appears in the Featured section" checked={form.featured} onChange={(v) => set("featured", v)} />
+              <Toggle label="Trending" hint="Appears in the Trending section" checked={form.trending} onChange={(v) => set("trending", v)} />
+              <Toggle label="Virtual try-on" hint="Needs a clear first picture" checked={form.aiTryOnEnabled} onChange={(v) => set("aiTryOnEnabled", v)} />
+            </div>
+          </Card>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy || !!uploading} className="flex-1">{busy ? "Saving…" : "Save product"}</Button>
+            <Link href="/products" className={buttonClass("secondary")}>Cancel</Link>
+          </div>
         </div>
       </div>
-    </div>
+    </form>
   );
 }

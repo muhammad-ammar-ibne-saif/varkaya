@@ -1,13 +1,11 @@
-import { Router } from "express";
-import { prisma } from "@varkaya/database";
+import { prisma, Prisma } from "@varkaya/database";
+import { createRouter, HttpError, parsePagination, queryString } from "../lib/http";
 import { AuthRequest } from "../middleware/auth";
 
-export const settingsRouter = Router();
+export const settingsRouter = createRouter();
 
 settingsRouter.get("/activity-log", async (req, res) => {
-  const { page = "1", limit = "50" } = req.query;
-  const take = Math.min(Number(limit), 100);
-  const skip = (Number(page) - 1) * take;
+  const { take, skip } = parsePagination(req.query, 50, 100);
 
   const [logs, total] = await Promise.all([
     prisma.activityLog.findMany({
@@ -30,30 +28,26 @@ settingsRouter.get("/admins", async (_req, res) => {
   res.json(admins);
 });
 
+const VALID_ROLES = ["super_admin", "admin", "editor", "viewer"];
+
 settingsRouter.put("/admins/:id/role", async (req: AuthRequest, res) => {
-  if (req.adminRole !== "super_admin") {
-    res.status(403).json({ error: "Only super admins can change roles" });
-    return;
-  }
+  if (req.adminRole !== "super_admin") throw new HttpError(403, "Only super admins can change roles");
+  const { role } = req.body ?? {};
+  if (!VALID_ROLES.includes(role)) throw new HttpError(400, "Invalid role");
+  if (req.params.id === req.adminId && role !== "super_admin") throw new HttpError(400, "You cannot demote yourself");
   const admin = await prisma.adminUser.update({
     where: { id: req.params.id as string },
-    data: { role: req.body.role },
+    data: { role },
   });
   res.json({ id: admin.id, role: admin.role });
 });
 
 settingsRouter.get("/customers", async (req, res) => {
-  const { page = "1", limit = "20", search } = req.query;
-  const take = Math.min(Number(limit), 100);
-  const skip = (Number(page) - 1) * take;
-
-  const where: Record<string, unknown> = {};
-  if (search) {
-    where.OR = [
-      { name: { contains: String(search), mode: "insensitive" } },
-      { email: { contains: String(search), mode: "insensitive" } },
-    ];
-  }
+  const { page, take, skip } = parsePagination(req.query, 20, 100);
+  const search = queryString(req.query.search);
+  const where: Prisma.CustomerWhereInput = search
+    ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { email: { contains: search, mode: "insensitive" } }] }
+    : {};
 
   const [customers, total] = await Promise.all([
     prisma.customer.findMany({
@@ -66,5 +60,14 @@ settingsRouter.get("/customers", async (req, res) => {
     prisma.customer.count({ where }),
   ]);
 
-  res.json({ customers, total, page: Number(page), pages: Math.ceil(total / take) });
+  res.json({ customers, total, page, pages: Math.ceil(total / take) });
+});
+
+settingsRouter.get("/subscribers", async (req, res) => {
+  const { take, skip } = parsePagination(req.query, 50, 1000);
+  const [subscribers, total] = await Promise.all([
+    prisma.newsletterSubscriber.findMany({ orderBy: { createdAt: "desc" }, skip, take }),
+    prisma.newsletterSubscriber.count(),
+  ]);
+  res.json({ subscribers, total });
 });

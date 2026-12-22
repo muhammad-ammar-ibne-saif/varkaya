@@ -19,7 +19,8 @@
         250,
         300
       ],
-      "notes": "Runs daily at 10pm PKT — after all posts for the day, pulls engagement data."
+      "notes": "Runs daily at 10pm PKT — after all posts for the day, pulls engagement data.",
+      "id": "ad589f07-0400-40cf-8657-8b3e1ab6b1ac"
     },
     {
       "parameters": {
@@ -32,7 +33,8 @@
         500,
         100
       ],
-      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/insights\nParams: { metric: 'impressions,reach,profile_views,follower_count,website_clicks', period: 'day', access_token }\n\nAlso fetch recent media insights:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/media?fields=id,like_count,comments_count,insights.metric(impressions,reach,saved)"
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/insights\nParams: { metric: 'impressions,reach,profile_views,follower_count,website_clicks', period: 'day', access_token }\n\nAlso fetch recent media insights:\nGET https://graph.facebook.com/v18.0/{ig-user-id}/media?fields=id,like_count,comments_count,insights.metric(impressions,reach,saved)",
+      "id": "d22a3f34-0361-4e92-86fa-2b499810965d"
     },
     {
       "parameters": {
@@ -45,7 +47,8 @@
         500,
         300
       ],
-      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/insights\nParams: { metric: 'page_impressions,page_engaged_users,page_fans,page_views_total,page_actions_post_reactions_total', period: 'day', access_token }"
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{page-id}/insights\nParams: { metric: 'page_impressions,page_engaged_users,page_fans,page_views_total,page_actions_post_reactions_total', period: 'day', access_token }",
+      "id": "7f14ef06-5ee0-4421-840f-d028348a84ff"
     },
     {
       "parameters": {
@@ -58,7 +61,8 @@
         500,
         500
       ],
-      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{waba-id}/analytics\nParams: { start: today_start_epoch, end: today_end_epoch, granularity: 'DAY', product_type: 'NOTIFICATION_MESSAGES' }\n\nMetrics: messages sent, delivered, read, conversations opened"
+      "notes": "Replace with HTTP Request:\nGET https://graph.facebook.com/v18.0/{waba-id}/analytics\nParams: { start: today_start_epoch, end: today_end_epoch, granularity: 'DAY', product_type: 'NOTIFICATION_MESSAGES' }\n\nMetrics: messages sent, delivered, read, conversations opened",
+      "id": "43ba3029-448d-4d4d-8e27-5939abca62bf"
     },
     {
       "parameters": {
@@ -78,7 +82,8 @@
       "position": [
         800,
         300
-      ]
+      ],
+      "id": "9b3629e1-a0bb-4dfd-83a6-95d3941d2758"
     },
     {
       "parameters": {
@@ -93,7 +98,8 @@
         1050,
         150
       ],
-      "notes": "Replace with HTTP Request. Log social media reach/engagement metrics for correlation with sales data in the finance dashboard."
+      "notes": "Replace with HTTP Request. Log social media reach/engagement metrics for correlation with sales data in the finance dashboard.",
+      "id": "9af749b7-8a90-4d54-8b0c-b4d3d856b680"
     },
     {
       "parameters": {
@@ -106,7 +112,8 @@
         1050,
         300
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"social\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"social\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)",
+      "id": "32a59fbd-dbdb-4a5f-8735-619f725e52d0"
     },
     {
       "parameters": {
@@ -119,7 +126,8 @@
         1050,
         450
       ],
-      "notes": "Replace with Google Sheets node. Daily row with all metrics for trend analysis."
+      "notes": "Replace with Google Sheets node. Daily row with all metrics for trend analysis.",
+      "id": "42eb70c2-fbf4-4e0a-8341-3dc2f57d28ff"
     }
   ],
   "connections": {
@@ -198,5 +206,9 @@
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

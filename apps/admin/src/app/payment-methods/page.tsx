@@ -1,99 +1,69 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAction } from "@/components/toast";
+import { Button, Card, Empty, Input, Load, Page, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
-import { Save, GripVertical } from "lucide-react";
+import { useLoad } from "@/lib/use-load";
 
-interface PaymentMethod {
-  id: string;
-  method: string;
-  label: string;
-  icon: string | null;
-  enabled: boolean;
-  order: number;
-}
+interface Method { id: string; method: string; label: string; enabled: boolean; order: number; config: string | null }
 
-const methodIcons: Record<string, string> = {
-  card: "💳",
-  jazzcash: "📱",
-  easypaisa: "📲",
-  cod: "🏠",
+// Checkout can process these. An older version of the shop also listed cards, which never worked.
+const ABOUT: Record<string, string> = {
+  cod: "The customer pays the courier. New orders ask you to confirm them with the customer first.",
+  jazzcash: "The customer sends the money to your account. Mark the order as paid once it has arrived.",
+  easypaisa: "The customer sends the money to your account. Mark the order as paid once it has arrived.",
 };
 
-export default function PaymentMethodsPage() {
-  const [methods, setMethods] = useState<PaymentMethod[]>([]);
-
-  useEffect(() => {
-    api<PaymentMethod[]>("/api/content/payment-methods").then(setMethods);
-  }, []);
-
-  async function toggleEnabled(method: PaymentMethod) {
-    const updated = { ...method, enabled: !method.enabled };
-    await api(`/api/admin/content/payment-methods/${method.id}`, {
-      method: "PUT",
-      body: JSON.stringify({ enabled: updated.enabled }),
-    });
-    setMethods((prev) => prev.map((m) => (m.id === method.id ? updated : m)));
+function readConfig(config: string | null): { accountNumber: string; accountName: string } {
+  try {
+    return { accountNumber: "", accountName: "", ...JSON.parse(config || "{}") };
+  } catch {
+    return { accountNumber: "", accountName: "" };
   }
+}
 
-  async function updateLabel(method: PaymentMethod, label: string) {
-    await api(`/api/admin/content/payment-methods/${method.id}`, {
-      method: "PUT",
-      body: JSON.stringify({ label }),
-    });
-    setMethods((prev) => prev.map((m) => (m.id === method.id ? { ...m, label } : m)));
+export default function PaymentMethodsPage() {
+  const state = useLoad<Method[]>("/api/admin/content/payment-methods");
+  return (
+    <Page title="Payment methods" subtitle="How customers can pay at checkout.">
+      <Load state={state}>
+        {(list) => {
+          const methods = list.filter((m) => ABOUT[m.method]);
+          return methods.length === 0 ? <Empty>No payment methods are set up in the database yet. Run the upgrade script to add them.</Empty> : <div className="space-y-5">{methods.map((m) => <MethodCard key={m.id} method={m} last={methods.filter((x) => x.enabled).length === 1 && m.enabled} reload={state.reload} />)}</div>;
+        }}
+      </Load>
+    </Page>
+  );
+}
+
+function MethodCard({ method, last, reload }: { method: Method; last: boolean; reload: () => Promise<void> }) {
+  const { busy, run } = useAction();
+  const saved = readConfig(method.config);
+  const [label, setLabel] = useState(method.label);
+  const [account, setAccount] = useState(saved);
+  const wallet = method.method !== "cod";
+  const changed = label.trim() !== method.label || account.accountNumber !== saved.accountNumber || account.accountName !== saved.accountName;
+
+  async function update(body: object) {
+    await run(() => api(`/api/admin/content/payment-methods/${method.id}`, { method: "PUT", body }), "Saved");
+    await reload();
   }
 
   return (
-    <div className="p-8 max-w-3xl">
-      <div className="mb-8">
-        <h1 className="font-heading text-3xl font-light text-varkaya-dark">Payment Methods</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Enable or disable payment methods shown at checkout. Reorder to set display priority.
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {methods.map((method) => (
-          <div
-            key={method.id}
-            className={`bg-white rounded-lg border p-5 flex items-center gap-4 transition-opacity ${
-              method.enabled ? "border-gray-100" : "border-gray-100 opacity-50"
-            }`}
-          >
-            <GripVertical size={16} className="text-gray-300 cursor-grab" />
-            <span className="text-2xl">{methodIcons[method.method] || "💰"}</span>
-            <div className="flex-1">
-              <input
-                type="text"
-                value={method.label}
-                onChange={(e) =>
-                  setMethods((prev) =>
-                    prev.map((m) => (m.id === method.id ? { ...m, label: e.target.value } : m))
-                  )
-                }
-                className="text-sm font-medium text-varkaya-dark bg-transparent border-0 focus:outline-none focus:border-b focus:border-varkaya-primary w-full"
-              />
-              <div className="text-xs text-gray-400 mt-0.5">{method.method}</div>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={method.enabled}
-                onChange={() => toggleEnabled(method)}
-                className="sr-only peer"
-              />
-              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-varkaya-primary"></div>
-            </label>
-            <button
-              onClick={() => updateLabel(method, method.label)}
-              className="p-1.5 rounded hover:bg-gray-50"
-            >
-              <Save size={14} className="text-gray-400" />
-            </button>
+    <Card title={method.label} actions={<Toggle label="On" checked={method.enabled} disabled={busy || last} onChange={(enabled) => update({ enabled })} />}>
+      <p className="text-sm text-gray-600 mb-4">{ABOUT[method.method]}{last && " At least one method must stay on."}</p>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void update({ label: label.trim(), ...(wallet && { config: account }) }); }}>
+        <Input label="Name at checkout" required maxLength={60} value={label} onChange={(e) => setLabel(e.target.value)} />
+        {wallet && (
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Input label="Account number" inputMode="tel" maxLength={40} value={account.accountNumber} onChange={(e) => setAccount({ ...account, accountNumber: e.target.value })} />
+            <Input label="Account name" maxLength={100} value={account.accountName} onChange={(e) => setAccount({ ...account, accountName: e.target.value })} />
           </div>
-        ))}
-      </div>
-    </div>
+        )}
+        {wallet && !saved.accountNumber && <p className="text-sm bg-yellow-50 border border-yellow-200 rounded p-3">Without an account number, customers are told that you will contact them with the details.</p>}
+        <Button type="submit" disabled={busy || !changed || !label.trim()}>{busy ? "Saving…" : "Save"}</Button>
+      </form>
+    </Card>
   );
 }

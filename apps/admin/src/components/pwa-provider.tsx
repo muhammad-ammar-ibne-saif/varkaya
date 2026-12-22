@@ -1,178 +1,96 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { Bell, Download } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { Download, Bell, X } from "lucide-react";
+import { useToast } from "@/components/toast";
+import { Button } from "@/components/ui";
+import { api, errorText } from "@/lib/api";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+interface InstallPromptEvent extends Event { prompt: () => Promise<void> }
 
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
-  return outputArray;
+function decodeKey(base64: string) {
+  const raw = atob((base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+async function subscribeToPush() {
+  const registration = await navigator.serviceWorker.ready;
+  const { publicKey } = await api<{ publicKey: string }>("/api/admin/notifications/vapid-public-key");
+  if (!publicKey) throw new Error("Push notifications are not set up on the server yet (VAPID keys are missing).");
+  const key = decodeKey(publicKey);
+
+  let subscription = await registration.pushManager.getSubscription();
+  // A subscription made with an older key can never receive anything.
+  const used = subscription?.options.applicationServerKey;
+  if (subscription && used && String(new Uint8Array(used)) !== String(key)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  // Sent every time, because the server may have lost it or another admin may have used this device.
+  await api("/api/admin/notifications/push-subscribe", { method: "POST", body: { subscription: subscription.toJSON() } });
 }
 
 export function PwaProvider({ children }: { children: React.ReactNode }) {
   const { admin } = useAuth();
-  const [installPrompt, setInstallPrompt] = useState<Event | null>(null);
-  const [showInstallBanner, setShowInstallBanner] = useState(false);
-  const [showNotifBanner, setShowNotifBanner] = useState(false);
-  const [pushSupported, setPushSupported] = useState(false);
+  const toast = useToast();
+  const [install, setInstall] = useState<InstallPromptEvent | null>(null);
+  const [askNotifications, setAskNotifications] = useState(false);
+  const adminId = admin?.id;
 
-  // Register service worker
-  useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
-  }, []);
+  useEffect(() => { navigator.serviceWorker?.register("/sw.js").catch((err) => console.error("Service worker failed:", err)); }, []);
 
-  // Listen for install prompt
   useEffect(() => {
     const handler = (e: Event) => {
+      if (localStorage.getItem("vk-pwa-dismissed")) return;
       e.preventDefault();
-      setInstallPrompt(e);
-      const dismissed = localStorage.getItem("vk-pwa-dismissed");
-      if (!dismissed) setShowInstallBanner(true);
+      setInstall(e as InstallPromptEvent);
     };
     window.addEventListener("beforeinstallprompt", handler);
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
-  // Check push notification support
   useEffect(() => {
-    if (!admin) return;
-    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-    setPushSupported(supported);
-    if (supported && Notification.permission === "default") {
-      const dismissed = localStorage.getItem("vk-notif-dismissed");
-      if (!dismissed) setShowNotifBanner(true);
-    }
-  }, [admin]);
+    if (!adminId || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if (Notification.permission === "granted") subscribeToPush().catch((err) => console.error("Push subscription failed:", err));
+    else setAskNotifications(Notification.permission === "default" && !localStorage.getItem("vk-notif-dismissed"));
+  }, [adminId]);
 
-  // Auto-subscribe if permission already granted
-  useEffect(() => {
-    if (!admin || !pushSupported) return;
-    if (Notification.permission === "granted") {
-      subscribeToPush();
-    }
-  }, [admin, pushSupported]);
-
-  const subscribeToPush = useCallback(async () => {
+  const enable = useCallback(async () => {
+    setAskNotifications(false);
+    if ((await Notification.requestPermission()) !== "granted") return;
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const existing = await reg.pushManager.getSubscription();
-      if (existing) return;
-
-      const token = localStorage.getItem("varkaya_token");
-      const vapidRes = await fetch(`${API}/api/admin/notifications/vapid-public-key`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!vapidRes.ok) return;
-      const { publicKey } = await vapidRes.json();
-      if (!publicKey) return;
-
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
-
-      await fetch(`${API}/api/admin/notifications/push-subscribe`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ subscription: sub.toJSON() }),
-      });
-    } catch {
-      // Push subscription failed silently
-    }
-  }, [admin]);
-
-  const handleInstall = async () => {
-    if (!installPrompt) return;
-    (installPrompt as unknown as { prompt: () => void }).prompt();
-    setShowInstallBanner(false);
-    setInstallPrompt(null);
-  };
-
-  const handleEnableNotifications = async () => {
-    const perm = await Notification.requestPermission();
-    setShowNotifBanner(false);
-    if (perm === "granted") {
       await subscribeToPush();
+      toast("Notifications are on for this device");
+    } catch (err) {
+      toast(errorText(err), "error");
     }
-  };
-
-  const dismissInstall = () => {
-    setShowInstallBanner(false);
-    localStorage.setItem("vk-pwa-dismissed", "1");
-  };
-
-  const dismissNotif = () => {
-    setShowNotifBanner(false);
-    localStorage.setItem("vk-notif-dismissed", "1");
-  };
+  }, [toast]);
 
   return (
     <>
       {children}
-
-      {/* Install banner */}
-      {showInstallBanner && (
-        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border border-gray-200 rounded-xl shadow-lg p-4 z-50 flex items-start gap-3">
-          <div className="flex-shrink-0 w-10 h-10 bg-[#7B2332]/10 rounded-lg flex items-center justify-center">
-            <Download className="w-5 h-5 text-[#7B2332]" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-gray-900">Install Varkaya Admin</p>
-            <p className="text-xs text-gray-500 mt-0.5">Get instant access from your home screen</p>
-            <div className="flex gap-2 mt-2">
-              <button
-                onClick={handleInstall}
-                className="px-3 py-1.5 bg-[#7B2332] text-white text-xs font-medium rounded-lg hover:bg-[#5a1a26]"
-              >
-                Install
-              </button>
-              <button onClick={dismissInstall} className="px-3 py-1.5 text-gray-500 text-xs hover:text-gray-700">
-                Not now
-              </button>
-            </div>
-          </div>
-          <button onClick={dismissInstall} className="text-gray-400 hover:text-gray-600">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Notification permission banner */}
-      {showNotifBanner && !showInstallBanner && (
-        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border border-gray-200 rounded-xl shadow-lg p-4 z-50 flex items-start gap-3">
-          <div className="flex-shrink-0 w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
-            <Bell className="w-5 h-5 text-blue-600" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-gray-900">Enable Notifications</p>
-            <p className="text-xs text-gray-500 mt-0.5">Get real-time alerts for orders, payments & stock</p>
-            <div className="flex gap-2 mt-2">
-              <button
-                onClick={handleEnableNotifications}
-                className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700"
-              >
-                Enable
-              </button>
-              <button onClick={dismissNotif} className="px-3 py-1.5 text-gray-500 text-xs hover:text-gray-700">
-                Not now
-              </button>
-            </div>
-          </div>
-          <button onClick={dismissNotif} className="text-gray-400 hover:text-gray-600">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+      {admin && install ? (
+        <Banner icon={Download} title="Install Varkaya Admin" text="Open it from your home screen like an app." action="Install"
+          onAccept={() => { void install.prompt(); setInstall(null); }} onDismiss={() => { localStorage.setItem("vk-pwa-dismissed", "1"); setInstall(null); }} />
+      ) : admin && askNotifications ? (
+        <Banner icon={Bell} title="Turn on notifications" text="Hear about new orders, payments and low stock at once." action="Turn on"
+          onAccept={enable} onDismiss={() => { localStorage.setItem("vk-notif-dismissed", "1"); setAskNotifications(false); }} />
+      ) : null}
     </>
+  );
+}
+
+function Banner({ icon: Icon, title, text, action, onAccept, onDismiss }: { icon: typeof Bell; title: string; text: string; action: string; onAccept: () => void; onDismiss: () => void }) {
+  return (
+    <div role="region" aria-label={title} className="fixed bottom-4 inset-x-4 sm:left-auto sm:w-96 z-40 bg-white border border-gray-200 rounded-lg shadow-lg p-4 flex items-start gap-3">
+      <Icon size={20} className="text-varkaya-primary flex-shrink-0 mt-0.5" />
+      <div>
+        <p className="font-medium text-sm">{title}</p>
+        <p className="text-xs text-gray-600 mt-0.5 mb-3">{text}</p>
+        <div className="flex gap-2"><Button className="!py-1.5" onClick={onAccept}>{action}</Button><Button variant="secondary" className="!py-1.5" onClick={onDismiss}>Not now</Button></div>
+      </div>
+    </div>
   );
 }

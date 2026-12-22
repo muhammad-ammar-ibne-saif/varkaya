@@ -1,84 +1,30 @@
-import { fetchContent } from "@/lib/api";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
+import { fetchContent } from "@/lib/api";
+import { imageUrl } from "@/lib/format";
+import type { Collection } from "@/lib/types";
 
-interface Collection {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  imageUrl: string | null;
-  featured: boolean;
-  _count: { products: number };
-}
-
-export const metadata = {
-  title: "Collections — Women's Formal Wear Collections | Varkaya",
-  description: "Explore curated collections of women's formal wear. Office essentials, power dressing, boardroom classics, luxury evening wear & more. Shop tailored pant suits, blazers & professional outfits.",
-  keywords: ["formal wear collections", "office wear collections", "women suit collections Pakistan", "power dressing collection"],
-};
+export const metadata: Metadata = { title: "Collections", description: "Curated collections of women's formal wear, office wear and occasion wear." };
 
 export default async function CollectionsPage() {
-  let collections: Collection[] = [];
-  try {
-    collections = await fetchContent<Collection[]>("/collections");
-  } catch {}
-
+  const collections = await fetchContent<Collection[]>("/collections");
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-12">
-      <div className="text-center mb-8 sm:mb-12">
-        <div className="text-[10px] tracking-[0.2em] uppercase text-varkaya-primary mb-2">
-          Curated for you
-        </div>
-        <h1 className="font-heading text-2xl sm:text-5xl font-light">Our Collections</h1>
-        <p className="text-sm text-varkaya-text-light mt-3 max-w-md mx-auto">
-          Handpicked ensembles from Pakistan&apos;s most talented student designers
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6">
-        {collections.map((col) => (
-          <Link
-            key={col.id}
-            href={`/collections/${col.slug}`}
-            className="group relative overflow-hidden"
-          >
-            <div className="aspect-[4/5] bg-gray-100 overflow-hidden">
-              {col.imageUrl ? (
-                <img
-                  src={col.imageUrl}
-                  alt={col.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-varkaya-primary/10 to-varkaya-dark/5 flex items-center justify-center">
-                  <span className="font-heading text-3xl text-varkaya-primary/30">
-                    {col.name[0]}
-                  </span>
-                </div>
-              )}
-            </div>
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-3 sm:p-6">
-              <h2 className="font-heading text-lg sm:text-2xl text-white font-light">
-                {col.name}
-              </h2>
-              {col.description && (
-                <p className="text-sm text-white/70 mt-1 line-clamp-2">
-                  {col.description}
-                </p>
-              )}
-              <div className="text-xs text-white/50 mt-2">
-                {col._count.products} {col._count.products === 1 ? "piece" : "pieces"}
-              </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
+      <PageHeader title="Our collections" />
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+        {collections.map((c) => (
+          <Link key={c.id} href={`/collections/${c.slug}`} className="group relative aspect-[4/5] overflow-hidden bg-varkaya-dark">
+            {c.imageUrl && <img src={imageUrl(c.imageUrl, 800)} alt="" loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex flex-col justify-end p-4 sm:p-6 text-white">
+              <h2 className="font-heading text-xl sm:text-3xl font-light">{c.name}</h2>
+              {c.description && <p className="hidden sm:block text-sm text-white/85 mt-1 line-clamp-2">{c.description}</p>}
+              <p className="text-xs text-white/85 mt-2">{c._count.products} {c._count.products === 1 ? "piece" : "pieces"}</p>
             </div>
           </Link>
         ))}
       </div>
-
-      {collections.length === 0 && (
-        <div className="text-center py-20 text-varkaya-text-light text-sm">
-          No collections available yet.
-        </div>
-      )}
+      {collections.length === 0 && <p className="text-center py-16 text-sm text-varkaya-text-light">There are no collections yet. <Link href="/products" className="text-varkaya-primary underline">See all products</Link></p>}
     </div>
   );
 }

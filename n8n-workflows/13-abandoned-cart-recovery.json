@@ -2,23 +2,40 @@
   "name": "Varkaya - Abandoned Cart Recovery",
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 1 }] } },
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
       "name": "Every Hour",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ],
+      "id": "eee59da2-5066-4424-8965-d6554a9e5f15"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT c.id, c.\"customerId\", c.items, c.\"updatedAt\", cu.email, cu.name FROM carts c JOIN customers cu ON cu.id = c.\"customerId\" WHERE c.\"convertedAt\" IS NULL AND c.\"updatedAt\" < NOW() - INTERVAL '1 hour' AND c.items::text != '[]'",
+        "query": "SELECT c.id, c.\"customerId\", c.items, c.\"updatedAt\", cu.email, cu.name FROM carts c JOIN customers cu ON cu.id = c.\"customerId\" WHERE c.\"convertedAt\" IS NULL AND c.items::text <> '[]' AND floor(extract(epoch FROM (now() AT TIME ZONE 'UTC') - c.\"updatedAt\") / 3600) IN (1, 24, 72)",
         "options": {}
       },
       "name": "Get Abandoned Carts",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [450, 300],
-      "notes": "Finds carts updated >1 hour ago with no conversion. Connect your Varkaya Postgres credentials."
+      "position": [
+        450,
+        300
+      ],
+      "notes": "Runs every hour, so each cart is found once at 1, 24 and 72 hours instead of every hour.",
+      "id": "fa4d1e97-bc39-48aa-840b-0d40e224ede3"
     },
     {
       "parameters": {
@@ -30,27 +47,106 @@
               "type": "number"
             }
           ]
-        }
+        },
+        "includeOtherFields": true
       },
       "name": "Calculate Age",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [650, 300]
+      "position": [
+        650,
+        300
+      ],
+      "id": "085dfee4-7de2-4353-8f3b-0f6e64e8e432"
     },
     {
       "parameters": {
         "rules": {
-          "rules": [
-            { "outputIndex": 0, "conditions": { "conditions": [{ "leftValue": "={{ $json.ageHours }}", "rightValue": 24, "operator": { "type": "number", "operation": "smallerEqual" } }] } },
-            { "outputIndex": 1, "conditions": { "conditions": [{ "leftValue": "={{ $json.ageHours }}", "rightValue": 72, "operator": { "type": "number", "operation": "smallerEqual" } }] } },
-            { "outputIndex": 2, "conditions": { "conditions": [{ "leftValue": "={{ $json.ageHours }}", "rightValue": 72, "operator": { "type": "number", "operation": "larger" } }] } }
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "aae24855-cef0-4582-8660-053181dcdbe1",
+                    "leftValue": "={{ $json.ageHours }}",
+                    "rightValue": 12,
+                    "operator": {
+                      "type": "number",
+                      "operation": "lte"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "66270872-e244-4c79-8cb5-1ec1db81f91a",
+                    "leftValue": "={{ $json.ageHours }}",
+                    "rightValue": 48,
+                    "operator": {
+                      "type": "number",
+                      "operation": "lte"
+                    }
+                  },
+                  {
+                    "id": "8a8bb7cd-343a-42ad-89b7-d762030857a2",
+                    "leftValue": "={{ $json.ageHours }}",
+                    "rightValue": 12,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "ecfdd2f2-ee20-41c7-832f-255dd642337c",
+                    "leftValue": "={{ $json.ageHours }}",
+                    "rightValue": 48,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ]
+              }
+            }
           ]
-        }
+        },
+        "options": {}
       },
       "name": "Age Router",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3,
-      "position": [850, 300]
+      "position": [
+        850,
+        300
+      ],
+      "id": "db7f7095-86ec-45c2-8cd3-c063f7eac940"
     },
     {
       "parameters": {
@@ -72,7 +168,11 @@
       "name": "First Reminder",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [1100, 150]
+      "position": [
+        1100,
+        150
+      ],
+      "id": "1f629cfc-9f79-427f-82ce-c4a1d0b2f50d"
     },
     {
       "parameters": {
@@ -94,7 +194,12 @@
       "name": "Second Reminder + Discount",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [1100, 300]
+      "position": [
+        1100,
+        300
+      ],
+      "notes": "Create the code COMEBACK10 under Promotions in the admin panel before you activate this workflow.",
+      "id": "8eb20729-c893-426d-83fe-77919bc22bb8"
     },
     {
       "parameters": {
@@ -116,30 +221,122 @@
       "name": "Final Reminder",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [1100, 450]
+      "position": [
+        1100,
+        450
+      ],
+      "id": "c6c36e16-7e92-460c-824b-e5928a2548e3"
     },
     {
-      "parameters": { "note": "Send recovery email via SMTP" },
+      "parameters": {
+        "note": "Send recovery email via SMTP"
+      },
       "name": "Send Email",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1350, 300],
-      "notes": "Replace with SMTP email node. Use $json.email as to, $json.subject and $json.emailBody for content."
+      "position": [
+        1350,
+        300
+      ],
+      "notes": "Replace with SMTP email node. Use $json.email as to, $json.subject and $json.emailBody for content.",
+      "id": "9974fbb2-4710-429c-840f-f3b31257859a"
     }
   ],
   "connections": {
-    "Every Hour": { "main": [[{ "node": "Get Abandoned Carts", "type": "main", "index": 0 }]] },
-    "Get Abandoned Carts": { "main": [[{ "node": "Calculate Age", "type": "main", "index": 0 }]] },
-    "Calculate Age": { "main": [[{ "node": "Age Router", "type": "main", "index": 0 }]] },
-    "Age Router": {
+    "Every Hour": {
       "main": [
-        [{ "node": "First Reminder", "type": "main", "index": 0 }],
-        [{ "node": "Second Reminder + Discount", "type": "main", "index": 0 }],
-        [{ "node": "Final Reminder", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Get Abandoned Carts",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "First Reminder": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] },
-    "Second Reminder + Discount": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] },
-    "Final Reminder": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] }
+    "Get Abandoned Carts": {
+      "main": [
+        [
+          {
+            "node": "Calculate Age",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Age": {
+      "main": [
+        [
+          {
+            "node": "Age Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Age Router": {
+      "main": [
+        [
+          {
+            "node": "First Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Second Reminder + Discount",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First Reminder": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Second Reminder + Discount": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Reminder": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

@@ -1,242 +1,268 @@
-import { Router } from "express";
-import { prisma } from "@varkaya/database";
+import { randomBytes } from "crypto";
 import { z } from "zod";
-import { CustomerRequest, customerAuthMiddleware } from "./customer-auth";
+import { prisma } from "@varkaya/database";
+import { CustomerRequest, customerAuthMiddleware, optionalCustomer } from "../middleware/customer-auth";
+import { orderLimiter, promoLimiter } from "../middleware/rate-limit";
+import { createRouter, HttpError } from "../lib/http";
 import { sendOrderConfirmation } from "../lib/email";
 import { fireN8nWebhook } from "../lib/n8n";
+import { notifyAdmins } from "../lib/notify";
+import { alertLowStock, takeStock } from "../lib/orders";
+import { enabledPaymentMethods, PAYMENT_METHODS, walletInstructions } from "../lib/payments";
+import { findPromotion, promotionDiscount } from "../lib/promotions";
 
-export const checkoutRouter = Router();
+export const checkoutRouter = createRouter();
 
-const orderItemSchema = z.object({
-  productId: z.string(),
-  variantId: z.string().optional(),
-  name: z.string(),
-  size: z.string().optional(),
-  color: z.string().optional(),
-  quantity: z.number().int().min(1),
-  price: z.number().positive(),
-});
+const optionalText = (max: number) => z.string().trim().max(max).optional().transform((v) => v || undefined);
 
 const checkoutSchema = z.object({
-  items: z.array(orderItemSchema).min(1),
-  customerName: z.string().min(1),
-  customerEmail: z.string().email(),
-  customerPhone: z.string().optional(),
+  items: z.array(z.object({
+    productId: z.string().max(50),
+    variantId: z.string().max(50).optional(),
+    size: optionalText(50),
+    color: optionalText(50),
+    customSize: optionalText(300),
+    quantity: z.number().int().min(1).max(20),
+  })).min(1).max(50),
+  customerName: z.string().trim().min(1).max(100),
+  customerEmail: z.string().trim().toLowerCase().email().max(254),
+  customerPhone: optionalText(20),
   shippingAddress: z.object({
-    fullName: z.string(),
-    address: z.string(),
-    city: z.string(),
-    province: z.string(),
-    postalCode: z.string().optional(),
-    phone: z.string(),
+    fullName: z.string().trim().min(1).max(100),
+    address: z.string().trim().min(1).max(500),
+    city: z.string().trim().min(1).max(100),
+    province: z.string().trim().min(1).max(100),
+    postalCode: optionalText(20),
+    phone: z.string().trim().min(1).max(20),
   }),
-  paymentMethod: z.enum(["jazzcash", "easypaisa", "cod"]),
-  promoCode: z.string().optional(),
-  notes: z.string().optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  shippingMethodId: z.string().max(50).optional(),
+  promoCode: optionalText(50),
+  notes: optionalText(1000),
+  /** The total the shopper was shown. */
+  expectedTotal: z.number().finite().optional(),
 });
 
 function generateOrderNumber(): string {
-  const prefix = "VK";
-  const timestamp = Date.now().toString(36).toUpperCase();
-  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `${prefix}-${timestamp}-${random}`;
+  return `VK-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
 }
 
-checkoutRouter.post("/", async (req, res) => {
+checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerRequest, res) => {
   const parsed = checkoutSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Invalid checkout data", details: parsed.error.flatten() });
+    res.status(400).json({ error: "Please check your order details", details: parsed.error.flatten() });
     return;
   }
-
-  try {
   const data = parsed.data;
 
-  const subtotal = data.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const [products, shippingMethods, paymentMethods, promo] = await Promise.all([
+    prisma.product.findMany({
+      where: { id: { in: data.items.map((i) => i.productId) }, status: "published" },
+      include: { variants: true },
+    }),
+    prisma.shippingMethod.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
+    enabledPaymentMethods(),
+    data.promoCode ? findPromotion(data.promoCode) : null,
+  ]);
 
-  let discount = 0;
-  if (data.promoCode) {
-    const promo = await prisma.promotion.findUnique({ where: { code: data.promoCode } });
-    if (promo && promo.active && (!promo.expiresAt || promo.expiresAt > new Date())) {
-      if (!promo.minOrder || subtotal >= Number(promo.minOrder)) {
-        if (!promo.maxUses || promo.usedCount < promo.maxUses) {
-          discount = promo.type === "percentage"
-            ? subtotal * (Number(promo.value) / 100)
-            : Number(promo.value);
-          await prisma.promotion.update({
-            where: { id: promo.id },
-            data: { usedCount: { increment: 1 } },
-          });
-        }
-      }
+  // Names, prices and variants come from the database. The browser only says what was picked.
+  const lines = data.items.map((item) => {
+    const product = products.find((p) => p.id === item.productId);
+    if (!product) throw new HttpError(400, "An item in your cart is no longer available. Please remove it and try again.");
+    const base = { productId: product.id, name: product.name, quantity: item.quantity, price: Number(product.price), color: item.color };
+
+    if (item.customSize) return { ...base, size: "Custom", customSize: item.customSize, variantId: undefined };
+
+    const variant = item.variantId
+      ? product.variants.find((v) => v.id === item.variantId)
+      : product.variants.find((v) => (v.size ?? undefined) === item.size && (v.color ?? undefined) === item.color);
+    if (!variant) {
+      throw new HttpError(400, product.variants.length ? `Please choose a size and colour for ${product.name}.` : `${product.name} is out of stock.`);
     }
-  }
-
-  const shippingMethods = await prisma.shippingMethod.findMany({ where: { enabled: true }, orderBy: { order: "asc" } });
-  const shipping = shippingMethods[0];
-  let shippingCost = shipping ? Number(shipping.price) : 0;
-  if (shipping?.freeAbove && subtotal >= Number(shipping.freeAbove)) {
-    shippingCost = 0;
-  }
-
-  const total = subtotal - discount + shippingCost;
-
-  const order = await prisma.order.create({
-    data: {
-      orderNumber: generateOrderNumber(),
-      status: data.paymentMethod === "cod" ? "confirmed" : "pending",
-      customerId: (req as CustomerRequest).customerId || null,
-      customerName: data.customerName,
-      customerEmail: data.customerEmail,
-      customerPhone: data.customerPhone,
-      shippingAddress: data.shippingAddress,
-      paymentMethod: data.paymentMethod,
-      paymentStatus: data.paymentMethod === "cod" ? "pending" : "pending",
-      subtotal,
-      shippingCost,
-      discount,
-      total,
-      notes: data.notes,
-      items: {
-        create: data.items.map((item) => ({
-          productId: item.productId,
-          name: item.name,
-          size: item.size,
-          color: item.color,
-          quantity: item.quantity,
-          price: item.price,
-        })),
-      },
-    },
-    include: { items: true },
+    return { ...base, size: variant.size ?? undefined, color: variant.color ?? undefined, customSize: undefined, variantId: variant.id };
   });
 
-  fireN8nWebhook("varkaya-order", {
+  const paymentMethod = paymentMethods.find((m) => m.method === data.paymentMethod);
+  if (!paymentMethod) throw new HttpError(400, "This payment method is not available right now.");
+
+  const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+  const discount = data.promoCode ? promotionDiscount(promo, subtotal) : 0;
+
+  const shipping = data.shippingMethodId ? shippingMethods.find((m) => m.id === data.shippingMethodId) : shippingMethods[0];
+  if (data.shippingMethodId && !shipping) throw new HttpError(400, "This delivery option is not available right now.");
+  const freeShipping = shipping?.freeAbove != null && subtotal >= Number(shipping.freeAbove);
+  const shippingCost = shipping && !freeShipping ? Number(shipping.price) : 0;
+  const total = subtotal - discount + shippingCost;
+
+  if (data.expectedTotal !== undefined && Math.abs(data.expectedTotal - total) > 1) {
+    throw new HttpError(409, "The price of your order has changed. Please check the new total and place your order again.");
+  }
+
+  const customSubtotal = lines.filter((l) => l.customSize).reduce((sum, l) => sum + l.price * l.quantity, 0);
+  if (customSubtotal > 0 && data.paymentMethod === "cod") {
+    throw new HttpError(400, "Custom-sized items need a 50% advance. Please pay with JazzCash or EasyPaisa.");
+  }
+  const advanceDue = customSubtotal > 0 ? Math.min(Math.round(customSubtotal / 2), total) : null;
+
+  const stockLines = lines.flatMap((l) => (l.variantId ? [{ variantId: l.variantId, quantity: l.quantity, name: l.name }] : []));
+
+  // Stock, promo use and order succeed together or not at all.
+  const order = await prisma.$transaction(async (tx) => {
+    await takeStock(tx, stockLines);
+    if (promo) {
+      const { count } = await tx.promotion.updateMany({
+        where: { id: promo.id, active: true, ...(promo.maxUses !== null && { usedCount: { lt: promo.maxUses } }) },
+        data: { usedCount: { increment: 1 } },
+      });
+      if (count === 0) throw new HttpError(400, "This promo code has been fully redeemed");
+    }
+    if (req.customerId) {
+      await tx.cart.updateMany({ where: { customerId: req.customerId }, data: { items: [], convertedAt: new Date() } });
+    }
+    return tx.order.create({
+      data: {
+        orderNumber: generateOrderNumber(),
+        status: data.paymentMethod === "cod" ? "confirmed" : "pending",
+        customerId: req.customerId ?? null,
+        customerName: data.customerName,
+        customerEmail: data.customerEmail,
+        customerPhone: data.customerPhone ?? data.shippingAddress.phone,
+        shippingAddress: data.shippingAddress,
+        paymentMethod: data.paymentMethod,
+        subtotal, shippingCost, discount, total, advanceDue,
+        notes: data.notes,
+        items: { create: lines },
+      },
+      include: { items: true },
+    });
+  }, { timeout: 15_000 });
+
+  const amountNow = advanceDue ?? total;
+  const payment = data.paymentMethod === "cod" ? undefined : {
+    method: data.paymentMethod,
+    amount: amountNow,
+    status: "pending",
+    instructions: walletInstructions(paymentMethod, { orderNumber: order.orderNumber, amount: amountNow, balance: total - amountNow }),
+  };
+
+  res.status(201).json({ order, payment });
+
+  // The order is saved. Nothing below may affect what the shopper sees.
+  const event = {
+    orderId: order.id,
     orderNumber: order.orderNumber,
     customerId: order.customerId,
-    customerName: data.customerName,
-    customerEmail: data.customerEmail,
-    customerPhone: data.customerPhone,
-    items: data.items,
-    subtotal,
-    shippingCost,
-    discount,
-    total,
-    paymentMethod: data.paymentMethod,
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    customerPhone: order.customerPhone,
+    items: lines,
+    subtotal, shippingCost, discount, total, advanceDue,
+    paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
     status: order.status,
     shippingAddress: data.shippingAddress,
     createdAt: order.createdAt,
-  }).catch(() => {});
-
-  if (data.paymentMethod === "jazzcash" || data.paymentMethod === "easypaisa") {
-    res.status(201).json({
-      order,
-      payment: {
-        method: data.paymentMethod,
-        amount: total,
-        status: "pending",
-        instructions: data.paymentMethod === "jazzcash"
-          ? `Send Rs. ${total.toLocaleString()} to JazzCash account 03XX-XXXXXXX. Use order number ${order.orderNumber} as reference.`
-          : `Send Rs. ${total.toLocaleString()} to EasyPaisa account 03XX-XXXXXXX. Use order number ${order.orderNumber} as reference.`,
-      },
-    });
-    return;
-  }
-
-  sendOrderConfirmation(data.customerEmail, {
+  };
+  void fireN8nWebhook("varkaya-order", event);
+  // n8n allows only one active workflow per address, so the follow-up of COD orders has its own.
+  if (order.paymentMethod === "cod") void fireN8nWebhook("varkaya-order-cod", event);
+  sendOrderConfirmation(order.customerEmail, {
     orderNumber: order.orderNumber,
-    customerName: data.customerName,
-    items: data.items.map((i) => ({ name: i.name, quantity: i.quantity, price: i.price, size: i.size, color: i.color })),
+    customerName: order.customerName,
+    items: lines,
     subtotal, shippingCost, discount, total,
-    paymentMethod: data.paymentMethod,
+    paymentLabel: paymentMethod.label,
+    paymentInstructions: payment?.instructions,
     shippingAddress: data.shippingAddress,
   }).catch((err) => console.error("Failed to send order email:", err));
-
-  res.status(201).json({ order });
-  } catch (err) {
-    console.error("Checkout error:", err);
-    res.status(500).json({ error: "Failed to place order. Please try again." });
-  }
+  notifyAdmins({
+    type: "order",
+    title: `New order ${order.orderNumber}`,
+    message: `${order.customerName} · Rs. ${total.toLocaleString("en-US")} · ${paymentMethod.label} · ${data.shippingAddress.city}`,
+    data: { orderId: order.id },
+  }).catch((err) => console.error("Order notification failed:", err));
+  alertLowStock(stockLines).catch((err) => console.error("Low stock alert failed:", err));
 });
 
 checkoutRouter.get("/shipping-methods", async (_req, res) => {
-  const methods = await prisma.shippingMethod.findMany({
-    where: { enabled: true },
-    orderBy: { order: "asc" },
-  });
-  res.json(methods);
+  res.json(await prisma.shippingMethod.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }));
 });
 
-checkoutRouter.post("/validate-promo", async (req, res) => {
-  const { code, subtotal } = req.body;
-  if (!code) {
-    res.status(400).json({ error: "Code required" });
-    return;
-  }
-
-  const promo = await prisma.promotion.findUnique({ where: { code } });
-  if (!promo || !promo.active) {
-    res.status(404).json({ error: "Invalid promo code" });
-    return;
-  }
-  if (promo.expiresAt && promo.expiresAt < new Date()) {
-    res.status(400).json({ error: "Promo code expired" });
-    return;
-  }
-  if (promo.maxUses && promo.usedCount >= promo.maxUses) {
-    res.status(400).json({ error: "Promo code fully redeemed" });
-    return;
-  }
-  if (promo.minOrder && subtotal < Number(promo.minOrder)) {
-    res.status(400).json({ error: `Minimum order of Rs. ${Number(promo.minOrder).toLocaleString()} required` });
-    return;
-  }
-
-  const discount = promo.type === "percentage"
-    ? subtotal * (Number(promo.value) / 100)
-    : Number(promo.value);
-
-  res.json({ valid: true, discount, type: promo.type, value: Number(promo.value) });
+checkoutRouter.get("/payment-methods", async (_req, res) => {
+  res.json((await enabledPaymentMethods()).map(({ method, label, icon }) => ({ method, label, icon })));
 });
 
-// Customer order history (authenticated)
-checkoutRouter.get("/my-orders", customerAuthMiddleware, async (req: CustomerRequest, res) => {
-  const orders = await prisma.order.findMany({
-    where: { customerId: req.customerId },
-    orderBy: { createdAt: "desc" },
-    include: { items: { include: { product: { include: { images: { take: 1 } } } } } },
-  });
-  res.json(orders);
+const promoSchema = z.object({ code: z.string().trim().min(1).max(50), subtotal: z.number().finite().min(0).max(1_000_000_000) });
+
+checkoutRouter.post("/validate-promo", promoLimiter, async (req, res) => {
+  const parsed = promoSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, "Enter a promo code");
+  const promo = await findPromotion(parsed.data.code);
+  const discount = promotionDiscount(promo, parsed.data.subtotal);
+  res.json({ valid: true, code: promo!.code, discount, type: promo!.type, value: Number(promo!.value) });
 });
 
-// Wishlist (authenticated)
-checkoutRouter.get("/wishlist", customerAuthMiddleware, async (req: CustomerRequest, res) => {
-  const items = await prisma.wishlistItem.findMany({
-    where: { customerId: req.customerId! },
-    include: {
-      product: {
-        include: { images: { take: 1 }, variants: true, designer: { select: { name: true } } },
-      },
+const trackSchema = z.object({ orderNumber: z.string().trim().toUpperCase().min(5).max(40), email: z.string().trim().email().max(254) });
+
+// For guests. Needs both the order number and the email, and returns no address or phone.
+checkoutRouter.post("/track", promoLimiter, async (req, res) => {
+  const parsed = trackSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, "Enter your order number and email address");
+  const order = await prisma.order.findFirst({
+    where: { orderNumber: parsed.data.orderNumber, customerEmail: { equals: parsed.data.email, mode: "insensitive" } },
+    select: {
+      orderNumber: true, status: true, paymentMethod: true, paymentStatus: true, trackingNumber: true, total: true, createdAt: true,
+      items: { select: { name: true, quantity: true, size: true, color: true } },
     },
-    orderBy: { createdAt: "desc" },
   });
-  res.json(items);
+  if (!order) throw new HttpError(404, "No order matches that number and email");
+  res.json(order);
+});
+
+// ── Signed-in customers ──
+
+const firstImage = { images: { take: 1, orderBy: { order: "asc" } } } as const;
+
+checkoutRouter.get("/my-orders", customerAuthMiddleware, async (req: CustomerRequest, res) => {
+  const [orders, paymentMethods] = await Promise.all([
+    prisma.order.findMany({
+      where: { customerId: req.customerId! },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: { items: { include: { product: { include: firstImage } } } },
+    }),
+    enabledPaymentMethods(),
+  ]);
+  res.json(orders.map((order) => {
+    const method = paymentMethods.find((m) => m.method === order.paymentMethod);
+    const unpaid = order.paymentMethod !== "cod" && order.paymentStatus === "pending" && order.status === "pending";
+    const amount = Number(order.advanceDue ?? order.total);
+    return {
+      ...order,
+      // Shoppers who closed the confirmation page still need to know where to pay.
+      paymentInstructions: unpaid && method
+        ? walletInstructions(method, { orderNumber: order.orderNumber, amount, balance: Number(order.total) - amount })
+        : null,
+    };
+  }));
+});
+
+checkoutRouter.get("/wishlist", customerAuthMiddleware, async (req: CustomerRequest, res) => {
+  res.json(await prisma.wishlistItem.findMany({
+    where: { customerId: req.customerId!, product: { status: "published" } },
+    include: { product: { include: { ...firstImage, variants: true, designer: { select: { name: true } } } } },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+  }));
 });
 
 checkoutRouter.post("/wishlist/:productId", customerAuthMiddleware, async (req: CustomerRequest, res) => {
-  const existing = await prisma.wishlistItem.findUnique({
-    where: { customerId_productId: { customerId: req.customerId!, productId: req.params.productId as string } },
-  });
-  if (existing) {
-    await prisma.wishlistItem.delete({ where: { id: existing.id } });
-    res.json({ wishlisted: false });
-    return;
+  const entry = { customerId: req.customerId!, productId: req.params.productId as string };
+  const { count } = await prisma.wishlistItem.deleteMany({ where: entry });
+  if (count === 0) {
+    await prisma.wishlistItem.upsert({ where: { customerId_productId: entry }, update: {}, create: entry });
   }
-  await prisma.wishlistItem.create({
-    data: { customerId: req.customerId!, productId: req.params.productId as string },
-  });
-  res.json({ wishlisted: true });
+  res.json({ wishlisted: count === 0 });
 });
 
 checkoutRouter.get("/wishlist/check/:productId", customerAuthMiddleware, async (req: CustomerRequest, res) => {

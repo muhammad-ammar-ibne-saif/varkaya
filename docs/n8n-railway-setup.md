@@ -109,78 +109,58 @@ railway up --service n8n
 
 ## Step 6: Import Workflows
 
-After n8n is running:
+Create an API key in n8n under **Settings → n8n API**, then run this from the project folder in PowerShell:
 
-1. Open the n8n UI at the generated Railway URL
-2. Create an account (first visit only)
-3. Import the workflow templates from `n8n-workflows/`:
+```powershell
+$env:N8N_API_KEY = "your key"
+```
 
-   **Social Media Automation:**
-   - `01-social-media-auto-post.json` — Auto-post to Instagram + Facebook + WhatsApp (10am, 2pm, 7pm PKT)
-   - `02-auto-reply-comments.json` — Auto-reply comments & DMs across IG/FB/WhatsApp with intent detection (Urdu + English)
-   - `15-instagram-stories-reels.json` — Instagram & Facebook Stories automation (4x daily, context-aware content)
-   - `17-whatsapp-catalog-broadcast.json` — WhatsApp catalog & broadcast (Mon/Thu new arrivals + deals)
-   - `18-facebook-page-manager.json` — Facebook Page auto-posting (weekday vs weekend content)
-   - `19-social-engagement-tracker.json` — Daily social media engagement analytics across all platforms
+```powershell
+node n8n-workflows/import-all.mjs https://<your-n8n-service>.up.railway.app
+```
 
-   **Market Intelligence:**
-   - `03-competitor-trend-monitor.json` — Pakistan competitor & market monitor (weekly Monday 8am, 10 competitors)
-   - `16-global-trends-monitor.json` — Global fashion & e-commerce trends (weekly Wednesday 9am)
+Run it again after a change to the templates. Workflows that are switched on are left alone unless you add `--force`.
 
-   **Order Management (webhook-driven, fired by API events):**
-   - `04-order-notification.json` *(superseded by #07 and #09)*
-   - `07-order-confirmation-admin-alert.json` — Order confirmation + admin WhatsApp/Telegram alert
-   - `08-cod-verification.json` — COD order follow-up with 24h auto-flag
-   - `09-order-status-notifications.json` — Status update notifications (processing/shipped/delivered/cancelled)
-   - `14-welcome-drip-sequence.json` — New customer welcome drip (Day 0/3/7/14)
+### Ready to switch on
 
-   **Finance & Operations (schedule-driven):**
-   - `05-monthly-finance-report.json` — Auto-generate monthly finance report (1st of every month)
-   - `06-ad-spend-tracker.json` — Daily ad spend tracking from Meta + Google + TikTok → auto-logs to finance
-   - `10-payment-reminder.json` — JazzCash/EasyPaisa payment reminders every 2h with 24h auto-cancel
-   - `11-low-stock-alerts.json` — Daily 9am low stock alerts
-   - `12-daily-sales-summary.json` — Daily 10pm sales summary
-   - `13-abandoned-cart-recovery.json` — Hourly abandoned cart recovery emails
+These only talk to the Varkaya API. They need `WEBHOOK_SECRET` and `VARKAYA_API_URL` in n8n, and nothing else. Results appear under **Notifications** in the admin panel.
 
-4. In each workflow, update any credential nodes and verify the API URL points to the production API
+| Workflow | What it does |
+|---|---|
+| `05-monthly-finance-report` | Creates last month's finance report on the 1st |
+| `08-cod-verification` | Flags cash on delivery orders that nobody handled within 24 hours |
+| `10-payment-reminder` | **Cancels** JazzCash and EasyPaisa orders that are unpaid after 24 hours. The customer gets an email and the stock comes back |
+| `11-low-stock-alerts` | Lists products that are running out, every morning |
+| `12-daily-sales-summary` | Sales summary every evening |
 
-### Required Credentials
+### Not finished: these need accounts first
 
-| Credential | Used By | Setup |
+The nodes that would post, send or read something in these workflows are empty placeholders ("No Operation"). Switched on as they are, they do nothing useful. Replace each placeholder with the real node after you have the account.
+
+| Workflow | Needs |
+|---|---|
+| `01`, `15`, `18` posts and stories | Meta Graph API (a Meta app with review for publishing) |
+| `02` replies to comments and messages | Meta Graph API and WhatsApp Business API |
+| `03`, `16` competitors and trends | A data source, for example Apify |
+| `06` advertising costs | Meta Marketing API, Google Ads API, TikTok Ads API. Until then, enter the costs under Finance → Expenses |
+| `07`, `09`, `17` WhatsApp messages | WhatsApp Business API with approved message templates |
+| `13` abandoned carts | A PostgreSQL credential for the Varkaya database (read only), SMTP, and the promotion code COMEBACK10 |
+| `14` welcome emails | SMTP, and the promotion code WELCOME15 |
+| `19` engagement numbers | Meta Graph API |
+
+`04-order-notification` was replaced by `07` and is not imported. n8n allows only one active workflow for each webhook address.
+
+Customers already get emails for new orders and status changes from the API itself, and new orders already appear under Notifications. n8n is not needed for that.
+
+### Environment variables for webhooks
+
+| Service | Variable | Value |
 |---|---|---|
-| Meta Graph API (Instagram + Facebook) | #01, #02, #15, #18, #19 | Meta Business Suite → App → instagram_basic, instagram_content_publish, pages_manage_posts, pages_read_engagement |
-| WhatsApp Business API | #02, #07, #08, #09, #10, #17, #19 | Meta Business Suite → WhatsApp → Cloud API setup |
-| Telegram Bot token | #03, #07, #09, #11, #12, #16 | @BotFather → /newbot → save token + admin chat_id |
-| SMTP (already configured) | #13, #14 | Already in .env |
-| Meta Marketing API (Ads) | #06 | Meta Business Suite → Ad Account → Marketing API access |
-| Google Ads API (optional) | #06 | Google Ads → API Center → OAuth2 credentials |
-| Google Sheets API (optional) | #03, #09, #16, #19 | Google Cloud Console → enable Sheets API |
-| PostgreSQL (Varkaya DB) | #13 | Direct DB connection for cart queries |
-| Apify / BrightData (optional) | #03, #16 | For web scraping competitors and trends |
-
-### Code Changes for New Workflows
-
-The following API changes support the webhook-driven workflows:
-
-| File | Change |
-|---|---|
-| `apps/api/src/lib/n8n.ts` | New webhook helper: `fireN8nWebhook(path, payload)` |
-| `apps/api/src/routes/checkout.ts` | Fires `varkaya-order` webhook after order creation |
-| `apps/api/src/routes/orders.ts` | Fires `varkaya-order-status` webhook on status change; new `GET /pending-payments` endpoint |
-| `apps/api/src/routes/customer-auth.ts` | Fires `varkaya-customer-registered` webhook on registration |
-| `apps/api/src/routes/cart.ts` | New cart sync routes for abandoned cart tracking |
-| `packages/database/prisma/schema.prisma` | New `Cart` model |
-| `apps/web/src/lib/cart-context.tsx` | Syncs cart to server on customer login |
-
-### Environment Variable for Webhooks
-
-Add `N8N_WEBHOOK_URL` to your API service environment:
-
-| Variable | Value |
-|---|---|
-| `N8N_WEBHOOK_URL` | `http://n8n.railway.internal:5678` (Railway internal URL) |
-
-For local development, it defaults to `http://localhost:5678`.
+| API | `WEBHOOK_SECRET` | A long random text |
+| API | `N8N_WEBHOOK_URL` | `http://n8n.railway.internal:5678` |
+| n8n | `WEBHOOK_SECRET` | The same text as on the API |
+| n8n | `VARKAYA_API_URL` | `https://varkayaapi-production.up.railway.app` |
+| n8n | `N8N_BLOCK_ENV_ACCESS_IN_NODE` | `false`. n8n 2 blocks variables in workflows by default, and the workflows need the two above |
 
 ## Complete Environment Variables Reference
 

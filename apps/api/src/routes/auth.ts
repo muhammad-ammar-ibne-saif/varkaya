@@ -1,70 +1,54 @@
-import { Router } from "express";
 import { prisma } from "@varkaya/database";
-import { compare } from "bcryptjs";
+import { compare, hash } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
+import { DUMMY_HASH, JWT_SECRET } from "../lib/config";
+import { createRouter, HttpError } from "../lib/http";
+import { AuthRequest, authMiddleware, passwordStamp } from "../middleware/auth";
+import { loginLimiter } from "../middleware/rate-limit";
 
-const JWT_SECRET = process.env.JWT_SECRET || "change-me-in-production";
+export const authRouter = createRouter();
 
-export const authRouter = Router();
+const signToken = (admin: { id: string; passwordHash: string }) =>
+  jwt.sign({ id: admin.id, type: "admin", pw: passwordStamp(admin.passwordHash) }, JWT_SECRET, { expiresIn: "24h" });
 
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-});
+const loginSchema = z.object({ email: z.string().trim().email().max(254), password: z.string().min(1).max(200) });
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", loginLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid input" });
-    return;
-  }
+  if (!parsed.success) throw new HttpError(400, "Enter your email and password");
 
-  const { email, password } = parsed.data;
-  const admin = await prisma.adminUser.findUnique({ where: { email } });
-  if (!admin || !admin.active) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
+  const admin = await prisma.adminUser.findFirst({ where: { email: { equals: parsed.data.email, mode: "insensitive" } } });
+  const valid = await compare(parsed.data.password, admin?.passwordHash ?? DUMMY_HASH);
+  if (!admin || !admin.active || !valid) throw new HttpError(401, "Invalid credentials");
 
-  const valid = await compare(password, admin.passwordHash);
-  if (!valid) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-
-  await prisma.adminUser.update({
-    where: { id: admin.id },
-    data: { lastLoginAt: new Date() },
-  });
-
-  const token = jwt.sign({ id: admin.id, role: admin.role }, JWT_SECRET, { expiresIn: "24h" });
+  await prisma.adminUser.update({ where: { id: admin.id }, data: { lastLoginAt: new Date() } });
 
   res.json({
-    token,
+    token: signToken(admin),
     admin: { id: admin.id, name: admin.name, email: admin.email, role: admin.role },
   });
 });
 
-authRouter.get("/me", async (req, res) => {
-  const token = req.headers.authorization?.replace("Bearer ", "");
-  if (!token) {
-    res.status(401).json({ error: "No token" });
-    return;
-  }
+authRouter.get("/me", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await prisma.adminUser.findUniqueOrThrow({
+    where: { id: req.adminId },
+    select: { id: true, name: true, email: true, role: true },
+  }));
+});
 
-  try {
-    const payload = jwt.verify(token, JWT_SECRET) as { id: string };
-    const admin = await prisma.adminUser.findUnique({
-      where: { id: payload.id },
-      select: { id: true, name: true, email: true, role: true },
-    });
-    if (!admin) {
-      res.status(401).json({ error: "User not found" });
-      return;
-    }
-    res.json(admin);
-  } catch {
-    res.status(401).json({ error: "Invalid token" });
-  }
+const passwordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(10, "The new password must be at least 10 characters").max(72),
+});
+
+authRouter.put("/password", loginLimiter, authMiddleware, async (req: AuthRequest, res) => {
+  const parsed = passwordSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
+
+  const admin = await prisma.adminUser.findUniqueOrThrow({ where: { id: req.adminId } });
+  if (!(await compare(parsed.data.currentPassword, admin.passwordHash))) throw new HttpError(400, "Your current password is incorrect");
+  const updated = await prisma.adminUser.update({ where: { id: admin.id }, data: { passwordHash: await hash(parsed.data.newPassword, 12) } });
+  // Every other session ends. This one continues with a new token.
+  res.json({ token: signToken(updated) });
 });

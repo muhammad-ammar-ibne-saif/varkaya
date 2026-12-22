@@ -1,15 +1,25 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { HOMEPAGE_SECTIONS } from "./homepage-sections";
 
 const prisma = new PrismaClient();
 
 async function main() {
+  if (await prisma.adminUser.count()) {
+    console.log("This database is already set up. Nothing was changed. Use db:upgrade for an existing shop.");
+    return;
+  }
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword || adminPassword.length < 10) {
+    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD (at least 10 characters) for the first admin account");
+  }
+
   // ── Site Settings ──
   const settings = [
     { key: "brand_name", value: "VARKAYA" },
     { key: "tagline", value: "AI-Powered Pakistani Fashion" },
-    { key: "logo_url", value: "/images/logo.svg" },
-    { key: "favicon_url", value: "/favicon.ico" },
+    { key: "logo_url", value: "/logo.png" },
     {
       key: "colors",
       value: {
@@ -51,7 +61,7 @@ async function main() {
   const headerNav = [
     { label: "Home", href: "/", order: 0 },
     { label: "Shop", href: "/products", order: 1 },
-    { label: "AI Try-On", href: "/ai-try-on", order: 2 },
+    { label: "Try-On", href: "/products?tryon=true", order: 2 },
     { label: "Contact", href: "/contact", order: 3 },
   ];
   for (const item of headerNav) {
@@ -70,20 +80,10 @@ async function main() {
   });
 
   // ── Homepage Sections ──
-  const sections = [
-    { type: "announcement_bar", order: 0, config: {} },
-    { type: "hero_carousel", order: 1, config: { autoplay: true, interval: 5000 } },
-    { type: "brand_features", order: 2, config: { items: ["Free Shipping", "AI Try-On", "Student Designers", "Easy Returns"] } },
-    { type: "ai_tryon_banner", order: 3, config: { heading: "See It On You Before You Buy", cta: "Try Now" } },
-    { type: "trending_products", order: 4, config: { count: 4, sort: "trending" } },
-    { type: "collections_grid", order: 5, config: { columns: 5 } },
-    { type: "ai_features", order: 6, config: {} },
-    { type: "designer_spotlight", order: 7, config: { stats: { designers: "12+", products: "80+", satisfaction: "100%" } } },
-    { type: "newsletter", order: 8, config: { heading: "Stay in the Loop", subtitle: "Get updates on new collections and AI features" } },
-  ];
+  const sections = HOMEPAGE_SECTIONS;
   for (const s of sections) {
     await prisma.pageSection.create({
-      data: { ...s, pageSlug: "homepage", visible: true, config: JSON.stringify(s.config) },
+      data: { type: s.type, order: s.order, pageSlug: "homepage", visible: true, config: JSON.stringify(s.config) },
     });
   }
 
@@ -121,8 +121,6 @@ async function main() {
   // ── Categories ──
   const categories = [
     { name: "Women", slug: "women" },
-    { name: "Men", slug: "men" },
-    { name: "Unisex", slug: "unisex" },
     { name: "Accessories", slug: "accessories" },
   ];
   for (const cat of categories) {
@@ -153,7 +151,6 @@ async function main() {
 
   // ── Payment Methods ──
   const payments = [
-    { method: "card", label: "Credit/Debit Card", order: 0, enabled: true },
     { method: "jazzcash", label: "JazzCash", order: 1, enabled: true },
     { method: "easypaisa", label: "EasyPaisa", order: 2, enabled: true },
     { method: "cod", label: "Cash on Delivery", order: 3, enabled: true },
@@ -186,8 +183,8 @@ async function main() {
   });
   await prisma.faqEntry.createMany({
     data: [
-      { question: "How does the Virtual Try-On work?", answer: "Upload a full-body photo and our AI will show you exactly how any outfit looks on you using advanced body mapping technology.", order: 0, categoryId: faqCat2.id },
-      { question: "Is my photo safe and private?", answer: "Yes. Your photos are processed in real-time and never stored on our servers. We use end-to-end encryption.", order: 1, categoryId: faqCat2.id },
+      { question: "How does the Virtual Try-On work?", answer: "Upload a full-body photo on a product page and the AI creates a picture of you wearing the outfit. It gives a good impression, but the real fit can differ.", order: 0, categoryId: faqCat2.id },
+      { question: "Is my photo safe and private?", answer: "Your photo is sent securely to Replicate, the company that runs the AI model for us. Varkaya does not save it. Replicate keeps photos for a limited time under its own privacy policy.", order: 1, categoryId: faqCat2.id },
     ],
   });
 
@@ -203,10 +200,10 @@ async function main() {
   }
 
   // ── Admin User ──
-  const passwordHash = await hash("admin123", 12);
+  const passwordHash = await hash(adminPassword, 12);
   await prisma.adminUser.create({
     data: {
-      email: "admin@varkaya.com",
+      email: adminEmail,
       passwordHash,
       name: "Super Admin",
       role: "super_admin",

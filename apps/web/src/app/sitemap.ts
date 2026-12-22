@@ -1,72 +1,35 @@
 import type { MetadataRoute } from "next";
+import { fetchContent, fetchProducts, orElse } from "@/lib/api";
+import { SITE_URL } from "@/lib/format";
+import type { Category, Collection, Designer } from "@/lib/types";
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+export const revalidate = 3600;
+
+const PAGES = ["", "/products", "/collections", "/designers", "/about", "/contact", "/faqs", "/size-guide", "/shipping", "/refund", "/privacy", "/terms"];
+const MAX_PRODUCT_PAGES = 100;
+
+type Products = { products: { slug: string; updatedAt: string }[]; pages: number };
+
+async function allProducts() {
+  const load = (page: number) => orElse(fetchProducts<Products>(`?limit=100&page=${page}`), { products: [], pages: 0 });
+  const first = await load(1);
+  const list = [...first.products];
+  for (let page = 2; page <= Math.min(first.pages, MAX_PRODUCT_PAGES); page++) list.push(...(await load(page)).products);
+  return list;
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticPages: MetadataRoute.Sitemap = [
-    { url: BASE_URL, lastModified: new Date(), changeFrequency: "daily", priority: 1 },
-    { url: `${BASE_URL}/products`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/products?category=women`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/products?category=men`, lastModified: new Date(), changeFrequency: "daily", priority: 0.8 },
-    { url: `${BASE_URL}/products?category=accessories`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.7 },
-    { url: `${BASE_URL}/collections`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
-    { url: `${BASE_URL}/designers`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
-    { url: `${BASE_URL}/ai-try-on`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.7 },
-    { url: `${BASE_URL}/size-guide`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
-    { url: `${BASE_URL}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
-    { url: `${BASE_URL}/contact`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
-    { url: `${BASE_URL}/search`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.5 },
-    { url: `${BASE_URL}/faqs`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.5 },
-    { url: `${BASE_URL}/privacy`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.3 },
-    { url: `${BASE_URL}/terms`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.3 },
-    { url: `${BASE_URL}/refund`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.3 },
+  const [products, categories, collections, designers] = await Promise.all([
+    allProducts(),
+    orElse(fetchContent<Category[]>("/categories"), []),
+    orElse(fetchContent<Collection[]>("/collections"), []),
+    orElse(fetchContent<Designer[]>("/designers"), []),
+  ]);
+  return [
+    ...PAGES.map((path) => ({ url: `${SITE_URL}${path}`, priority: path === "" ? 1 : 0.6 })),
+    ...categories.filter((c) => c._count.products > 0).map((c) => ({ url: `${SITE_URL}/products?category=${c.slug}`, priority: 0.8 })),
+    ...collections.map((c) => ({ url: `${SITE_URL}/collections/${c.slug}`, priority: 0.7 })),
+    ...designers.map((d) => ({ url: `${SITE_URL}/designers/${d.slug}`, priority: 0.5 })),
+    ...products.map((p) => ({ url: `${SITE_URL}/products/${p.slug}`, lastModified: new Date(p.updatedAt), priority: 0.8 })),
   ];
-
-  function timedFetch(url: string) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    return fetch(url, { next: { revalidate: 3600 }, signal: controller.signal }).finally(() => clearTimeout(timeout));
-  }
-
-  // Fetch products
-  let productPages: MetadataRoute.Sitemap = [];
-  try {
-    const res = await timedFetch(`${API_URL}/api/products?limit=50&status=published`);
-    const data = await res.json();
-    productPages = data.products.map((p: { slug: string; updatedAt: string }) => ({
-      url: `${BASE_URL}/products/${p.slug}`,
-      lastModified: new Date(p.updatedAt),
-      changeFrequency: "weekly" as const,
-      priority: 0.8,
-    }));
-  } catch {}
-
-  // Fetch collections
-  let collectionPages: MetadataRoute.Sitemap = [];
-  try {
-    const res = await timedFetch(`${API_URL}/api/content/collections`);
-    const data = await res.json();
-    collectionPages = (data || []).map((c: { slug: string }) => ({
-      url: `${BASE_URL}/collections/${c.slug}`,
-      lastModified: new Date(),
-      changeFrequency: "weekly" as const,
-      priority: 0.7,
-    }));
-  } catch {}
-
-  // Fetch designers
-  let designerPages: MetadataRoute.Sitemap = [];
-  try {
-    const res = await timedFetch(`${API_URL}/api/content/designers`);
-    const data = await res.json();
-    designerPages = (data || []).map((d: { slug: string }) => ({
-      url: `${BASE_URL}/designers/${d.slug}`,
-      lastModified: new Date(),
-      changeFrequency: "monthly" as const,
-      priority: 0.6,
-    }));
-  } catch {}
-
-  return [...staticPages, ...productPages, ...collectionPages, ...designerPages];
 }

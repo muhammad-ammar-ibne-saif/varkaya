@@ -1,7 +1,8 @@
 import express from "express";
 import cors from "cors";
-import { contentRouter } from "./routes/content";
-import { productsRouter } from "./routes/products";
+import { prisma } from "@varkaya/database";
+import { contentRouter, publicContentRouter } from "./routes/content";
+import { productsRouter, publicProductsRouter } from "./routes/products";
 import { ordersRouter } from "./routes/orders";
 import { mediaRouter } from "./routes/media";
 import { authRouter } from "./routes/auth";
@@ -14,55 +15,93 @@ import { analyticsRouter } from "./routes/analytics";
 import { financeRouter } from "./routes/finance";
 import { cartRouter } from "./routes/cart";
 import { notificationsRouter } from "./routes/notifications";
-import { authMiddleware } from "./middleware/auth";
+import { webhooksRouter } from "./routes/webhooks";
+import { engagementRouter } from "./routes/engagement";
+import { SITE_URL } from "./lib/config";
+import { errorHandler } from "./lib/http";
+import { activityLog } from "./middleware/activity-log";
+import { authMiddleware, writeRoles } from "./middleware/auth";
+import { webhookAuthMiddleware } from "./middleware/webhook-auth";
+import { apiLimiter, webhookLimiter } from "./middleware/rate-limit";
 
 const app = express();
 
-const allowedOrigins = [
-  ...new Set([
-    process.env.ADMIN_URL || "http://localhost:3001",
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
-    "http://localhost:3000",
-    "http://localhost:3001",
-  ].map((u) => u.replace(/\/+$/, "")))
-];
-app.use(cors({ origin: allowedOrigins, credentials: true }));
-app.use(express.json({ limit: "10mb" }));
-app.use("/uploads", express.static("uploads"));
+// Railway and Vercel put one proxy in front of the app. Without this every visitor
+// appears to have the proxy's address and they all share one rate limit.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
 
-// Public routes (frontend fetches these)
-app.use("/api/content", contentRouter);
-app.use("/api/products", productsRouter);
+// ─── Security headers ────────────────────────────────────────
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  next();
+});
 
-// Auth routes
-app.use("/api/auth", authRouter);
+// ─── CORS ────────────────────────────────────────────────────
+const origins = new Set([SITE_URL, (process.env.ADMIN_URL || "http://localhost:3001").replace(/\/+$/, "")]);
+// The shop answers on both varkaya.com and www.varkaya.com
+for (const origin of [...origins]) {
+  const url = new URL(origin);
+  if (url.hostname.startsWith("www.")) origins.add(`${url.protocol}//${url.host.slice(4)}`);
+  else if (url.hostname.split(".").length === 2) origins.add(`${url.protocol}//www.${url.host}`);
+}
+if (process.env.NODE_ENV !== "production") {
+  origins.add("http://localhost:3000").add("http://localhost:3001");
+}
+app.use(cors({ origin: [...origins], maxAge: 86400 }));
+// PostgreSQL cannot store null characters, and no honest request contains one.
+app.use((req, res, next) => {
+  if (/%00/.test(req.url)) res.status(400).json({ error: "Malformed request" });
+  else next();
+});
+app.use(express.json({ limit: "2mb", reviver: (_key, value) => (typeof value === "string" ? value.replaceAll("\0", "") : value) }));
+app.use("/uploads", express.static("uploads", { dotfiles: "deny" }));
+
+// ─── Health ──────────────────────────────────────────────────
+app.get("/api/health", async (_req, res) => {
+  const database = await prisma.$queryRaw`SELECT 1`.then(() => true, () => false);
+  res.status(database ? 200 : 503).json({ status: database ? "ok" : "database unavailable", timestamp: new Date().toISOString() });
+});
+
+app.use("/api/", apiLimiter);
+
+// ─── Storefront ──────────────────────────────────────────────
+app.use("/api/content", publicContentRouter);
+app.use("/api/products", publicProductsRouter);
 app.use("/api/customer", customerAuthRouter);
-
-// Checkout & customer routes (public + authenticated)
 app.use("/api/checkout", checkoutRouter);
 app.use("/api/cart", cartRouter);
-
-// AI routes (public)
 app.use("/api/ai", aiRouter);
+app.use("/api/engagement", engagementRouter);
 
-// Protected admin routes
-app.use("/api/admin/settings", authMiddleware, settingsRouter);
-app.use("/api/admin/content", authMiddleware, contentRouter);
-app.use("/api/admin/products", authMiddleware, productsRouter);
-app.use("/api/admin/orders", authMiddleware, ordersRouter);
-app.use("/api/admin/media", authMiddleware, mediaRouter);
-app.use("/api/admin/inventory", authMiddleware, inventoryRouter);
-app.use("/api/admin/analytics", authMiddleware, analyticsRouter);
-app.use("/api/admin/finance", authMiddleware, financeRouter);
+// ─── Admin panel ─────────────────────────────────────────────
+app.use("/api/auth", authRouter);
 
-app.use("/api/admin/notifications", authMiddleware, notificationsRouter);
+const staff = writeRoles("super_admin", "admin", "editor");
+const managers = writeRoles("super_admin", "admin");
+const admin = express.Router();
+admin.use(authMiddleware);
+admin.use("/settings", managers, activityLog("settings"), settingsRouter);
+admin.use("/content", staff, activityLog("content"), contentRouter);
+admin.use("/products", staff, activityLog("product"), productsRouter);
+admin.use("/orders", staff, activityLog("order"), ordersRouter);
+admin.use("/media", staff, activityLog("media"), mediaRouter);
+admin.use("/inventory", staff, activityLog("inventory"), inventoryRouter);
+admin.use("/analytics", analyticsRouter);
+admin.use("/finance", managers, activityLog("finance"), financeRouter);
+admin.use("/notifications", notificationsRouter);
+app.use("/api/admin", admin);
 
-// n8n webhooks (no JWT, used by automation)
-app.use("/api/webhook/finance", financeRouter);
-app.use("/api/webhook/notifications", notificationsRouter);
+// ─── n8n automations ─────────────────────────────────────────
+app.use("/api/webhook", webhookLimiter, webhookAuthMiddleware, webhooksRouter);
 
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found" });
 });
+app.use(errorHandler);
 
 export default app;

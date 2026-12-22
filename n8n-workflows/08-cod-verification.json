@@ -4,7 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "varkaya-order",
+        "path": "varkaya-order-cod",
         "options": {}
       },
       "name": "Order Webhook",
@@ -14,73 +14,22 @@
         250,
         300
       ],
-      "notes": "Same webhook as workflow #7. Filters to COD orders only."
+      "notes": "The API calls this for cash on delivery orders only.",
+      "id": "67a05c9b-5dec-4c39-8aa4-161f808c701a",
+      "webhookId": "614ea13d-e7d9-4984-8cf6-79509b23519d"
     },
     {
       "parameters": {
-        "conditions": {
-          "string": [
-            {
-              "value1": "={{ $json.paymentMethod }}",
-              "value2": "cod",
-              "operation": "equals"
-            }
-          ]
-        }
+        "jsCode": "// Anyone can find a webhook address, so only calls that carry the shop's secret are accepted.\nif ($input.first().json.headers['x-webhook-secret'] !== $env.WEBHOOK_SECRET) throw new Error('Wrong or missing x-webhook-secret');\nreturn [{ json: $input.first().json.body }];"
       },
-      "name": "Is COD?",
-      "type": "n8n-nodes-base.if",
+      "name": "Check Secret",
+      "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        450,
+        470,
         300
-      ]
-    },
-    {
-      "parameters": {
-        "amount": 1,
-        "unit": "hours"
-      },
-      "name": "Wait 1 Hour",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "position": [
-        650,
-        250
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "name": "verifyMessage",
-              "value": "={{\"Assalam o Alaikum \" + $json.customerName + \", confirming your COD order #\" + $json.orderNumber + \" for Rs. \" + $json.total + \". Reply YES to confirm or CANCEL to cancel.\"}}",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "name": "Format Verification",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        850,
-        250
-      ]
-    },
-    {
-      "parameters": {
-        "note": "Send verification message to customer via WhatsApp"
-      },
-      "name": "WhatsApp Verify",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        1050,
-        250
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"alert\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "id": "35aac3d9-75fc-4d00-8c06-9f14c1ccc0d6"
     },
     {
       "parameters": {
@@ -91,60 +40,81 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1250,
-        250
-      ]
+        690,
+        300
+      ],
+      "id": "8ed06f9f-8c0d-4411-8209-d6a6ef4428bb",
+      "webhookId": "8fcd18dd-ff1b-4dd9-8e3a-1e42bb2bf97c"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/orders/\" + $json.orderId + \"/status\"}}",
         "method": "PUT",
-        "body": {
-          "status": "needs_verification"
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/orders/\" + $json.orderId + \"/status\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: \"needs_verification\" }) }}",
         "options": {}
       },
-      "name": "Flag Unconfirmed",
+      "name": "Flag If Still Unhandled",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1450,
-        250
+        910,
+        300
       ],
-      "notes": "Flags order as needs_verification if no response after 24h"
+      "onError": "continueErrorOutput",
+      "notes": "The API refuses (409) when someone has already handled the order. That is normal and ends the workflow.",
+      "id": "963020e2-7cb4-412f-8d6d-f3adbd7e6935"
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
+        "jsCode": "const rs = (n) => 'Rs. ' + Math.round(Number(n)).toLocaleString('en-US');\nconst o = $input.first().json;\nreturn [{ json: { title: `Please confirm order ${o.orderNumber}`, message: `${o.customerName} ordered ${rs(o.total)} with cash on delivery a day ago and nobody has handled it yet. Phone: ${o.customerPhone || 'not given'}` } }];"
+      },
+      "name": "Write Notice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1130,
+        300
+      ],
+      "id": "a9f2b7eb-76bd-47c9-8fe1-aaa4f43abaaf"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/notifications/webhook\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
             {
-              "name": "adminNotice",
-              "value": "={{\"⚠️ COD order #\" + $json.orderNumber + \" from \" + $json.customerName + \" (Rs. \" + $json.total + \") unconfirmed after 24h. Needs manual verification.\"}}",
-              "type": "string"
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
             }
           ]
-        }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: \"alert\", title: $json.title, message: $json.message }) }}",
+        "options": {}
       },
-      "name": "Format Admin Notice",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "name": "Notify Admin Panel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        1650,
-        250
-      ]
-    },
-    {
-      "parameters": {
-        "note": "Notify admin about unconfirmed COD order"
-      },
-      "name": "Admin Alert",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        1850,
-        250
+        1350,
+        300
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
+      "notes": "Appears under Notifications in the admin panel and as a push message.",
+      "id": "91d16560-5de5-4ceb-8306-df7d785a84df"
     }
   ],
   "connections": {
@@ -152,48 +122,14 @@
       "main": [
         [
           {
-            "node": "Is COD?",
+            "node": "Check Secret",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Is COD?": {
-      "main": [
-        [
-          {
-            "node": "Wait 1 Hour",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        []
-      ]
-    },
-    "Wait 1 Hour": {
-      "main": [
-        [
-          {
-            "node": "Format Verification",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Format Verification": {
-      "main": [
-        [
-          {
-            "node": "WhatsApp Verify",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "WhatsApp Verify": {
+    "Check Secret": {
       "main": [
         [
           {
@@ -208,34 +144,38 @@
       "main": [
         [
           {
-            "node": "Flag Unconfirmed",
+            "node": "Flag If Still Unhandled",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Flag Unconfirmed": {
+    "Flag If Still Unhandled": {
       "main": [
         [
           {
-            "node": "Format Admin Notice",
+            "node": "Write Notice",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Format Admin Notice": {
+    "Write Notice": {
       "main": [
         [
           {
-            "node": "Admin Alert",
+            "node": "Notify Admin Panel",
             "type": "main",
             "index": 0
           }
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

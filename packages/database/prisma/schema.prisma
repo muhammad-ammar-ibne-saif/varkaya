@@ -160,6 +160,8 @@ model Designer {
   university String?
   imageUrl   String?
   portfolio  Json?
+  graduationYear Int?
+  specialties    String?
   products   Product[]
 
   @@map("designers")
@@ -196,6 +198,8 @@ model Product {
   @@index([status])
   @@index([categoryId])
   @@index([designerId])
+  @@index([createdAt])
+  @@index([status, createdAt])
   @@map("products")
 }
 
@@ -251,6 +255,8 @@ model Order {
   shippingCost    Decimal  @default(0)
   discount        Decimal  @default(0)
   total           Decimal
+  advanceDue      Decimal? // part to pay up front when the order has custom-sized items
+  trackingNumber  String?
   notes           String?
   items           OrderItem[]
 
@@ -262,6 +268,10 @@ model Order {
   @@index([status])
   @@index([customerEmail])
   @@index([customerId])
+  @@index([paymentMethod])
+  @@index([paymentStatus])
+  @@index([createdAt])
+  @@index([paymentMethod, paymentStatus])
   @@map("orders")
 }
 
@@ -269,9 +279,11 @@ model OrderItem {
   id        String  @id @default(cuid())
   orderId   String
   productId String
+  variantId  String? // set when the line took stock, so a cancellation can return it
   name      String
   size      String?
   color     String?
+  customSize String?
   quantity  Int
   price     Decimal
 
@@ -279,6 +291,7 @@ model OrderItem {
   product Product @relation(fields: [productId], references: [id])
 
   @@index([orderId])
+  @@index([productId])
   @@map("order_items")
 }
 
@@ -363,6 +376,7 @@ model Customer {
   wishlist WishlistItem[]
   cart     Cart?
 
+  @@index([createdAt])
   @@map("customers")
 }
 
@@ -378,6 +392,14 @@ model WishlistItem {
   @@unique([customerId, productId])
   @@index([customerId])
   @@map("wishlist_items")
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  @@map("newsletter_subscribers")
 }
 
 model AdminUser {
@@ -446,6 +468,7 @@ model Expense {
 
   @@index([category])
   @@index([date])
+  @@index([category, date])
   @@index([periodMonth, periodYear])
   @@map("expenses")
 }
@@ -481,6 +504,7 @@ model Notification {
   @@index([type])
   @@index([read])
   @@index([createdAt])
+  @@index([read, createdAt])
   @@map("notifications")
 }
 

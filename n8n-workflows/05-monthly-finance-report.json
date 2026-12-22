@@ -19,82 +19,96 @@
         250,
         300
       ],
-      "notes": "Runs at 1:00 AM PKT on the 1st of every month. Generates last month's report."
+      "id": "d535450a-6a75-43ec-8de4-0d32b76bfaae"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/webhook/finance/reports/auto-generate\"}}",
         "method": "POST",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/finance/reports/auto-generate\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
+        },
         "options": {}
       },
       "name": "Generate Report",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        450,
+        470,
         300
       ],
-      "notes": "Calls the auto-generate endpoint which creates/updates the previous month's finance report with revenue, expenses, ad spend, profit, and breakdown."
+      "id": "a05f5353-b41a-4712-8698-6e4c7fffb0e3"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/admin/finance/breakthrough?months=3\"}}",
+        "method": "GET",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/finance/breakthrough?months=12\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
+            }
+          ]
+        },
         "options": {}
       },
       "name": "Get Breakthrough Data",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        450,
-        500
+        690,
+        300
       ],
-      "notes": "Fetches breakthrough analysis for the monthly summary."
+      "id": "eec2aeaf-92d6-4081-813f-d182208e8985"
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
+        "jsCode": "const rs = (n) => 'Rs. ' + Math.round(Number(n)).toLocaleString('en-US');\nconst report = $('Generate Report').first().json.report;\nconst all = $input.first().json;\nconst profit = Number(report.profit);\nreturn [{ json: {\n  title: `Finance report for ${report.month}/${report.year}`,\n  message: [\n    `Sales: ${rs(report.totalRevenue)} from ${report.totalOrders} orders`,\n    `Expenses: ${rs(report.totalExpense)}, of which advertising ${rs(report.adSpend)}`,\n    `${profit < 0 ? 'Loss' : 'Profit'}: ${rs(Math.abs(profit))}`,\n    all.breakEven.reached ? 'All expenses so far are paid back.' : `Still needed to pay back all expenses: ${rs(-all.cumulative.profit)}`,\n  ].join('\\n'),\n} }];"
+      },
+      "name": "Write Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        910,
+        300
+      ],
+      "id": "11abff0b-a2ac-417e-8bb5-58b523e0591a"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.VARKAYA_API_URL + \"/api/webhook/notifications/webhook\" }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
             {
-              "name": "monthlySummary",
-              "value": "={{\"📊 MONTHLY FINANCE REPORT\\n\" + $json.report.month + '/' + $json.report.year + \"\\n\\n\" + \"💰 Revenue: Rs. \" + Number($json.report.totalRevenue).toLocaleString() + \"\\n\" + \"💸 Expenses: Rs. \" + Number($json.report.totalExpense).toLocaleString() + \"\\n\" + \"📢 Ad Spend: Rs. \" + Number($json.report.adSpend).toLocaleString() + \"\\n\" + \"📦 Orders: \" + $json.report.totalOrders + \"\\n\" + \"\\n\" + ($json.report.profit >= 0 ? '✅' : '❌') + \" Profit: Rs. \" + Number($json.report.profit).toLocaleString() + \"\\n\" + \"📈 Margin: \" + ($json.report.totalRevenue > 0 ? (Number($json.report.profit) / Number($json.report.totalRevenue) * 100).toFixed(1) : 0) + \"%\" + \"\\n\\n\" + $json.message}}",
-              "type": "string"
+              "name": "x-webhook-secret",
+              "value": "={{ $env.WEBHOOK_SECRET }}"
             }
           ]
-        }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: \"finance\", title: $json.title, message: $json.message }) }}",
+        "options": {}
       },
-      "name": "Format Summary",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "name": "Notify Admin Panel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        700,
+        1130,
         300
-      ]
-    },
-    {
-      "parameters": {
-        "note": "Send monthly report via WhatsApp/Telegram + Email"
-      },
-      "name": "Send Report",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        950,
-        200
       ],
-      "notes": "Replace with HTTP Request node:\nPOST {{$env.VARKAYA_API_URL}}/api/webhook/notifications/webhook\nBody: {\n  \"type\": \"finance\",\n  \"title\": \"{{notification title from previous node}}\",\n  \"message\": \"{{formatted message from previous node}}\"\n}\n\nThis creates a notification in the admin panel (CMS).\nAlso add an SMTP Email node to send the same content to admin email.\n\nNo Telegram needed — all alerts go to:\n1. Admin Panel → Notifications page (auto-refreshes every 30s)\n2. Admin email via SMTP (already configured)"
-    },
-    {
-      "parameters": {
-        "note": "Archive report to Google Sheets"
-      },
-      "name": "Archive to Sheets",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        950,
-        400
-      ],
-      "notes": "Replace with Google Sheets node:\nAppend row: month, year, revenue, expenses, ad_spend, profit, margin, orders\nThis creates a historical record for year-over-year analysis."
+      "notes": "Appears under Notifications in the admin panel and as a push message.",
+      "id": "3f66b215-adea-40d6-816c-81702990ecef"
     }
   ],
   "connections": {
@@ -105,11 +119,6 @@
             "node": "Generate Report",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "Get Breakthrough Data",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -118,28 +127,38 @@
       "main": [
         [
           {
-            "node": "Format Summary",
+            "node": "Get Breakthrough Data",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Format Summary": {
+    "Get Breakthrough Data": {
       "main": [
         [
           {
-            "node": "Send Report",
+            "node": "Write Summary",
             "type": "main",
             "index": 0
-          },
+          }
+        ]
+      ]
+    },
+    "Write Summary": {
+      "main": [
+        [
           {
-            "node": "Archive to Sheets",
+            "node": "Notify Admin Panel",
             "type": "main",
             "index": 0
           }
         ]
       ]
     }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

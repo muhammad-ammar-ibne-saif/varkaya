@@ -2,27 +2,50 @@
   "name": "Varkaya - New Customer Welcome Drip",
   "nodes": [
     {
-      "parameters": { "httpMethod": "POST", "path": "varkaya-customer-registered", "options": {} },
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "varkaya-customer-registered",
+        "options": {}
+      },
       "name": "Registration Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [250, 300],
-      "notes": "Triggered by customer-auth.ts on new registration.\nReceives: customerId, name, email, phone, registeredAt"
+      "position": [
+        250,
+        300
+      ],
+      "notes": "Triggered by customer-auth.ts on new registration.\nReceives: customerId, name, email, phone, registeredAt",
+      "id": "7adca25f-dde0-4315-8b03-af094ad223ad",
+      "webhookId": "18bcbcd4-e282-4d6d-87ff-e8798c0624dc"
     },
     {
-      "parameters": { "note": "Day 0: Welcome WhatsApp alongside existing welcome email" },
+      "parameters": {
+        "note": "Day 0: Welcome WhatsApp alongside existing welcome email"
+      },
       "name": "WhatsApp Welcome",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [450, 200],
-      "notes": "Replace with WhatsApp node: \"Welcome to Varkaya, \" + $json.name + \"! Explore our latest collection at varkaya.com\""
+      "position": [
+        450,
+        200
+      ],
+      "notes": "Replace with WhatsApp node: \"Welcome to Varkaya, \" + $json.name + \"! Explore our latest collection at varkaya.com\"",
+      "id": "75f63179-c495-4d85-8937-fc575ca3b1fe"
     },
     {
-      "parameters": { "amount": 3, "unit": "days" },
+      "parameters": {
+        "amount": 3,
+        "unit": "days"
+      },
       "name": "Wait 3 Days",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [450, 400]
+      "position": [
+        450,
+        400
+      ],
+      "id": "517c8cc1-5fe7-4af1-8809-a36e5d2f1116",
+      "webhookId": "9afd4c21-a578-4a5d-8754-f403f0ac7e91"
     },
     {
       "parameters": {
@@ -35,7 +58,12 @@
             },
             {
               "name": "emailBody",
-              "value": "={{\"Assalam o Alaikum \" + $json.name + \"!\\n\\nSave your shipping address so checkout is instant next time.\\n\\nComplete your profile: https://varkaya.com/account\"}}",
+              "value": "={{\"Assalam o Alaikum \" + $('Check Secret').first().json.name + \"!\\n\\nSave your shipping address so checkout is instant next time.\\n\\nComplete your profile: https://varkaya.com/account\"}}",
+              "type": "string"
+            },
+            {
+              "name": "to",
+              "value": "={{ $('Check Secret').first().json.email }}",
               "type": "string"
             }
           ]
@@ -44,33 +72,55 @@
       "name": "Day 3 Email",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [650, 400]
-    },
-    {
-      "parameters": { "note": "Send Day 3 email via SMTP" },
-      "name": "Send Day 3",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [850, 400],
-      "notes": "Replace with SMTP email node."
-    },
-    {
-      "parameters": { "amount": 4, "unit": "days" },
-      "name": "Wait 4 More Days",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "position": [1050, 400]
+      "position": [
+        650,
+        400
+      ],
+      "id": "3d8005ee-7549-4ccd-8a18-b1306d800c04"
     },
     {
       "parameters": {
-        "url": "={{$env.VARKAYA_API_URL + \"/api/products?limit=5&sort=trending\"}}",
+        "note": "Send Day 3 email via SMTP"
+      },
+      "name": "Send Day 3",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        850,
+        400
+      ],
+      "notes": "Replace with SMTP email node.",
+      "id": "566984bd-0443-4e34-8c21-8c5ca3ae3097"
+    },
+    {
+      "parameters": {
+        "amount": 4,
+        "unit": "days"
+      },
+      "name": "Wait 4 More Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1050,
+        400
+      ],
+      "id": "6de154cc-0dae-4d65-8cf5-34024818f0d6",
+      "webhookId": "48c0c42f-9c2e-4376-8053-330abfd845f7"
+    },
+    {
+      "parameters": {
+        "url": "={{$env.VARKAYA_API_URL + \"/api/products?limit=5&sort=popular\"}}",
         "options": {}
       },
       "name": "Get Trending Products",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1250, 400],
-      "notes": "Fetches top 5 trending products to include in the email."
+      "position": [
+        1250,
+        400
+      ],
+      "notes": "Fetches top 5 trending products to include in the email.",
+      "id": "73ed93f9-1b0c-4df7-8b8d-85ba9f0d5cab"
     },
     {
       "parameters": {
@@ -83,7 +133,12 @@
             },
             {
               "name": "emailBody",
-              "value": "={{\"Assalam o Alaikum \" + $json.name + \"!\\n\\nCheck out what's trending this week at Varkaya.\\n\\nShop now: https://varkaya.com\"}}",
+              "value": "={{\"Assalam o Alaikum \" + $('Check Secret').first().json.name + \"!\\n\\nCheck out what's trending this week at Varkaya.\\n\\nShop now: https://varkaya.com\"}}",
+              "type": "string"
+            },
+            {
+              "name": "to",
+              "value": "={{ $('Check Secret').first().json.email }}",
               "type": "string"
             }
           ]
@@ -92,22 +147,40 @@
       "name": "Day 7 Email",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [1450, 400]
+      "position": [
+        1450,
+        400
+      ],
+      "id": "9b37e6d7-58d6-424e-8eee-6629afac0f95"
     },
     {
-      "parameters": { "note": "Send Day 7 email via SMTP" },
+      "parameters": {
+        "note": "Send Day 7 email via SMTP"
+      },
       "name": "Send Day 7",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1650, 400],
-      "notes": "Replace with SMTP email node."
+      "position": [
+        1650,
+        400
+      ],
+      "notes": "Replace with SMTP email node.",
+      "id": "974b8fe7-f07f-45b8-8247-47364a6e6e35"
     },
     {
-      "parameters": { "amount": 7, "unit": "days" },
+      "parameters": {
+        "amount": 7,
+        "unit": "days"
+      },
       "name": "Wait 7 More Days",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [1850, 400]
+      "position": [
+        1850,
+        400
+      ],
+      "id": "ca2baf8f-eda6-4617-80fb-fa0cd2e3135e",
+      "webhookId": "2add913e-94bc-496b-87b9-07f1d0768795"
     },
     {
       "parameters": {
@@ -120,7 +193,12 @@
             },
             {
               "name": "emailBody",
-              "value": "={{\"Assalam o Alaikum \" + $json.name + \"!\\n\\nAs a welcome gift, enjoy 15% off your first order! Use code WELCOME15 at checkout.\\n\\nShop now: https://varkaya.com\"}}",
+              "value": "={{\"Assalam o Alaikum \" + $('Check Secret').first().json.name + \"!\\n\\nAs a welcome gift, enjoy 15% off your first order! Use code WELCOME15 at checkout.\\n\\nShop now: https://varkaya.com\"}}",
+              "type": "string"
+            },
+            {
+              "name": "to",
+              "value": "={{ $('Check Secret').first().json.email }}",
               "type": "string"
             }
           ]
@@ -129,34 +207,171 @@
       "name": "Day 14 Email",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [2050, 400]
+      "position": [
+        2050,
+        400
+      ],
+      "notes": "Create the code WELCOME15 under Promotions in the admin panel before you activate this workflow.",
+      "id": "942ce3c3-b1ce-414e-8aeb-38ed7100cdd1"
     },
     {
-      "parameters": { "note": "Send Day 14 email via SMTP" },
+      "parameters": {
+        "note": "Send Day 14 email via SMTP"
+      },
       "name": "Send Day 14",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [2250, 400],
-      "notes": "Replace with SMTP email node."
+      "position": [
+        2250,
+        400
+      ],
+      "notes": "Replace with SMTP email node.",
+      "id": "2e398efa-e5aa-4f5d-8105-d05d4dfd0c69"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Anyone can find a webhook address, so only calls that carry the shop's secret are accepted.\nif ($input.first().json.headers['x-webhook-secret'] !== $env.WEBHOOK_SECRET) throw new Error('Wrong or missing x-webhook-secret');\nreturn [{ json: $input.first().json.body }];"
+      },
+      "name": "Check Secret",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        430
+      ],
+      "id": "3e1ae80b-9309-44ce-819e-602ff606cfbf"
     }
   ],
   "connections": {
     "Registration Webhook": {
       "main": [
         [
-          { "node": "WhatsApp Welcome", "type": "main", "index": 0 },
-          { "node": "Wait 3 Days", "type": "main", "index": 0 }
+          {
+            "node": "Check Secret",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
-    "Wait 3 Days": { "main": [[{ "node": "Day 3 Email", "type": "main", "index": 0 }]] },
-    "Day 3 Email": { "main": [[{ "node": "Send Day 3", "type": "main", "index": 0 }]] },
-    "Send Day 3": { "main": [[{ "node": "Wait 4 More Days", "type": "main", "index": 0 }]] },
-    "Wait 4 More Days": { "main": [[{ "node": "Get Trending Products", "type": "main", "index": 0 }]] },
-    "Get Trending Products": { "main": [[{ "node": "Day 7 Email", "type": "main", "index": 0 }]] },
-    "Day 7 Email": { "main": [[{ "node": "Send Day 7", "type": "main", "index": 0 }]] },
-    "Send Day 7": { "main": [[{ "node": "Wait 7 More Days", "type": "main", "index": 0 }]] },
-    "Wait 7 More Days": { "main": [[{ "node": "Day 14 Email", "type": "main", "index": 0 }]] },
-    "Day 14 Email": { "main": [[{ "node": "Send Day 14", "type": "main", "index": 0 }]] }
+    "Wait 3 Days": {
+      "main": [
+        [
+          {
+            "node": "Day 3 Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Day 3 Email": {
+      "main": [
+        [
+          {
+            "node": "Send Day 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Day 3": {
+      "main": [
+        [
+          {
+            "node": "Wait 4 More Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 4 More Days": {
+      "main": [
+        [
+          {
+            "node": "Get Trending Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Trending Products": {
+      "main": [
+        [
+          {
+            "node": "Day 7 Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Day 7 Email": {
+      "main": [
+        [
+          {
+            "node": "Send Day 7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Day 7": {
+      "main": [
+        [
+          {
+            "node": "Wait 7 More Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 7 More Days": {
+      "main": [
+        [
+          {
+            "node": "Day 14 Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Day 14 Email": {
+      "main": [
+        [
+          {
+            "node": "Send Day 14",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Secret": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Welcome",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait 3 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
   }
 }

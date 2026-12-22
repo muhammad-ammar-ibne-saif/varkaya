@@ -1,117 +1,69 @@
 "use client";
 
+import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAction } from "@/components/toast";
+import { Button, buttonClass, Card, Input, Load, Page, Tabs, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
-import { Save, FileText } from "lucide-react";
+import { formatDateTime, storeUrl } from "@/lib/format";
+import { Loaded, useLoad } from "@/lib/use-load";
 
-interface PolicyPage {
-  slug: string;
-  title: string;
-  content: string;
-  version: number;
-  lastUpdated: string | null;
-}
+interface PageText { slug: string; title: string; content: string; lastUpdated: string | null }
 
-const policyPages = [
-  { slug: "privacy", title: "Privacy Policy" },
-  { slug: "terms", title: "Terms & Conditions" },
-  { slug: "refund", title: "Refund & Exchange Policy" },
-  { slug: "shipping", title: "Shipping Policy" },
-];
+const PAGES = [{ value: "about", label: "About us" }, { value: "shipping", label: "Shipping" }, { value: "refund", label: "Returns and refunds" }, { value: "privacy", label: "Privacy" }, { value: "terms", label: "Terms" }];
+const UNSAVED = "You have changes that are not saved. Leave them behind?";
 
-export default function PolicyPagesPage() {
-  const [activePage, setActivePage] = useState("privacy");
-  const [page, setPage] = useState<PolicyPage | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+export default function PagesPage() {
+  const [slug, setSlug] = useState("about");
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    setPage(null);
-    api<PolicyPage>(`/api/content/pages/${activePage}`).then(setPage).catch(() => {
-      setPage({
-        slug: activePage,
-        title: policyPages.find((p) => p.slug === activePage)?.title || activePage,
-        content: "",
-        version: 0,
-        lastUpdated: null,
-      });
-    });
-  }, [activePage]);
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
-  async function handleSave() {
-    if (!page) return;
-    setSaving(true);
-    await api(`/api/admin/content/pages/${page.slug}`, {
-      method: "PUT",
-      body: JSON.stringify({ title: page.title, content: page.content }),
-    });
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  return (
+    <Page title="Pages" subtitle="The text of the information pages in the shop.">
+      <Tabs value={slug} options={PAGES} onChange={(next) => { if (next !== slug && (!dirty || confirm(UNSAVED))) { setSlug(next); setDirty(false); } }} />
+      <PageLoader key={slug} slug={slug} onDirty={setDirty} />
+    </Page>
+  );
+}
+
+function PageLoader({ slug, onDirty }: { slug: string; onDirty: (dirty: boolean) => void }) {
+  const state = useLoad<PageText>(`/api/admin/content/pages/${slug}`);
+  return <Load state={state}>{(page) => <Editor page={page} state={state} onDirty={onDirty} />}</Load>;
+}
+
+function Editor({ page, state, onDirty }: { page: PageText; state: Loaded<PageText>; onDirty: (dirty: boolean) => void }) {
+  const { busy, run } = useAction();
+  const [title, setTitle] = useState(page.title);
+  const [content, setContent] = useState(page.content);
+  const changed = title !== page.title || content !== page.content;
+  useEffect(() => onDirty(changed), [changed, onDirty]);
+
+  async function save() {
+    await run(async () => state.setData(await api<PageText>(`/api/admin/content/pages/${page.slug}`, { method: "PUT", body: { title: title.trim(), content } })), "Page saved");
   }
 
   return (
-    <div className="p-8 max-w-4xl">
-      <div className="mb-8">
-        <h1 className="font-heading text-3xl font-light text-varkaya-dark">Policy Pages</h1>
-        <p className="text-sm text-gray-500 mt-1">Manage legal and policy pages displayed on the storefront.</p>
-      </div>
-
-      <div className="flex gap-1 mb-6">
-        {policyPages.map((pp) => (
-          <button
-            key={pp.slug}
-            onClick={() => setActivePage(pp.slug)}
-            className={`px-4 py-2 text-xs rounded flex items-center gap-2 ${
-              activePage === pp.slug
-                ? "bg-varkaya-primary text-white"
-                : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
-            }`}
-          >
-            <FileText size={12} /> {pp.title}
-          </button>
-        ))}
-      </div>
-
-      {page ? (
-        <div className="bg-white rounded-lg border border-gray-100 p-6 space-y-4">
-          <div>
-            <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Page Title</label>
-            <input
-              type="text"
-              value={page.title}
-              onChange={(e) => setPage({ ...page, title: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-medium text-gray-400 uppercase tracking-wider mb-1">Content</label>
-            <textarea
-              value={page.content}
-              onChange={(e) => setPage({ ...page, content: e.target.value })}
-              rows={20}
-              className="w-full px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-varkaya-primary resize-none font-mono leading-relaxed"
-              placeholder="Enter policy page content here. HTML is supported."
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="text-xs text-gray-400">
-              {page.lastUpdated
-                ? `Last updated: ${new Date(page.lastUpdated).toLocaleDateString()} (v${page.version})`
-                : "Not yet published"}
-            </div>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-4 py-2 bg-varkaya-primary text-white text-sm rounded flex items-center gap-2 hover:opacity-90 disabled:opacity-50"
-            >
-              <Save size={14} /> {saving ? "Saving..." : saved ? "Saved!" : "Save Page"}
-            </button>
-          </div>
+    <Card>
+      <div className="space-y-4">
+        <Input label="Title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Textarea label="Text" rows={22} maxLength={100_000} className="font-mono leading-relaxed" value={content} onChange={(e) => setContent(e.target.value)} />
+        <div className="text-xs text-gray-600 bg-gray-50 rounded p-3 space-y-1">
+          <p>Leave an empty line between paragraphs.</p>
+          <p><code>## Heading</code> makes a heading, <code>- item</code> a list and <code>1. item</code> a numbered list.</p>
+          <p><code>**bold**</code> makes text bold, and <code>[contact page](/contact)</code> makes a link.</p>
         </div>
-      ) : (
-        <div className="text-center py-12 text-gray-400 text-sm">Loading...</div>
-      )}
-    </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={busy || !changed || !title.trim() || !content.trim()} onClick={save}>{busy ? "Saving…" : "Save page"}</Button>
+          <a href={storeUrl(`/${page.slug}`)} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary")}><ExternalLink size={14} />See the page</a>
+          <span className="text-xs text-gray-600">{page.lastUpdated ? `Last changed ${formatDateTime(page.lastUpdated)}` : "This is the standard text. Please read it and adapt it to your shop."}</span>
+        </div>
+      </div>
+    </Card>
   );
 }

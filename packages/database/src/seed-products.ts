@@ -3,6 +3,9 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
+  // This script starts by deleting every product and order line.
+  if (await prisma.order.count()) throw new Error("This database has orders. The sample products are only for an empty shop.");
+
   // Clean existing products, designers, collection links
   await prisma.collectionProduct.deleteMany();
   await prisma.productImage.deleteMany();
@@ -54,10 +57,10 @@ async function main() {
   const [ayesha, hassan, sana, omar] = designers;
 
   // Get categories
-  const women = await prisma.category.findUnique({ where: { slug: "women" } });
-  const men = await prisma.category.findUnique({ where: { slug: "men" } });
-  const unisex = await prisma.category.findUnique({ where: { slug: "unisex" } });
-  const accessories = await prisma.category.findUnique({ where: { slug: "accessories" } });
+  const women = await prisma.category.upsert({ where: { slug: "women" }, update: {}, create: { name: "Women", slug: "women" } });
+  const men = await prisma.category.upsert({ where: { slug: "men" }, update: {}, create: { name: "Men", slug: "men" } });
+  const unisex = await prisma.category.upsert({ where: { slug: "unisex" }, update: {}, create: { name: "Unisex", slug: "unisex" } });
+  const accessories = await prisma.category.upsert({ where: { slug: "accessories" }, update: {}, create: { name: "Accessories", slug: "accessories" } });
 
   if (!women || !men || !unisex || !accessories) {
     throw new Error("Categories not found — run the main seed first");
@@ -194,7 +197,7 @@ async function main() {
       categoryId: women.id,
       designerId: hassan.id,
       images: [
-        { url: "https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=600&h=800&fit=crop", alt: "Organza Dupatta Set", order: 0 },
+        { url: "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=600&h=800&fit=crop", alt: "Organza Dupatta Set", order: 0 },
       ],
       variants: [
         { size: "S", color: "Ivory", colorHex: "#FFFFF0", stock: 15, sku: "ODS-S-IVR" },
@@ -364,7 +367,7 @@ async function main() {
       categoryId: unisex.id,
       designerId: ayesha.id,
       images: [
-        { url: "https://images.unsplash.com/photo-1601924994987-69e26d50dc64?w=600&h=800&fit=crop", alt: "Pashmina Shawl", order: 0 },
+        { url: "https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&h=800&fit=crop", alt: "Pashmina Shawl", order: 0 },
       ],
       variants: [
         { color: "Burgundy", colorHex: "#800020", stock: 15, sku: "PSH-BRG" },
