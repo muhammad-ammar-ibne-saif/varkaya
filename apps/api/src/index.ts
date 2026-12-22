@@ -1,3 +1,4 @@
+// Railway updates the database before it starts this server. See preDeployCommand in railway.toml.
 import { prisma } from "@varkaya/database";
 import app from "./app";
 

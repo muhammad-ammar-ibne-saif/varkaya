@@ -1,6 +1,8 @@
 [build]
 builder = "railpack"
 buildCommand = "cd packages/database && npx prisma generate && cd ../.. && pnpm --filter @varkaya/api build"
+# Changes elsewhere, such as in the shop, do not need a new version of the API.
+watchPatterns = ["apps/api/**", "packages/database/**", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "railway.toml"]
 
 [deploy]
 # Adds new columns and tables before the new version starts. It stops the deployment when data would be lost.
