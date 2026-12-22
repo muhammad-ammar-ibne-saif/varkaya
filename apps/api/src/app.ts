@@ -19,6 +19,7 @@ import { webhooksRouter } from "./routes/webhooks";
 import { engagementRouter } from "./routes/engagement";
 import { SITE_URL } from "./lib/config";
 import { errorHandler } from "./lib/http";
+import { databaseUpdateState } from "./lib/update-database";
 import { activityLog } from "./middleware/activity-log";
 import { authMiddleware, writeRoles } from "./middleware/auth";
 import { webhookAuthMiddleware } from "./middleware/webhook-auth";
@@ -64,7 +65,7 @@ app.use("/uploads", express.static("uploads", { dotfiles: "deny" }));
 // ─── Health ──────────────────────────────────────────────────
 app.get("/api/health", async (_req, res) => {
   const database = await prisma.$queryRaw`SELECT 1`.then(() => true, () => false);
-  res.status(database ? 200 : 503).json({ status: database ? "ok" : "database unavailable", timestamp: new Date().toISOString() });
+  res.status(database ? 200 : 503).json({ status: database ? "ok" : "database unavailable", databaseUpdate: databaseUpdateState(), timestamp: new Date().toISOString() });
 });
 
 app.use("/api/", apiLimiter);

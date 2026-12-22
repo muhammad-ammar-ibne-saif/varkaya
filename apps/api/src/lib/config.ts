@@ -3,7 +3,7 @@ export const JWT_SECRET: string = process.env.JWT_SECRET ?? (() => {
 })();
 
 // The example values are public in the repository, and whoever knows the secret can forge sign-ins.
-const isProduction = process.env.NODE_ENV === "production" || !!process.env.RAILWAY_ENVIRONMENT;
+export const isProduction = process.env.NODE_ENV === "production" || !!process.env.RAILWAY_ENVIRONMENT || !!process.env.RAILWAY_ENVIRONMENT_NAME;
 if (isProduction && (JWT_SECRET.length < 32 || /change-me|generate-a-secure/i.test(JWT_SECRET))) {
   throw new Error("JWT_SECRET is an example value or shorter than 32 characters. Set a long random one (see .env.example).");
 }
