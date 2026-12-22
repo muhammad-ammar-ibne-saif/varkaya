@@ -9,3 +9,6 @@ allowBuilds:
 # Next.js asks for an old postcss with known security problems
 overrides:
   postcss: ">=8.5.23 <9"
+  # The same for the Prisma command line tool
+  "@prisma/config>effect": ">=3.22.1 <4"
+  "@prisma/config>deepmerge-ts": ">=8.0.0 <9"
