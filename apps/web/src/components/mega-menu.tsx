@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 export interface MenuGroup {
   title: string;
+  href?: string;
   items: { label: string; href: string }[];
 }
 
@@ -17,7 +18,7 @@ export function MegaMenu({ label, href, groups }: { label: string; href: string;
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const link = <Link href={href} onClick={() => setOpen(false)} className="text-xs tracking-wider uppercase text-varkaya-text hover:text-varkaya-primary transition-colors">{label}</Link>;
+  const link = <Link href={href} onClick={() => setOpen(false)} className="text-xs tracking-[0.12em] uppercase text-varkaya-dark hover:opacity-60 transition-opacity whitespace-nowrap">{label}</Link>;
   if (groups.length === 0) return link;
 
   return (
@@ -33,10 +34,10 @@ export function MegaMenu({ label, href, groups }: { label: string; href: string;
       <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${label} menu`} className="p-1 text-varkaya-text"><ChevronDown size={13} /></button>
       {open && (
         <div className="absolute left-0 top-full pt-4 z-[60]">
-          <div className="bg-white shadow-2xl border border-black/5 rounded-lg p-6 flex gap-10">
+          <div className="bg-varkaya-cream shadow-xl border border-black/10 p-8 flex gap-12">
             {groups.map((group) => (
               <div key={group.title} className="min-w-[130px]">
-                {group.title && <div className="text-xs font-semibold text-varkaya-primary mb-3">{group.title}</div>}
+                {group.title && <div className="text-xs tracking-[0.12em] uppercase text-varkaya-dark font-medium mb-3">{group.href ? <Link href={group.href} onClick={() => setOpen(false)} className="hover:underline underline-offset-4">{group.title}</Link> : group.title}</div>}
                 <ul className="space-y-2.5">
                   {group.items.map((item) => (
                     <li key={item.label + item.href}>

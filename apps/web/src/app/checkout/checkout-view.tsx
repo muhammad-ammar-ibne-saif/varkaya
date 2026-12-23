@@ -177,7 +177,7 @@ export function CheckoutView() {
     const Icon = placed.confirmed ? Check : Clock;
     return (
       <div className="max-w-xl mx-auto px-4 py-16 sm:py-24 text-center">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-varkaya-green/10 text-varkaya-green flex items-center justify-center"><Icon size={30} /></div>
+        <div className="w-16 h-16 mx-auto mb-6 bg-varkaya-green/10 text-varkaya-green flex items-center justify-center"><Icon size={30} /></div>
         <h1 className="font-heading text-4xl font-light mb-3">{placed.confirmed ? "Thank you, your order is confirmed" : "Order received, payment needed"}</h1>
         <p className="text-sm mb-2">Order number <strong className="font-mono">{placed.orderNumber}</strong></p>
         <p className="text-sm text-varkaya-text-light mb-6">We are sending the details to {placed.email}.</p>
@@ -194,8 +194,8 @@ export function CheckoutView() {
   if (items.length === 0) {
     return (
       <div className="px-4 py-24 text-center">
-        <h1 className="font-heading text-3xl font-light mb-6">Your cart is empty</h1>
-        <Link href="/products" className="btn-primary">Shop all products</Link>
+        <h1 className="font-heading text-3xl font-light mb-6">Your bag is empty</h1>
+        <Link href="/products" className="btn-primary">Shop all</Link>
       </div>
     );
   }

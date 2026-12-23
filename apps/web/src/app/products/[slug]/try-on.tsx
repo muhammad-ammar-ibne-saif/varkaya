@@ -51,15 +51,15 @@ export function TryOn({ productId }: { productId: string }) {
   }
 
   return (
-    <div className="border border-varkaya-primary/20 mb-8 bg-white">
+    <div className="border border-varkaya-dark/20 mb-6">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center justify-between px-4 py-3.5 text-varkaya-primary">
-        <span className="flex items-center gap-2 text-sm font-semibold"><Shirt size={17} strokeWidth={1.5} />AI virtual try-on</span>
+        <span className="flex items-center gap-2 text-sm font-semibold"><Shirt size={17} strokeWidth={1.5} />Preview on me</span>
         <ChevronDown size={17} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
         <div className="px-4 pb-4 space-y-4">
-          <p className="text-sm text-varkaya-text-light">Upload a full-body photo to see how this outfit could look on you.</p>
+          <p className="text-sm text-varkaya-text-light">Upload a full-body photo to get an idea of how this piece could look on you.</p>
           <div className="grid grid-cols-2 gap-3">
             <label className="relative aspect-[3/4] border-2 border-dashed border-gray-300 overflow-hidden cursor-pointer flex flex-col items-center justify-center text-center p-3 hover:border-varkaya-primary focus-within:border-varkaya-primary">
               {preview ? (
@@ -84,7 +84,7 @@ export function TryOn({ productId }: { productId: string }) {
           </div>
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           <button onClick={start} disabled={!photo || working} className="btn-primary w-full">{working ? "Working…" : result ? "Try again" : "Try it on"}</button>
-          <p className="text-xs text-varkaya-text-light">Your photo is sent to our AI provider, Replicate, to create the picture. Varkaya does not save it. The result is an impression, not an exact fit. <Link href="/privacy" className="underline">Privacy policy</Link></p>
+          <p className="text-xs text-varkaya-text-light">Your photo is sent to our AI provider, Replicate, to create the picture. Varkaya does not save it. The picture is an illustration. It does not show the fit or your size. <Link href="/privacy" className="underline">Privacy policy</Link></p>
         </div>
       )}
     </div>

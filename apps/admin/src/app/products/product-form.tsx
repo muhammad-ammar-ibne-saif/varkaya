@@ -8,6 +8,7 @@ import { useAction, useToast } from "@/components/toast";
 import { Button, buttonClass, Card, ErrorBox, IconButton, Input, inputClass, moveItem, Select, Textarea, Thumb, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { slugify } from "@/lib/format";
+import { Fact, Facts, readInfo, writeInfo } from "@/lib/product-info";
 import { uploadFiles } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 
@@ -20,7 +21,6 @@ export interface SavedProduct {
   compareAtPrice: string | null;
   status: string;
   categoryId: string | null;
-  designerId: string | null;
   aiTryOnEnabled: boolean;
   trending: boolean;
   featured: boolean;
@@ -38,12 +38,15 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
   const toast = useToast();
   const { busy, run } = useAction();
   const categories = useLoad<{ id: string; name: string }[]>("/api/admin/content/categories");
-  const designers = useLoad<{ id: string; name: string }[]>("/api/admin/content/designers");
+  const others = useLoad<{ products: { id: string; name: string; slug: string; status: string }[] }>("/api/admin/products?status=all&limit=100");
+  const [facts, setFacts] = useState<Facts>(() => { const f = readInfo(saved?.description).facts; return { ...f, Garment: f.Garment?.split("/").map((r) => r.trim()).join("\n") }; });
+  const fact = (name: Fact) => ({ value: facts[name] ?? "", onChange: (e: { target: { value: string } }) => setFacts((f) => ({ ...f, [name]: e.target.value })) });
+  const goesWith = (facts["Goes with"] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
   const [form, setForm] = useState({
-    name: saved?.name ?? "", slug: saved?.slug ?? "", description: saved?.description ?? "",
+    name: saved?.name ?? "", slug: saved?.slug ?? "", description: readInfo(saved?.description).text,
     price: saved ? String(Number(saved.price)) : "", compareAtPrice: saved?.compareAtPrice ? String(Number(saved.compareAtPrice)) : "",
-    status: saved?.status ?? "draft", categoryId: saved?.categoryId ?? "", designerId: saved?.designerId ?? "",
+    status: saved?.status ?? "draft", categoryId: saved?.categoryId ?? "",
     aiTryOnEnabled: saved?.aiTryOnEnabled ?? false, trending: saved?.trending ?? false, featured: saved?.featured ?? false,
   });
   // The address of a product people may have bookmarked only changes when it is edited on purpose.
@@ -92,6 +95,8 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
       seen.add(key);
       if (!/^\d+$/.test(v.stock)) found.push(`Stock of ${[v.size, v.color].filter(Boolean).join(" ") || "a size"} must be a whole number.`);
     }
+    const rows = (facts.Garment ?? "").split("\n").map((r) => r.trim()).filter(Boolean).map((r) => r.split(",").length);
+    if (rows.length === 1 || new Set(rows).size > 1) found.push("The garment measurements need a line with headings, then one line per size with the same number of values.");
     return found;
   }
 
@@ -102,6 +107,7 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
     if (found.length) return window.scrollTo({ top: 0, behavior: "smooth" });
     const body = {
       ...form,
+      description: writeInfo(form.description, facts),
       price: Number(form.price),
       compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
       images,
@@ -121,12 +127,37 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
             <div className="space-y-4">
               <Input label="Name" maxLength={300} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value, ...(!slugEdited && { slug: slugify(e.target.value) }) })} />
               <Input label="Web address" className="font-mono" maxLength={300} value={form.slug} hint={saved && form.slug !== saved.slug ? "Old links to this product will stop working." : `/products/${form.slug}`} onChange={(e) => { setSlugEdited(true); set("slug", e.target.value.toLowerCase()); }} />
-              <Textarea label="Description" rows={6} maxLength={20000} value={form.description} onChange={(e) => set("description", e.target.value)} />
+              <Textarea label="Description" rows={6} maxLength={15000} value={form.description} onChange={(e) => set("description", e.target.value)} />
             </div>
           </Card>
 
+          <Card title="Details and fit">
+            <p className="text-sm text-gray-600 mb-4">Shown on the product page. Fabric, fit and sleeve are also filters in the shop, so write them the same way every time.</p>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Input label="Fabric" maxLength={200} placeholder="Cotton, Elastane" hint="Separate materials with commas." {...fact("Fabric")} />
+              <Select label="Fit" {...fact("Fit")}>{["", "Slim", "Regular", "Straight", "Relaxed", "Wide-leg", ...(facts.Fit && !["Slim", "Regular", "Straight", "Relaxed", "Wide-leg"].includes(facts.Fit) ? [facts.Fit] : [])].map((o) => <option key={o} value={o}>{o || "Not given"}</option>)}</Select>
+              <Select label="Sleeve" {...fact("Sleeve")}>{["", "Sleeveless", "Half sleeve", "Full sleeve", ...(facts.Sleeve && !["Sleeveless", "Half sleeve", "Full sleeve"].includes(facts.Sleeve) ? [facts.Sleeve] : [])].map((o) => <option key={o} value={o}>{o || "Not given"}</option>)}</Select>
+              <Input label="Season" maxLength={100} placeholder="Summer, Spring" {...fact("Season")} />
+              <Input label="Occasion" maxLength={150} placeholder="Work, University" hint="Helps the search." {...fact("Occasion")} />
+              <Input label="Model" maxLength={150} placeholder="5 ft 7 in, wears size S" {...fact("Model")} />
+              <Input label="Care" maxLength={300} placeholder="Machine wash cold, iron inside out" {...fact("Care")} />
+              <Input label="Leaves you within" maxLength={100} placeholder="1–2 business days" {...fact("Dispatch")} />
+            </div>
+            <Textarea label="Garment measurements in inches" wrapperClass="mt-4" rows={4} className="font-mono" maxLength={1500} placeholder={"Size, Waist, Hips, Inseam\nS, 28, 38, 30\nM, 30, 40, 30"} hint="Of the finished piece, not the body. Headings first, then one line per size." {...fact("Garment")} />
+            <fieldset className="mt-4">
+              <legend className="text-xs font-medium text-gray-600 mb-1.5">Goes with (Complete the look, up to 5)</legend>
+              <div className="max-h-44 overflow-y-auto border border-gray-200 rounded p-3 grid sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                {(others.data?.products ?? []).filter((p) => p.id !== saved?.id && p.status !== "archived").map((p) => (
+                  <label key={p.id} className="flex items-center gap-2"><input type="checkbox" checked={goesWith.includes(p.slug)} disabled={!goesWith.includes(p.slug) && goesWith.length >= 5} onChange={(e) => setFacts({ ...facts, "Goes with": (e.target.checked ? [...goesWith, p.slug] : goesWith.filter((s) => s !== p.slug)).join(", ") })} />{p.name}{p.status === "draft" && <span className="text-xs text-gray-500">draft</span>}</label>
+                ))}
+                {others.data && others.data.products.length < 2 && <p className="text-gray-600">Add more products first.</p>}
+              </div>
+            </fieldset>
+            <div className="mt-4"><Toggle label="Can be made to measure" hint="Shows a link to the custom tailoring request." checked={/^(yes|true)$/i.test(facts["Made to measure"] ?? "")} onChange={(v) => setFacts({ ...facts, "Made to measure": v ? "Yes" : "" })} /></div>
+          </Card>
+
           <Card title="Pictures">
-            <p className="text-sm text-gray-600 mb-4">The first picture is the main one.</p>
+            <p className="text-sm text-gray-600 mb-4">The first picture is the main one. Aim for front, back, full length, a fabric close-up, one on a model and a styled outfit.</p>
             {images.length > 0 && (
               <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                 {images.map((image, i) => (
@@ -176,7 +207,7 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
               <legend className="sr-only">Add sizes</legend>
               <div className="grid sm:grid-cols-2 gap-3">
                 <Input label="Sizes, separated by commas" value={quick.sizes} onChange={(e) => setQuick({ ...quick, sizes: e.target.value })} />
-                <Input label="Colour" placeholder="Maroon" value={quick.color} onChange={(e) => setQuick({ ...quick, color: e.target.value })} />
+                <Input label="Colour" placeholder="Black" value={quick.color} onChange={(e) => setQuick({ ...quick, color: e.target.value })} />
                 <Input label="Shade" type="color" className="!p-1 h-11 cursor-pointer" value={quick.colorHex} onChange={(e) => setQuick({ ...quick, colorHex: e.target.value })} />
                 <Input label="Stock of each" type="number" min={0} value={quick.stock} onChange={(e) => setQuick({ ...quick, stock: e.target.value })} />
               </div>
@@ -196,8 +227,7 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
             <div className="space-y-4">
               <Select label="Status" value={form.status} onChange={(e) => set("status", e.target.value)}><option value="draft">Draft: only visible here</option><option value="published">Published: visible in the shop</option><option value="archived">Archived: no longer sold</option></Select>
               <Select label="Category" value={form.categoryId} onChange={(e) => set("categoryId", e.target.value)}><option value="">None</option>{categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
-              <Select label="Designer" value={form.designerId} onChange={(e) => set("designerId", e.target.value)}><option value="">None</option>{designers.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
-              {(categories.error || designers.error) && <ErrorBox message={categories.error || designers.error} retry={() => { void categories.reload(); void designers.reload(); }} />}
+              {categories.error && <ErrorBox message={categories.error} retry={() => void categories.reload()} />}
               <Toggle label="Featured" hint="Appears in the Featured section" checked={form.featured} onChange={(v) => set("featured", v)} />
               <Toggle label="Trending" hint="Appears in the Trending section" checked={form.trending} onChange={(v) => set("trending", v)} />
               <Toggle label="Virtual try-on" hint="Needs a clear first picture" checked={form.aiTryOnEnabled} onChange={(v) => set("aiTryOnEnabled", v)} />

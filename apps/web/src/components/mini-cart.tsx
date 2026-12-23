@@ -12,11 +12,11 @@ export function MiniCart() {
   const close = () => setMiniCartOpen(false);
 
   return (
-    <Drawer open={miniCartOpen} onClose={close} title={`Cart (${itemCount})`}>
+    <Drawer open={miniCartOpen} onClose={close} title={`Your bag (${itemCount})`}>
       {items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
           <ShoppingBag size={48} strokeWidth={1} className="text-gray-300 mb-4" />
-          <p className="text-sm text-varkaya-text-light mb-3">Your cart is empty</p>
+          <p className="text-sm text-varkaya-text-light mb-3">Your bag is empty</p>
           <Link href="/products" onClick={close} className="text-sm text-varkaya-primary hover:underline">Browse products</Link>
         </div>
       ) : (
@@ -31,7 +31,7 @@ export function MiniCart() {
             </div>
             <p className="text-xs text-varkaya-text-light">Delivery is added at checkout</p>
             <Link href="/checkout" onClick={close} className="btn-primary w-full">Checkout</Link>
-            <Link href="/cart" onClick={close} className="btn-outline w-full">View cart</Link>
+            <Link href="/cart" onClick={close} className="btn-outline w-full">View bag</Link>
           </div>
         </>
       )}

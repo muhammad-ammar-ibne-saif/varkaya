@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Menu, Package, Search, ShoppingBag, User } from "lucide-react";
+import { Heart, Menu, Package, Ruler, Search, ShoppingBag, User } from "lucide-react";
 import Link from "next/link";
 import { ReactNode, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
@@ -16,8 +16,9 @@ export function MobileMenu({ items, logo }: { items: { label: string; href: stri
     { href: "/search", label: "Search", icon: Search },
     { href: customer ? "/account" : "/login", label: customer ? "My account" : "Sign in", icon: User },
     { href: "/wishlist", label: "Wishlist", icon: Heart },
-    { href: "/cart", label: "Cart", icon: ShoppingBag },
+    { href: "/cart", label: "Bag", icon: ShoppingBag },
     { href: "/track-order", label: "Track order", icon: Package },
+    { href: "/size-guide", label: "Size guide", icon: Ruler },
   ];
 
   return (
@@ -32,6 +33,7 @@ export function MobileMenu({ items, logo }: { items: { label: string; href: stri
                 <details key={group.title} className="pl-6 pr-4">
                   <summary className="py-2.5 pl-3 text-sm text-varkaya-text-light cursor-pointer">{group.title || "More"}</summary>
                   <ul className="pl-6 pb-2">
+                    {group.href && <li><Link href={group.href} onClick={close} className="block py-2 text-sm text-varkaya-text hover:text-varkaya-primary">All {group.title.toLowerCase()}</Link></li>}
                     {group.items.map((link) => <li key={link.label + link.href}><Link href={link.href} onClick={close} className="block py-2 text-sm text-varkaya-text hover:text-varkaya-primary">{link.label}</Link></li>)}
                   </ul>
                 </details>

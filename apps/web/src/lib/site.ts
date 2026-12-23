@@ -3,13 +3,13 @@ import { fetchContent, orElse } from "./api";
 import type { NavItem, ShippingMethod } from "./types";
 
 const DEFAULT_COLORS = {
-  primary: "#7B2332",
-  background: "#FFFAF5",
-  dark: "#1E0F0A",
-  gold: "#B8956A",
-  green: "#5B6B4A",
-  text: "#4A3228",
-  textLight: "#6B5B54",
+  primary: "#1F1B18",
+  background: "#FAF7F2",
+  dark: "#1F1B18",
+  gold: "#8C7A68",
+  green: "#5F6656",
+  text: "#3B342F",
+  textLight: "#6E645C",
 };
 
 // Google returns an error for a weight that a font does not have. The admin panel offers these fonts.
@@ -109,5 +109,6 @@ export const getShipping = cache(async () => {
   return {
     freeAbove: thresholds.length ? Math.min(...thresholds) : null,
     estimatedDays: methods[0]?.estimatedDays || null,
+    standardPrice: methods[0] ? Number(methods[0].price) : null,
   };
 });

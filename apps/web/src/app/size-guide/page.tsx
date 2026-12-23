@@ -4,7 +4,7 @@ import { SizeGuide } from "./size-guide";
 
 export const metadata: Metadata = {
   title: "Size guide",
-  description: "Size charts in inches and centimetres, how to measure yourself, and how to order in your own measurements.",
+  description: "Size charts in inches and centimetres, how to measure yourself, and how body and garment measurements differ.",
 };
 
 export default async function SizeGuidePage() {

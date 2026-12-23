@@ -6,15 +6,17 @@ import { MegaMenu, MenuGroup } from "@/components/mega-menu";
 import { MobileMenu } from "@/components/mobile-menu";
 import { NavIcons } from "@/components/nav-icons";
 import { PaymentIcons } from "@/components/payment-icons";
+import { WhatsAppButton } from "@/components/whatsapp-button";
 import { fetchContent, orElse } from "@/lib/api";
+import { categoryTree, CategoryNode, getCategories, getCollections, shownCollections } from "@/lib/catalog";
 import { absoluteUrl, imageUrl, jsonLd, safeHref, SITE_URL } from "@/lib/format";
 import { fontUrl, getAiSettings, getNavigation, getSite, rgb, whatsappUrl } from "@/lib/site";
-import type { Category, Collection, NavItem } from "@/lib/types";
+import type { NavItem } from "@/lib/types";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const DEFAULT_TITLE = "Women's Formal & Luxury Fashion in Pakistan";
-const DEFAULT_DESCRIPTION = "Shop women's formal wear in Pakistan: tailored suits, blazers and office wear with custom sizing and AI virtual try-on.";
+const DEFAULT_TITLE = "Contemporary Women's Fashion, Designed in Pakistan";
+const DEFAULT_DESCRIPTION = "Shirts, polos, trousers, statement tops and modern tailoring for every season. Designed by Varkaya and delivered across Pakistan.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { brandName, seo } = await getSite();
@@ -25,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: title, template: `%s | ${brandName}` },
     description,
-    keywords: seo.keywords || "women formal wear Pakistan, pant suits women, blazers women Pakistan, office wear, custom size formal wear, AI virtual try-on",
+    keywords: seo.keywords || "women's fashion Pakistan, trousers for women, women's shirts, polo shirts, wide-leg pants, tailored skirts, blazers, custom coats",
     icons: { icon: [{ url: "/icon-rounded.png", type: "image/png", sizes: "512x512" }], apple: [{ url: "/icon-rounded.png" }] },
     openGraph: { type: "website", locale: "en_PK", siteName: brandName, title, description, images: [{ url: image }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
@@ -41,34 +43,36 @@ export async function generateViewport(): Promise<Viewport> {
 
 interface Announcement { text: string; link: string | null; backgroundColor: string; textColor: string }
 
-const FOOTER_COLUMNS: MenuGroup[] = [
-  { title: "Shop", items: [
-    { label: "All products", href: "/products" },
-    { label: "New arrivals", href: "/products?sort=newest" },
-    { label: "Collections", href: "/collections" },
-    { label: "Size guide", href: "/size-guide" },
-  ] },
-  { title: "Customer service", items: [
-    { label: "Contact us", href: "/contact" },
-    { label: "Track order", href: "/track-order" },
-    { label: "Shipping policy", href: "/shipping" },
-    { label: "Returns and refunds", href: "/refund" },
-    { label: "FAQs", href: "/faqs" },
-  ] },
-  { title: "About", items: [
-    { label: "Our story", href: "/about" },
-    { label: "Our designers", href: "/designers" },
-    { label: "Privacy policy", href: "/privacy" },
-    { label: "Terms of service", href: "/terms" },
-  ] },
-];
+const HELP: MenuGroup = { title: "Help", items: [
+  { label: "Contact", href: "/contact" },
+  { label: "Size guide", href: "/size-guide" },
+  { label: "Shipping", href: "/shipping" },
+  { label: "Returns and exchanges", href: "/refund" },
+  { label: "Custom orders", href: "/custom-order-policy" },
+  { label: "FAQs", href: "/faqs" },
+  { label: "Track order", href: "/track-order" },
+] };
+const BRAND: MenuGroup = { title: "Varkaya", items: [
+  { label: "Our story", href: "/about" },
+  { label: "Custom tailoring", href: "/custom-tailoring" },
+  { label: "Collections", href: "/collections" },
+  { label: "Privacy policy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
+] };
+/** Used until the admin panel has a menu of its own. */
+const DEFAULT_MENU: NavItem[] = [
+  { label: "New in", href: "/products?sort=newest" }, { label: "Clothing", href: "/products" }, { label: "Collections", href: "/collections" }, { label: "Our story", href: "/about" },
+].map((i) => ({ ...i, id: i.label, parentId: null, children: [] }));
 
 // Try-on is part of every product page now. Menus saved earlier may still list its old page.
 const withoutOldPage = (items: NavItem[]) => items.filter((i) => i.href !== "/ai-try-on").map((i) => ({ ...i, children: i.children.filter((c) => c.href !== "/ai-try-on") }));
 const links = (items: { label: string; href: string }[]) => items.map((i) => ({ label: i.label, href: safeHref(i.href) }));
 
-function footerColumns(items: NavItem[]): MenuGroup[] {
-  if (items.length === 0) return FOOTER_COLUMNS;
+function footerColumns(items: NavItem[], tree: CategoryNode[]): MenuGroup[] {
+  if (items.length === 0) {
+    const shop = [{ label: "New in", href: "/products?sort=newest" }, ...tree.map((c) => ({ label: c.name, href: `/products?category=${c.slug}` })), { label: "Shop all", href: "/products" }];
+    return [{ title: "Shop", items: shop.slice(0, 7) }, HELP, BRAND];
+  }
   const single = items.filter((i) => i.children.length === 0);
   return [
     ...items.filter((i) => i.children.length > 0).map((i) => ({ title: i.label, items: links(i.children) })),
@@ -76,40 +80,33 @@ function footerColumns(items: NavItem[]): MenuGroup[] {
   ];
 }
 
-/** Sub-links from the admin panel win. The shop link otherwise lists the real categories and collections. */
-function menuGroups(item: NavItem, categories: Category[], collections: Collection[]): MenuGroup[] {
+/** Sub-links from the admin panel win. The link to all products otherwise lists the real categories. */
+function menuGroups(item: NavItem, tree: CategoryNode[]): MenuGroup[] {
   if (item.children.length > 0) return [{ title: "", items: links(item.children) }];
   if (item.href !== "/products") return [];
-  const filled = <T extends { _count: { products: number } }>(list: T[]) => list.filter((c) => c._count.products > 0).slice(0, 8);
   return [
-    { title: "Categories", items: filled(categories).map((c) => ({ label: c.name, href: `/products?category=${c.slug}` })) },
-    { title: "Collections", items: filled(collections).map((c) => ({ label: c.name, href: `/collections/${c.slug}` })) },
-    { title: "Discover", items: [
-      { label: "New arrivals", href: "/products?sort=newest" },
-      { label: "Best sellers", href: "/products?sort=popular" },
-      { label: "On sale", href: "/products?sale=true" },
-      { label: "Designers", href: "/designers" },
-    ] },
-  ].filter((g) => g.items.length > 0);
+    ...tree.map((c) => ({ title: c.name, href: `/products?category=${c.slug}`, items: c.subs.map((s) => ({ label: s.name, href: `/products?category=${s.slug}` })) })),
+    { title: "Services", items: [{ label: "Custom tailoring", href: "/custom-tailoring" }, { label: "Size guide", href: "/size-guide" }, { label: "Shop all", href: "/products" }] },
+  ];
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [site, savedHeader, savedMobile, savedFooter, ai, announcement, categories, collections, payments] = await Promise.all([
     getSite(), getNavigation("header"), getNavigation("mobile"), getNavigation("footer"), getAiSettings(),
     orElse(fetchContent<Announcement | null>("/announcement"), null),
-    orElse(fetchContent<Category[]>("/categories"), []),
-    orElse(fetchContent<Collection[]>("/collections"), []),
+    getCategories(), getCollections(),
     orElse(fetchContent<{ method: string; label: string }[]>("/payment-methods"), []),
   ]);
 
+  const tree = categoryTree(categories);
   const [header, mobile, footer] = [savedHeader, savedMobile, savedFooter].map(withoutOldPage);
-  const toMenu = (items: NavItem[]) => items.map((i) => ({ label: i.label, href: safeHref(i.href), groups: menuGroups(i, categories, collections) }));
-  const headerItems = toMenu(header.length ? header : [{ id: "shop", label: "Shop", href: "/products", parentId: null, children: [] }]);
+  const toMenu = (items: NavItem[]) => items.map((i) => ({ label: i.label, href: safeHref(i.href), groups: menuGroups(i, tree) }));
+  const headerItems = toMenu(header.length ? header : DEFAULT_MENU);
   const mobileItems = mobile.length ? toMenu(mobile) : headerItems;
   const { brandName, contact, colors, fonts } = site;
   const logo = imageUrl(site.logoUrl);
   const cards = site.showCardLogos ? [{ method: "visa", label: "Visa" }, { method: "mastercard", label: "Mastercard" }] : [];
-  const searches = ai.searchTags.length ? ai.searchTags : collections.filter((c) => c._count.products > 0).map((c) => c.name).slice(0, 8);
+  const searches = ai.searchTags.length ? ai.searchTags : shownCollections(collections).map((c) => c.name).slice(0, 8);
   const whatsapp = whatsappUrl(contact.whatsapp);
   const social = [
     { label: "Instagram", url: site.social.instagram, icon: Instagram },
@@ -157,12 +154,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           )}
 
-          <header className="sticky top-0 z-50 border-b border-black/5 bg-varkaya-cream/95 backdrop-blur">
+          <header className="sticky top-0 z-50 border-b border-black/5 bg-varkaya-cream">
             <div className="relative max-w-7xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between">
               <div className="flex items-center gap-3 lg:gap-10">
                 <MobileMenu items={mobileItems} logo={<img src={logo} alt={brandName} className="h-7 w-auto max-w-[180px] object-contain" />} />
                 <Link href="/" className="flex-shrink-0"><img src={logo} alt={brandName} className="h-7 sm:h-8 lg:h-9 w-auto max-w-[180px] object-contain" /></Link>
-                <nav aria-label="Main" className="hidden lg:flex items-center gap-7">
+                <nav aria-label="Main" className="hidden lg:flex items-center gap-8">
                   {headerItems.map((item) => <MegaMenu key={item.label + item.href} {...item} />)}
                 </nav>
               </div>
@@ -172,21 +169,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
           <main id="main" className="flex-1">{children}</main>
 
+          {whatsapp && <WhatsAppButton url={whatsapp} />}
+
           <footer className="bg-varkaya-dark text-white/70">
-            <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-14 grid grid-cols-2 lg:grid-cols-5 gap-8">
-              <div className="col-span-2 lg:col-span-1">
+            <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-12 sm:pt-16 pb-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-10">
+              <div className="col-span-2">
                 <img src={logo} alt={brandName} className="h-8 w-auto max-w-[180px] object-contain brightness-0 invert mb-4" />
-                {site.footer.about && <p className="text-xs leading-relaxed mb-4">{site.footer.about}</p>}
-                <div className="flex gap-2">
-                  {social.map(({ label, url, icon: Icon }) => (
-                    <a key={label} href={url} target="_blank" rel="noopener noreferrer" aria-label={label} className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"><Icon size={16} /></a>
-                  ))}
-                </div>
+                {site.footer.about && <p className="text-sm leading-relaxed max-w-xs">{site.footer.about}</p>}
               </div>
 
-              {footerColumns(footer).map((column) => (
+              {footerColumns(footer, tree).map((column) => (
                 <div key={column.title}>
-                  <h2 className="text-sm font-semibold text-white mb-4">{column.title}</h2>
+                  <h2 className="text-xs tracking-[0.14em] uppercase text-white mb-4">{column.title}</h2>
                   <ul className="space-y-2.5">
                     {column.items.map((item) => <li key={item.label + item.href}><Link href={item.href} className="text-sm hover:text-white transition-colors">{item.label}</Link></li>)}
                   </ul>
@@ -194,26 +188,23 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               ))}
 
               <div>
-                {(contact.email || contact.phone || contact.hours) && (
-                  <>
-                    <h2 className="text-sm font-semibold text-white mb-4">Contact</h2>
-                    <div className="space-y-2.5 text-sm mb-6">
-                      {contact.email && <a href={`mailto:${contact.email}`} className="flex items-center gap-2 hover:text-white break-all"><Mail size={14} className="flex-shrink-0" />{contact.email}</a>}
-                      {contact.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-2 hover:text-white"><Phone size={14} className="flex-shrink-0" />{contact.phone}</a>}
-                      {contact.hours && <p className="text-xs">{contact.hours}</p>}
-                    </div>
-                  </>
-                )}
-                {payments.length > 0 && (
-                  <>
-                    <h2 className="text-sm font-semibold text-white mb-3">We accept</h2>
-                    <PaymentIcons methods={[...payments, ...cards]} />
-                  </>
-                )}
+                <h2 className="text-xs tracking-[0.14em] uppercase text-white mb-4">Connect</h2>
+                <ul className="space-y-2.5 text-sm">
+                  {social.map(({ label, url, icon: Icon }) => <li key={label}><a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white"><Icon size={14} strokeWidth={1.5} className="flex-shrink-0" />{label}</a></li>)}
+                  {contact.email && <li><a href={`mailto:${contact.email}`} className="flex items-start gap-2 hover:text-white [overflow-wrap:anywhere]"><Mail size={14} strokeWidth={1.5} className="flex-shrink-0 mt-1" />{contact.email}</a></li>}
+                  {contact.phone && <li><a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-2 hover:text-white"><Phone size={14} strokeWidth={1.5} className="flex-shrink-0" />{contact.phone}</a></li>}
+                  {contact.hours && <li className="text-xs leading-relaxed">{contact.hours}</li>}
+                </ul>
               </div>
             </div>
+            {payments.length > 0 && (
+              <div className="max-w-7xl mx-auto px-4 sm:px-8 pb-8">
+                <h2 className="sr-only">We accept</h2>
+                <PaymentIcons methods={[...payments, ...cards]} />
+              </div>
+            )}
             <div className="border-t border-white/10">
-              <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
+              <div className="max-w-7xl mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
                 <p>&copy; {new Date().getFullYear()} {brandName}. All rights reserved.</p>
                 {site.footer.note && <p>{site.footer.note}</p>}
               </div>

@@ -29,10 +29,6 @@ async function get<T>(path: string): Promise<T> {
 export const fetchContent = <T = unknown>(path: string) => get<T>(`/api/content${path}`);
 export const fetchProducts = <T = unknown>(path: string) => get<T>(`/api/products${path}`);
 
-export function searchProducts<T = unknown>(query: string, page = 1): Promise<T> {
-  return get<T>(`/api/ai/search?${new URLSearchParams({ q: query, page: String(page), limit: "12" })}`);
-}
-
 /** For parts of a page that may be left out when they cannot be loaded. */
 export async function orElse<T>(request: Promise<T>, fallback: T): Promise<T> {
   try {

@@ -14,7 +14,7 @@ type Location = "header" | "mobile" | "footer";
 const PATH = "/api/admin/content/navigation";
 const FIELDS: FieldDef[] = [{ key: "label", label: "Text", required: true, max: 60 }, { key: "href", label: "Link", type: "link", required: true }];
 const ABOUT: Record<Location, string> = {
-  header: "Links at the top of the shop. The link to /products lists your categories and collections by itself, unless you give it links of its own.",
+  header: "Links at the top of the shop. Without any, the shop shows New in, Clothing, Collections and Our story. The link to /products lists your categories by itself, unless you give it links of its own.",
   mobile: "Links in the menu on phones.",
   footer: "An entry with links below it becomes a column with that title. Other entries are listed under “Explore”.",
 };

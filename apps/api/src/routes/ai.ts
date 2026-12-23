@@ -68,7 +68,7 @@ aiRouter.post("/try-on", tryOnLimiter, upload.single("photo"), checkTryOn, tryOn
   }
 });
 
-const COLORS = ["red", "blue", "green", "black", "white", "pink", "yellow", "maroon", "gold", "beige", "brown", "navy", "cream", "orange", "purple", "grey", "gray"];
+const COLORS = ["red", "blue", "green", "black", "white", "pink", "yellow", "maroon", "gold", "beige", "brown", "navy", "cream", "orange", "purple", "grey", "gray", "charcoal", "ivory", "taupe", "camel"];
 const CATEGORIES: Record<string, string[]> = {
   formal: ["formal", "wedding", "bridal", "party", "evening", "gala"],
   casual: ["casual", "everyday", "daily", "basic", "simple"],

@@ -10,7 +10,7 @@ import { Loaded, useLoad } from "@/lib/use-load";
 
 interface PageText { slug: string; title: string; content: string; lastUpdated: string | null }
 
-const PAGES = [{ value: "about", label: "About us" }, { value: "shipping", label: "Shipping" }, { value: "refund", label: "Returns and refunds" }, { value: "privacy", label: "Privacy" }, { value: "terms", label: "Terms" }];
+const PAGES = [{ value: "about", label: "Our story" }, { value: "custom-tailoring", label: "Custom tailoring" }, { value: "shipping", label: "Shipping" }, { value: "refund", label: "Returns" }, { value: "custom-order-policy", label: "Custom orders" }, { value: "privacy", label: "Privacy" }, { value: "terms", label: "Terms" }];
 const UNSAVED = "You have changes that are not saved. Leave them behind?";
 
 export default function PagesPage() {

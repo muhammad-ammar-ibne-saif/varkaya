@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AuthCard, FormError } from "@/components/auth-card";
 import { Field } from "@/components/field";
 import { OrderStatus, paymentText } from "@/components/order-status";
+import { OrderTimeline } from "@/components/order-timeline";
 import { errorMessage, request } from "@/lib/client-api";
 import { formatDate, formatPrice } from "@/lib/format";
 
@@ -50,6 +51,7 @@ export function TrackOrder() {
       {order && (
         <div role="status" className="mt-8 bg-white border border-gray-100 p-5 text-sm space-y-3">
           <div className="flex justify-between items-center gap-3"><strong className="font-mono">{order.orderNumber}</strong><OrderStatus status={order.status} /></div>
+          <OrderTimeline status={order.status} />
           <p className="text-varkaya-text-light">Ordered on {formatDate(order.createdAt)}</p>
           {order.trackingNumber && <p>Courier tracking number: <strong className="font-mono">{order.trackingNumber}</strong></p>}
           <ul className="border-t border-gray-100 pt-3 space-y-1">{order.items.map((i, n) => <li key={n}>{i.quantity} × {i.name}{(i.size || i.color) && ` (${[i.size, i.color].filter(Boolean).join(", ")})`}</li>)}</ul>

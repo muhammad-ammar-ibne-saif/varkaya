@@ -19,7 +19,7 @@ export function NavIcons({ searchTags }: { searchTags: string[] }) {
         <SearchBar tags={searchTags} />
         <Link href={customer ? "/account" : "/login"} aria-label={customer ? "My account" : "Sign in"} className={`${icon} hidden sm:block`}><User size={19} strokeWidth={1.5} /></Link>
         <button onClick={() => setMiniWishlistOpen(true)} aria-label="Wishlist" className={icon}><Heart size={19} strokeWidth={1.5} /></button>
-        <button onClick={() => setMiniCartOpen(true)} aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className={`${icon} relative`}>
+        <button onClick={() => setMiniCartOpen(true)} aria-label={`Bag, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className={`${icon} relative`}>
           <ShoppingBag size={19} strokeWidth={1.5} />
           {itemCount > 0 && (
             <span className="absolute top-0.5 right-0 min-w-4 h-4 px-1 bg-varkaya-primary text-white text-[10px] flex items-center justify-center rounded-full font-medium">

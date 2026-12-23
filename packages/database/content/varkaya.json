@@ -1,0 +1,345 @@
+{
+  "settings": {
+    "tagline": "Contemporary dressing, designed for every season",
+    "colors": {
+      "primary": "#1F1B18",
+      "background": "#FAF7F2",
+      "dark": "#1F1B18",
+      "gold": "#8C7A68",
+      "green": "#5F6656",
+      "text": "#3B342F",
+      "textLight": "#6E645C"
+    },
+    "footer": {
+      "about": "A contemporary women's fashion label. Everyday essentials, distinctive silhouettes and modern tailoring for every season.",
+      "note": "Designed in Pakistan"
+    },
+    "seo": {
+      "title": "Varkaya | Contemporary Women's Fashion in Pakistan",
+      "description": "Shirts, polos, trousers, statement tops and modern tailoring for every season. Designed by Varkaya and delivered across Pakistan."
+    }
+  },
+  "announcement": {
+    "text": "Complimentary delivery on orders above Rs. 5,000",
+    "link": "/shipping",
+    "backgroundColor": "#1F1B18",
+    "textColor": "#FAF7F2"
+  },
+  "slide": {
+    "title": "Dress beyond the expected.",
+    "subtitle": "Contemporary dressing, designed for every season.",
+    "imageUrl": "https://images.unsplash.com/photo-1580651214613-f4692d6d138f?auto=format&fit=crop&crop=faces&w=2000&h=1120&q=75#light",
+    "ctaText": "Shop the collection",
+    "ctaLink": "/products"
+  },
+  "homepage": [
+    "hero_carousel",
+    "category_tiles",
+    "new_collection",
+    "wardrobe_edits",
+    "shop_the_look",
+    "brand_story",
+    "ai_features",
+    "gallery",
+    "newsletter"
+  ],
+  "categories": [
+    {
+      "name": "Tops",
+      "slug": "tops",
+      "description": "Polos, shirts and statement tops, from everyday ease to sculpted shapes.",
+      "children": [
+        [
+          "Polos",
+          "polos"
+        ],
+        [
+          "Shirts",
+          "shirts"
+        ],
+        [
+          "Half-sleeve tops",
+          "half-sleeve-tops"
+        ],
+        [
+          "Draped blouses",
+          "draped-blouses"
+        ],
+        [
+          "Architectural tops",
+          "architectural-tops"
+        ]
+      ]
+    },
+    {
+      "name": "Bottoms",
+      "slug": "bottoms",
+      "description": "Straight cuts fall in one clean line from the hip and suit fitted tops. Wide-leg cuts bring volume and balance a neat shirt or blouse.",
+      "children": [
+        [
+          "Formal trousers",
+          "formal-trousers"
+        ],
+        [
+          "Wide-leg pants",
+          "wide-leg-pants"
+        ],
+        [
+          "Straight pants",
+          "straight-pants"
+        ],
+        [
+          "Skirts",
+          "skirts"
+        ]
+      ]
+    },
+    {
+      "name": "Tailoring",
+      "slug": "tailoring",
+      "description": "Blazers and coats with structure, ready to wear or made to your measurements.",
+      "children": [
+        [
+          "Blazers & coats",
+          "blazers-coats"
+        ]
+      ]
+    },
+    {
+      "name": "Accessories",
+      "slug": "accessories",
+      "description": "The finishing pieces of an outfit.",
+      "children": [
+        [
+          "Ties",
+          "ties"
+        ],
+        [
+          "Scarves",
+          "scarves"
+        ]
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "name": "Chapter 01",
+      "slug": "chapter-01",
+      "description": "Our first collection, and an introduction to the way we dress.",
+      "imageUrl": "https://images.unsplash.com/photo-1762331224129-783a3ea1fc3f?auto=format&fit=crop&w=900&q=75"
+    },
+    {
+      "name": "The Everyday Edit",
+      "slug": "everyday-edit",
+      "description": "Polos, shirts and trousers.",
+      "imageUrl": "https://images.unsplash.com/photo-1717377247014-88a3197c185f?auto=format&fit=crop&w=900&q=75"
+    },
+    {
+      "name": "The Statement Edit",
+      "slug": "statement-edit",
+      "description": "Architectural tops and draped blouses.",
+      "imageUrl": "https://images.unsplash.com/photo-1704775983313-756dd3ac2569?auto=format&fit=crop&w=900&q=75"
+    },
+    {
+      "name": "The Tailored Edit",
+      "slug": "tailored-edit",
+      "description": "Skirts, blazers and coats.",
+      "imageUrl": "https://images.unsplash.com/photo-1618333452884-5c8d211ed2ad?auto=format&fit=crop&w=900&q=75"
+    },
+    {
+      "name": "The Summer Edit",
+      "slug": "summer-edit",
+      "description": "Light pieces for warm days.",
+      "imageUrl": "https://images.unsplash.com/photo-1762342678733-b0a6b50f757b?auto=format&fit=crop&w=900&q=75"
+    },
+    {
+      "name": "The Winter Edit",
+      "slug": "winter-edit",
+      "description": "Layers and heavier tailoring.",
+      "imageUrl": "https://images.unsplash.com/photo-1618244985759-a8a1dc26bce3?auto=format&fit=crop&w=900&q=75"
+    }
+  ],
+  "searches": [
+    "trousers",
+    "shirts",
+    "polos",
+    "wide-leg pants",
+    "draped blouse",
+    "skirts"
+  ],
+  "faqs": [
+    {
+      "name": "Orders and delivery",
+      "icon": "package",
+      "items": [
+        [
+          "How long does delivery take?",
+          "The delivery options with their times and prices are shown at checkout. Standard delivery usually takes 3–5 business days."
+        ],
+        [
+          "Is delivery free?",
+          "Standard delivery is free on orders above Rs. 5,000."
+        ],
+        [
+          "Can I order without an account?",
+          "Yes. You can check out as a guest and follow your order with its number and your email address."
+        ]
+      ]
+    },
+    {
+      "name": "Size and fit",
+      "icon": "ruler",
+      "items": [
+        [
+          "How do I find my size?",
+          "Use “Find your size” on the product page or the size guide. You only need your bust, waist and hip measurements."
+        ],
+        [
+          "What is the difference between body and garment measurements?",
+          "Body measurements are taken on you. Garment measurements are taken on the finished piece, which is larger so that you can move."
+        ],
+        [
+          "What if I am between two sizes?",
+          "Choose the larger size for comfort. For wide cuts, the smaller one can work too."
+        ]
+      ]
+    },
+    {
+      "name": "Custom tailoring",
+      "icon": "scissors",
+      "items": [
+        [
+          "Which pieces can be made to measure?",
+          "Coats and selected pieces. Send us a request on the custom tailoring page."
+        ],
+        [
+          "When do I pay for a custom piece?",
+          "You first get a quotation. After you approve it, you pay a 50% advance and we start working. The rest is due as agreed in the quotation."
+        ]
+      ]
+    },
+    {
+      "name": "Preview on me",
+      "icon": "sparkles",
+      "items": [
+        [
+          "What does “Preview on me” show?",
+          "An illustration of how a piece could look on your photo. It does not show the real fit or your size."
+        ],
+        [
+          "What happens to my photo?",
+          "It is sent securely to Replicate, the company that runs the AI model for us. Varkaya does not save it. Replicate keeps photos for a limited time under its own privacy policy."
+        ]
+      ]
+    }
+  ],
+  "products": [
+    {
+      "name": "The Essential Polo",
+      "slug": "essential-polo",
+      "sku": "VK-001",
+      "price": 4990,
+      "category": "polos",
+      "collections": [
+        "chapter-01",
+        "everyday-edit",
+        "summer-edit"
+      ],
+      "images": [
+        "https://images.unsplash.com/photo-1625910513390-a9661b6930ae?auto=format&fit=crop&w=1200&q=75",
+        "https://images.unsplash.com/photo-1717377247014-88a3197c185f?auto=format&fit=crop&w=1200&q=75"
+      ]
+    },
+    {
+      "name": "The Line Shirt",
+      "slug": "line-shirt",
+      "sku": "VK-002",
+      "price": 5990,
+      "category": "shirts",
+      "collections": [
+        "chapter-01",
+        "everyday-edit"
+      ],
+      "images": [
+        "https://images.unsplash.com/photo-1760551937420-f34b764b1256?auto=format&fit=crop&w=1200&q=75",
+        "https://images.unsplash.com/photo-1598992616544-87216d4f4a8b?auto=format&fit=crop&w=1200&q=75"
+      ]
+    },
+    {
+      "name": "The Straight Trouser",
+      "slug": "straight-trouser",
+      "sku": "VK-003",
+      "price": 5990,
+      "category": "straight-pants",
+      "collections": [
+        "chapter-01",
+        "everyday-edit"
+      ],
+      "description": "A clean, tailored silhouette designed for everyday versatility. Its structured waist and straight-leg cut make it easy to style with a formal shirt, a polo or a statement top.",
+      "images": [
+        "https://images.unsplash.com/photo-1624468470821-04cfd6c26097?auto=format&fit=crop&w=1200&q=75",
+        "https://images.unsplash.com/photo-1604914509708-597b24972d0e?auto=format&fit=crop&w=1200&q=75"
+      ]
+    },
+    {
+      "name": "The Wide-Leg Trouser",
+      "slug": "wide-leg-trouser",
+      "sku": "VK-004",
+      "price": 6990,
+      "category": "wide-leg-pants",
+      "collections": [
+        "chapter-01",
+        "statement-edit"
+      ],
+      "images": [
+        "https://images.unsplash.com/photo-1767362828069-3a8c5324be53?auto=format&fit=crop&w=1200&q=75",
+        "https://images.unsplash.com/photo-1767362829004-a2d7da9eaabf?auto=format&fit=crop&w=1200&q=75"
+      ]
+    },
+    {
+      "name": "The Draped Blouse",
+      "slug": "draped-blouse",
+      "sku": "VK-005",
+      "price": 6990,
+      "category": "draped-blouses",
+      "collections": [
+        "chapter-01",
+        "statement-edit"
+      ],
+      "images": [
+        "https://images.unsplash.com/photo-1704775983078-6e9ee94aff4d?auto=format&fit=crop&w=1200&q=75",
+        "https://images.unsplash.com/photo-1704775983313-756dd3ac2569?auto=format&fit=crop&w=1200&q=75"
+      ]
+    },
+    {
+      "name": "The Architectural Top",
+      "slug": "architectural-top",
+      "sku": "VK-006",
+      "price": 0,
+      "category": "architectural-tops",
+      "collections": [
+        "chapter-01",
+        "statement-edit"
+      ],
+      "images": [
+        "https://images.unsplash.com/photo-1704775983658-2773a9c0cce2?auto=format&fit=crop&w=1200&q=75",
+        "https://images.unsplash.com/photo-1704775991545-fc0507822fea?auto=format&fit=crop&w=1200&q=75"
+      ]
+    },
+    {
+      "name": "The Tailored Skirt",
+      "slug": "tailored-skirt",
+      "sku": "VK-007",
+      "price": 0,
+      "category": "skirts",
+      "collections": [
+        "chapter-01",
+        "tailored-edit"
+      ],
+      "images": [
+        "https://images.unsplash.com/photo-1762342676026-09e25daaf607?auto=format&fit=crop&w=1200&q=75",
+        "https://images.unsplash.com/photo-1762342678733-b0a6b50f757b?auto=format&fit=crop&w=1200&q=75"
+      ]
+    }
+  ]
+}

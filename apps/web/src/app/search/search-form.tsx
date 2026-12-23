@@ -16,7 +16,7 @@ export function SearchForm({ initialQuery }: { initialQuery: string }) {
         if (query.trim()) router.push(`/search?q=${encodeURIComponent(query.trim())}`);
       }}
     >
-      <input type="search" aria-label="Search products" maxLength={200} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try “maroon kurta under 9000”" className="field flex-1 min-w-0" autoFocus={!initialQuery} />
+      <input type="search" aria-label="Search products" maxLength={200} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try “black trousers under 7000”" className="field flex-1 min-w-0" autoFocus={!initialQuery} />
       <button type="submit" className="btn-primary px-6">Search</button>
     </form>
   );

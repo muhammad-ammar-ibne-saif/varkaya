@@ -4,10 +4,12 @@ export interface ProductSummary {
   slug: string;
   price: number | string;
   compareAtPrice: number | string | null;
+  description?: string | null;
   aiTryOnEnabled?: boolean;
+  trending?: boolean;
+  featured?: boolean;
   images: { url: string }[];
   category?: { name: string; slug: string } | null;
-  designer?: { name: string; slug?: string } | null;
   variants?: { size?: string | null; color: string | null; colorHex: string | null; stock?: number }[];
 }
 
@@ -22,6 +24,8 @@ export interface Category {
   id: string;
   name: string;
   slug: string;
+  description?: string | null;
+  imageUrl?: string | null;
   parentId: string | null;
   _count: { products: number };
 }
@@ -33,18 +37,6 @@ export interface Collection {
   description: string | null;
   imageUrl: string | null;
   featured: boolean;
-  _count: { products: number };
-}
-
-export interface Designer {
-  id: string;
-  name: string;
-  slug: string;
-  bio: string | null;
-  university: string | null;
-  graduationYear: number | null;
-  specialties: string | null;
-  imageUrl: string | null;
   _count: { products: number };
 }
 

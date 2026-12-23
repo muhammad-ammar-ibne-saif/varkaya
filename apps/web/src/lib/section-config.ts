@@ -5,6 +5,9 @@ export interface Section {
   config: unknown;
 }
 
+/** An entry with a picture and a link, such as a category tile. */
+export interface CardItem { title: string; text: string; image: string; link: string; products: string }
+
 /** Reads the settings of a homepage section. They are stored as JSON text and any field can be missing. */
 export function sectionConfig(raw: unknown) {
   let data: Record<string, unknown> = {};
@@ -35,6 +38,15 @@ export function sectionConfig(raw: unknown) {
         .map((i) => (typeof i === "string" ? { title: i, text: "" } : { title: String(i?.title ?? ""), text: String(i?.text ?? "") }))
         .filter((i) => i.title);
       return items.length ? items : fallback;
+    },
+    cards(fallback: (Partial<CardItem> & { title: string })[]): CardItem[] {
+      const read = (source: unknown[]) => source.map((raw) => {
+        const c = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+        const text = (key: string) => (typeof c[key] === "string" ? (c[key] as string).trim() : "");
+        return { title: text("title"), text: text("text"), image: text("image"), link: text("link"), products: text("products") };
+      }).filter((c) => c.title || c.image);
+      const saved = Array.isArray(data.cards) ? read(data.cards) : [];
+      return saved.length ? saved : read(fallback);
     },
   };
 }

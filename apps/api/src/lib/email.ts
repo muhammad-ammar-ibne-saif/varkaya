@@ -17,8 +17,8 @@ const transporter = nodemailer.createTransport({
 
 const FROM = process.env.EMAIL_FROM || "Varkaya <noreply@varkaya.com>";
 const BRAND = "VARKAYA";
-const PRIMARY = "#7B2332";
-const CREAM = "#FFFAF5";
+const PRIMARY = "#1F1B18";
+const CREAM = "#FAF7F2";
 
 function escHtml(str: string): string {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -36,7 +36,7 @@ function baseTemplate(title: string, body: string): string {
   <tr><td style="padding:32px;">
     ${body}
   </td></tr>
-  <tr><td style="background:#1E0F0A;padding:20px 32px;text-align:center;">
+  <tr><td style="background:#1F1B18;padding:20px 32px;text-align:center;">
     <span style="color:rgba(255,255,255,0.4);font-size:11px;">&copy; ${new Date().getFullYear()} ${BRAND}. All rights reserved.</span>
   </td></tr>
 </table>
@@ -68,7 +68,7 @@ export async function sendOrderConfirmation(to: string, order: {
   const heading = order.paymentInstructions ? "Order Received" : "Order Confirmed";
 
   const body = `
-    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">${heading}!</h2>
+    <h2 style="font-size:20px;color:#1F1B18;margin:0 0 8px;">${heading}!</h2>
     <p style="font-size:13px;color:#666;margin:0 0 24px;">Thank you, ${escHtml(order.customerName)}. Your order <strong>${escHtml(order.orderNumber)}</strong> has been received.</p>
 
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
@@ -84,7 +84,7 @@ export async function sendOrderConfirmation(to: string, order: {
       <tr><td style="font-size:13px;color:#666;padding:4px 0;">Subtotal</td><td style="text-align:right;font-size:13px;padding:4px 0;">Rs. ${order.subtotal.toLocaleString()}</td></tr>
       ${order.discount > 0 ? `<tr><td style="font-size:13px;color:#5B6B4A;padding:4px 0;">Discount</td><td style="text-align:right;font-size:13px;color:#5B6B4A;padding:4px 0;">-Rs. ${order.discount.toLocaleString()}</td></tr>` : ""}
       <tr><td style="font-size:13px;color:#666;padding:4px 0;">Shipping</td><td style="text-align:right;font-size:13px;padding:4px 0;">${order.shippingCost === 0 ? "Free" : `Rs. ${order.shippingCost.toLocaleString()}`}</td></tr>
-      <tr><td style="font-size:15px;font-weight:600;color:#1E0F0A;padding:8px 0;border-top:2px solid #1E0F0A;">Total</td><td style="text-align:right;font-size:15px;font-weight:600;color:#1E0F0A;padding:8px 0;border-top:2px solid #1E0F0A;">Rs. ${order.total.toLocaleString()}</td></tr>
+      <tr><td style="font-size:15px;font-weight:600;color:#1F1B18;padding:8px 0;border-top:2px solid #1F1B18;">Total</td><td style="text-align:right;font-size:15px;font-weight:600;color:#1F1B18;padding:8px 0;border-top:2px solid #1F1B18;">Rs. ${order.total.toLocaleString()}</td></tr>
     </table>
 
     <div style="background:#f9f6f3;padding:16px;margin-bottom:16px;">
@@ -122,11 +122,11 @@ export async function sendShippingUpdate(to: string, data: {
   const message = statusMessages[data.status] || `status has been updated to "${data.status}"`;
 
   const body = `
-    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Order Update</h2>
+    <h2 style="font-size:20px;color:#1F1B18;margin:0 0 8px;">Order Update</h2>
     <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${escHtml(data.customerName)}, your order <strong>${escHtml(data.orderNumber)}</strong> ${message}.</p>
     ${data.trackingNumber ? `<div style="background:#f9f6f3;padding:16px;margin-bottom:16px;">
       <p style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#999;margin:0 0 8px;">Tracking Number</p>
-      <p style="font-size:16px;font-weight:600;color:#1E0F0A;margin:0;font-family:monospace;">${escHtml(data.trackingNumber)}</p>
+      <p style="font-size:16px;font-weight:600;color:#1F1B18;margin:0;font-family:monospace;">${escHtml(data.trackingNumber)}</p>
     </div>` : ""}
     <p style="font-size:13px;color:#666;">If you have any questions, please don't hesitate to contact us.</p>
   `;
@@ -141,12 +141,12 @@ export async function sendShippingUpdate(to: string, data: {
 
 export async function sendWelcomeEmail(to: string, name: string) {
   const body = `
-    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Welcome to Varkaya!</h2>
+    <h2 style="font-size:20px;color:#1F1B18;margin:0 0 8px;">Welcome to Varkaya!</h2>
     <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${escHtml(name)}, thank you for creating your account. You now have access to:</p>
     <ul style="font-size:13px;color:#666;padding-left:20px;margin:0 0 24px;">
       <li style="margin-bottom:8px;">Order tracking and history</li>
-      <li style="margin-bottom:8px;">Wishlist to save your favorite pieces</li>
-      <li style="margin-bottom:8px;">AI Virtual Try-On for personalized styling</li>
+      <li style="margin-bottom:8px;">Wishlist to save your favourite pieces</li>
+      <li style="margin-bottom:8px;">Size suggestions based on your measurements</li>
       <li style="margin-bottom:8px;">Exclusive promotions and early access</li>
     </ul>
     <a href="${SITE_URL}/products"
@@ -167,7 +167,7 @@ export async function sendPasswordReset(to: string, name: string, resetToken: st
   const resetUrl = `${SITE_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
 
   const body = `
-    <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Reset Your Password</h2>
+    <h2 style="font-size:20px;color:#1F1B18;margin:0 0 8px;">Reset Your Password</h2>
     <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${escHtml(name)}, we received a request to reset your password. Click the button below to set a new one.</p>
     <a href="${resetUrl}"
        style="display:inline-block;background:${PRIMARY};color:${CREAM};padding:12px 32px;text-decoration:none;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:600;margin-bottom:24px;">
@@ -191,7 +191,7 @@ export async function sendContactMessage(to: string, data: { name: string; email
     replyTo: data.email,
     subject: `Website message from ${data.name}`,
     html: baseTemplate("Website Message", `
-      <h2 style="font-size:20px;color:#1E0F0A;margin:0 0 8px;">Message from ${escHtml(data.name)}</h2>
+      <h2 style="font-size:20px;color:#1F1B18;margin:0 0 8px;">Message from ${escHtml(data.name)}</h2>
       <p style="font-size:13px;color:#666;margin:0 0 24px;">${escHtml(data.email)}</p>
       <p style="font-size:13px;color:#333;white-space:pre-wrap;">${escHtml(data.message)}</p>`),
   });

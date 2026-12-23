@@ -9,7 +9,7 @@ export type Values = Record<string, unknown>;
 export interface FieldDef {
   key: string;
   label: string;
-  type?: "text" | "textarea" | "number" | "toggle" | "image" | "link" | "select" | "date" | "items";
+  type?: "text" | "textarea" | "number" | "toggle" | "image" | "link" | "select" | "date" | "items" | "cards";
   hint?: string;
   placeholder?: string;
   required?: boolean;
@@ -20,9 +20,11 @@ export interface FieldDef {
   options?: { value: string; label: string }[];
   /** Upload folder for pictures. */
   folder?: string;
+  /** What a card can have besides its title and text. */
+  parts?: ("image" | "link" | "products")[];
 }
 
-const LINKS = ["/products", "/products?sort=newest", "/products?sort=popular", "/products?sale=true", "/products?tryon=true", "/collections", "/designers", "/size-guide", "/about", "/contact", "/faqs", "/shipping", "/refund", "/track-order"];
+const LINKS = ["/products", "/products?sort=newest", "/products?sort=popular", "/products?sale=true", "/products?tryon=true", "/collections", "/custom-tailoring", "/size-guide", "/about", "/contact", "/faqs", "/shipping", "/refund", "/custom-order-policy", "/track-order"];
 export const isLink = (value: string) => /^(\/(?!\/)|#|https?:\/\/|mailto:|tel:)/i.test(value);
 
 /** Draws a form from a list of fields, so every editor looks and behaves the same. */
@@ -45,8 +47,35 @@ function Field({ field: f, value, onChange }: { field: FieldDef; value: unknown;
     case "image": return <ImageInput label={common.label} hint={f.hint} folder={f.folder ?? "content"} value={text} onChange={onChange} />;
     case "link": return <><Input {...common} list={listId} maxLength={500} placeholder={f.placeholder ?? "/products"} onChange={change} /><datalist id={listId}>{LINKS.map((l) => <option key={l} value={l} />)}</datalist></>;
     case "items": return <Items label={f.label} hint={f.hint} value={Array.isArray(value) ? value : []} onChange={onChange} />;
+    case "cards": return <Cards field={f} value={Array.isArray(value) ? value : []} onChange={onChange} />;
     default: return <Input {...common} maxLength={f.max ?? 300} onChange={change} />;
   }
+}
+
+type Card = { title?: string; text?: string; image?: string; link?: string; products?: string };
+
+function Cards({ field: f, value, onChange }: { field: FieldDef; value: Card[]; onChange: (value: unknown) => void }) {
+  const set = (i: number, data: Card) => onChange(value.map((card, j) => (j === i ? { ...card, ...data } : card)));
+  const has = (part: "image" | "link" | "products") => f.parts?.includes(part);
+  return (
+    <fieldset>
+      <legend className="text-xs font-medium text-gray-600 mb-1.5">{f.label}</legend>
+      <div className="space-y-3">
+        {value.map((card, i) => (
+          <div key={i} className="border border-gray-200 rounded p-3 space-y-3">
+            <div className="flex items-center justify-between"><span className="text-xs text-gray-600">Card {i + 1}</span><IconButton label={`Remove card ${i + 1}`} onClick={() => onChange(value.filter((_, j) => j !== i))} className="!text-red-700"><Trash2 size={16} /></IconButton></div>
+            <Input label="Title" maxLength={100} value={card.title ?? ""} onChange={(e) => set(i, { title: e.target.value })} />
+            <Input label="Text" maxLength={300} value={card.text ?? ""} onChange={(e) => set(i, { text: e.target.value })} />
+            {has("image") && <ImageInput label="Picture" folder={f.folder ?? "content"} value={card.image ?? ""} onChange={(image) => set(i, { image: String(image ?? "") })} />}
+            {has("link") && <Input label="Link" maxLength={500} placeholder="/products?category=tops" value={card.link ?? ""} onChange={(e) => set(i, { link: e.target.value })} />}
+            {has("products") && <Input label="Products of this outfit" maxLength={600} placeholder="line-shirt, straight-trouser" hint="The last part of each product's web address, separated by commas." value={card.products ?? ""} onChange={(e) => set(i, { products: e.target.value })} />}
+          </div>
+        ))}
+      </div>
+      <Button variant="secondary" className="mt-2 !py-1.5" disabled={value.length >= 12} onClick={() => onChange([...value, { title: "", text: "" }])}><Plus size={14} />Add card</Button>
+      {f.hint && <p className="text-xs text-gray-500 mt-1">{f.hint}</p>}
+    </fieldset>
+  );
 }
 
 function Items({ label, hint, value, onChange }: { label: string; hint?: string; value: { title: string; text: string }[]; onChange: (value: unknown) => void }) {
@@ -77,6 +106,10 @@ export function checkFields(fields: FieldDef[], values: Values): string {
     const text = String(values[f.key] ?? "").trim();
     if (f.required && !text) return `Please fill in “${f.label}”.`;
     if (f.type === "link" && text && !isLink(text)) return `“${f.label}” must start with / or https://`;
+    if (f.type === "cards" && Array.isArray(values[f.key])) {
+      const wrong = (values[f.key] as Card[]).find((c) => c.link?.trim() && !isLink(c.link.trim()));
+      if (wrong) return `The link of “${wrong.title || "a card"}” must start with / or https://`;
+    }
     if (f.type === "number" && text) {
       const n = Number(text);
       if (!Number.isFinite(n) || n < (f.min ?? 0) || (f.max !== undefined && n > f.max)) return `“${f.label}” must be a number from ${f.min ?? 0}${f.max !== undefined ? ` to ${f.max}` : ""}.`;
@@ -90,7 +123,7 @@ export function toBody(fields: FieldDef[], values: Values): Values {
   return Object.fromEntries(fields.map((f) => {
     const value = values[f.key];
     if (f.type === "toggle") return [f.key, typeof value === "boolean" ? value : !!f.fallback];
-    if (f.type === "items") return [f.key, value ?? []];
+    if (f.type === "items" || f.type === "cards") return [f.key, value ?? []];
     const text = String(value ?? "").trim();
     if (!text) return [f.key, null];
     return [f.key, f.type === "number" ? Number(text) : text];

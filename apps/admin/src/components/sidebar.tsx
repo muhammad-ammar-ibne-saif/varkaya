@@ -3,7 +3,7 @@
 import { clsx } from "clsx";
 import {
   BarChart3, Bell, Boxes, Clock, Cpu, CreditCard, DollarSign, ExternalLink, FileText, FolderOpen, HelpCircle, Image, LayoutDashboard, LogOut, Mail,
-  Megaphone, Navigation, Package, PanelsTopLeft, Settings, Shapes, Shield, ShoppingCart, SlidersHorizontal, Tags, Truck, UserCircle, Users, X,
+  Megaphone, Navigation, Package, PanelsTopLeft, Settings, Shapes, Shield, ShoppingCart, SlidersHorizontal, Tags, Truck, Users, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -31,7 +31,6 @@ const SECTIONS = [
     { label: "Inventory", href: "/inventory", icon: Boxes },
     { label: "Categories", href: "/categories", icon: Shapes },
     { label: "Collections", href: "/collections", icon: FolderOpen },
-    { label: "Designers", href: "/designers", icon: UserCircle },
     { label: "Media library", href: "/media", icon: Image },
   ] },
   { label: "Website", items: [

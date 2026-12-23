@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
-import { HOMEPAGE_SECTIONS } from "./homepage-sections";
+import content from "../content/varkaya.json";
 
 const prisma = new PrismaClient();
 
@@ -18,35 +18,11 @@ async function main() {
   // ── Site Settings ──
   const settings = [
     { key: "brand_name", value: "VARKAYA" },
-    { key: "tagline", value: "AI-Powered Pakistani Fashion" },
     { key: "logo_url", value: "/logo.png" },
-    {
-      key: "colors",
-      value: {
-        primary: "#7B2332",
-        background: "#FFFAF5",
-        dark: "#1E0F0A",
-        gold: "#B8956A",
-        green: "#5B6B4A",
-        text: "#4A3228",
-        textLight: "#6B5B54",
-      },
-    },
-    {
-      key: "fonts",
-      value: {
-        heading: "Cormorant Garamond",
-        body: "Inter",
-      },
-    },
-    {
-      key: "seo",
-      value: {
-        title: "Varkaya — AI-Powered Pakistani Fashion",
-        description:
-          "Discover student-designed fashion with AI Virtual Try-On. Shop curated Pakistani fashion from emerging designers.",
-      },
-    },
+    { key: "fonts", value: { heading: "Cormorant Garamond", body: "Inter" } },
+    // The API replaces the content of the first shop once. A new shop starts with the new content.
+    { key: "content_version", value: 2 },
+    ...Object.entries(content.settings).map(([key, value]) => ({ key, value })),
   ];
 
   for (const s of settings) {
@@ -57,96 +33,24 @@ async function main() {
     });
   }
 
-  // ── Navigation ──
-  const headerNav = [
-    { label: "Home", href: "/", order: 0 },
-    { label: "Shop", href: "/products", order: 1 },
-    { label: "Contact", href: "/contact", order: 2 },
-  ];
-  for (const item of headerNav) {
-    await prisma.navigationItem.create({
-      data: { ...item, location: "header", visible: true },
-    });
+  // ── Homepage. Without a menu of its own, the shop shows its standard one ──
+  await prisma.announcementBar.create({ data: { ...content.announcement, visible: true } });
+  await prisma.pageSection.createMany({ data: content.homepage.map((type, order) => ({ type, order, pageSlug: "homepage", visible: true, config: "{}" })) });
+  await prisma.carouselSlide.create({ data: { ...content.slide, order: 0, active: true } });
+
+  // ── Categories and Collections ──
+  const categoryIds: Record<string, string> = {};
+  for (const [order, { children, ...main }] of content.categories.entries()) {
+    const parent = await prisma.category.create({ data: { ...main, order } });
+    for (const [i, [name, slug]] of children.entries()) categoryIds[slug] = (await prisma.category.create({ data: { name, slug, parentId: parent.id, order: i } })).id;
   }
+  const collectionIds: Record<string, string> = {};
+  for (const [order, c] of content.collections.entries()) collectionIds[c.slug] = (await prisma.collection.create({ data: { ...c, order, featured: true } })).id;
 
-  // ── Announcement Bar ──
-  await prisma.announcementBar.create({
-    data: {
-      text: "Free Shipping on Orders Above Rs. 5,000 — Shop Now",
-      link: "/products",
-      visible: true,
-    },
-  });
-
-  // ── Homepage Sections ──
-  const sections = HOMEPAGE_SECTIONS;
-  for (const s of sections) {
-    await prisma.pageSection.create({
-      data: { type: s.type, order: s.order, pageSlug: "homepage", visible: true, config: JSON.stringify(s.config) },
-    });
+  // ── Products. They are "Coming soon" until they have sizes and stock ──
+  for (const { category, collections, images, ...product } of content.products) {
+    await prisma.product.create({ data: { ...product, status: product.price > 0 ? "published" : "draft", images: { create: images.map((url, order) => ({ url, alt: product.name, order })) }, categoryId: categoryIds[category], collections: { create: collections.map((slug) => ({ collectionId: collectionIds[slug] })) } } });
   }
-
-  // ── Carousel Slides ──
-  const slides = [
-    {
-      title: "AI-Powered Fashion",
-      subtitle: "Try before you buy with our Virtual Try-On",
-      imageUrl: "/images/hero-1.svg",
-      ctaText: "Shop Now",
-      ctaLink: "/products",
-      order: 0,
-    },
-    {
-      title: "Student Designer Collection",
-      subtitle: "Discover unique pieces from Pakistan's emerging talent",
-      imageUrl: "/images/hero-2.svg",
-      ctaText: "Explore",
-      ctaLink: "/collections",
-      order: 1,
-    },
-    {
-      title: "New Arrivals",
-      subtitle: "Fresh styles just landed",
-      imageUrl: "/images/hero-3.svg",
-      ctaText: "View All",
-      ctaLink: "/products?sort=newest",
-      order: 2,
-    },
-  ];
-  for (const slide of slides) {
-    await prisma.carouselSlide.create({ data: { ...slide, active: true } });
-  }
-
-  // ── Categories ──
-  const categories = [
-    { name: "Women", slug: "women" },
-    { name: "Accessories", slug: "accessories" },
-  ];
-  for (const cat of categories) {
-    await prisma.category.create({ data: cat });
-  }
-
-  // ── Collections ──
-  const collections = [
-    { name: "Formal Wear", slug: "formal-wear", featured: true, order: 0 },
-    { name: "Casual Chic", slug: "casual-chic", featured: true, order: 1 },
-    { name: "Bridal Collection", slug: "bridal", featured: true, order: 2 },
-    { name: "Street Style", slug: "street-style", featured: true, order: 3 },
-    { name: "Eastern Fusion", slug: "eastern-fusion", featured: true, order: 4 },
-  ];
-  for (const col of collections) {
-    await prisma.collection.create({ data: col });
-  }
-
-  // ── Designers ──
-  await prisma.designer.create({
-    data: {
-      name: "Ayesha Khan",
-      slug: "ayesha-khan",
-      bio: "A final year student at PIFD, specializing in sustainable fashion with a modern twist on traditional Pakistani aesthetics.",
-      university: "PIFD",
-    },
-  });
 
   // ── Payment Methods ──
   const payments = [
@@ -166,33 +70,17 @@ async function main() {
     ],
   });
 
-  // ── FAQ Categories ──
-  const faqCat = await prisma.faqCategory.create({
-    data: { name: "Orders & Shipping", icon: "package", order: 0 },
-  });
-  await prisma.faqEntry.createMany({
-    data: [
-      { question: "How long does shipping take?", answer: "Standard delivery takes 3-5 business days across Pakistan. Express delivery arrives in 1-2 business days.", order: 0, categoryId: faqCat.id },
-      { question: "Do you offer free shipping?", answer: "Yes! All orders above Rs. 5,000 qualify for free standard shipping anywhere in Pakistan.", order: 1, categoryId: faqCat.id },
-    ],
-  });
-
-  const faqCat2 = await prisma.faqCategory.create({
-    data: { name: "AI Features", icon: "sparkles", order: 1 },
-  });
-  await prisma.faqEntry.createMany({
-    data: [
-      { question: "How does the Virtual Try-On work?", answer: "Upload a full-body photo on a product page and the AI creates a picture of you wearing the outfit. It gives a good impression, but the real fit can differ.", order: 0, categoryId: faqCat2.id },
-      { question: "Is my photo safe and private?", answer: "Your photo is sent securely to Replicate, the company that runs the AI model for us. Varkaya does not save it. Replicate keeps photos for a limited time under its own privacy policy.", order: 1, categoryId: faqCat2.id },
-    ],
-  });
+  // ── FAQs ──
+  for (const [order, { name, icon, items }] of content.faqs.entries()) {
+    await prisma.faqCategory.create({ data: { name, icon, order, items: { create: items.map(([question, answer], i) => ({ question, answer, order: i })) } } });
+  }
 
   // ── AI Settings ──
   const aiSettings = [
     { key: "tryon_enabled", value: true },
     { key: "tryon_quality", value: "high" },
     { key: "style_match_enabled", value: true },
-    { key: "search_trending_tags", value: ["kurta", "formal", "bridal", "casual", "summer"] },
+    { key: "search_trending_tags", value: content.searches },
   ];
   for (const s of aiSettings) {
     await prisma.aiSetting.create({ data: { key: s.key, value: s.value } });
@@ -208,66 +96,6 @@ async function main() {
       role: "super_admin",
     },
   });
-
-  // ── Sample Products ──
-  const womenCat = await prisma.category.findUnique({ where: { slug: "women" } });
-  const designer = await prisma.designer.findUnique({ where: { slug: "ayesha-khan" } });
-
-  if (womenCat && designer) {
-    await prisma.product.create({
-      data: {
-        name: "Embroidered Silk Kurta",
-        slug: "embroidered-silk-kurta",
-        description: "Hand-embroidered silk kurta with intricate threadwork. A perfect blend of tradition and contemporary design.",
-        price: 8500,
-        compareAtPrice: 12000,
-        status: "published",
-        aiTryOnEnabled: true,
-        trending: true,
-        categoryId: womenCat.id,
-        designerId: designer.id,
-        images: {
-          create: [
-            { url: "/images/products/kurta-1.svg", alt: "Embroidered Silk Kurta - Front", order: 0 },
-            { url: "/images/products/kurta-2.svg", alt: "Embroidered Silk Kurta - Back", order: 1 },
-          ],
-        },
-        variants: {
-          create: [
-            { size: "S", color: "Maroon", colorHex: "#7B2332", stock: 15, sku: "ESK-S-MAR" },
-            { size: "M", color: "Maroon", colorHex: "#7B2332", stock: 20, sku: "ESK-M-MAR" },
-            { size: "L", color: "Maroon", colorHex: "#7B2332", stock: 10, sku: "ESK-L-MAR" },
-          ],
-        },
-      },
-    });
-
-    await prisma.product.create({
-      data: {
-        name: "Printed Lawn Suit",
-        slug: "printed-lawn-suit",
-        description: "Premium printed lawn suit with chiffon dupatta. Light and breathable for everyday wear.",
-        price: 4200,
-        status: "published",
-        aiTryOnEnabled: true,
-        trending: true,
-        categoryId: womenCat.id,
-        designerId: designer.id,
-        images: {
-          create: [
-            { url: "/images/products/lawn-1.svg", alt: "Printed Lawn Suit", order: 0 },
-          ],
-        },
-        variants: {
-          create: [
-            { size: "S", color: "Green", colorHex: "#5B6B4A", stock: 25, sku: "PLS-S-GRN" },
-            { size: "M", color: "Green", colorHex: "#5B6B4A", stock: 30, sku: "PLS-M-GRN" },
-            { size: "L", color: "Green", colorHex: "#5B6B4A", stock: 20, sku: "PLS-L-GRN" },
-          ],
-        },
-      },
-    });
-  }
 
   console.log("Seed complete");
 }

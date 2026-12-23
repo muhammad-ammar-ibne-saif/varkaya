@@ -7,7 +7,11 @@ import { fetchProducts, orElse, orNull } from "@/lib/api";
 import { absoluteUrl, API_URL, formatPrice, imageUrl, jsonLd, SITE_URL } from "@/lib/format";
 import { getAiSettings, getShipping, getSite } from "@/lib/site";
 import type { ProductSummary } from "@/lib/types";
-import { Product, ProductDetails } from "./product-details";
+import { LookPieces } from "@/components/look-card";
+import { getCategories } from "@/lib/catalog";
+import { isComingSoon, type Product } from "@/lib/product";
+import { list, productInfo } from "@/lib/product-info";
+import { ProductDetails } from "./product-details";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -16,7 +20,7 @@ const getProduct = cache((slug: string) => orNull(fetchProducts<Product>(`/${slu
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct((await params).slug);
   if (!product) return { title: "Product not found", robots: { index: false } };
-  const description = product.description?.slice(0, 160) || `Shop ${product.name} for ${formatPrice(product.price)}. Custom sizing and delivery across Pakistan.`;
+  const description = productInfo(product.description).text.slice(0, 160) || `Shop ${product.name} for ${formatPrice(product.price)}, with delivery across Pakistan.`;
   const image = absoluteUrl(imageUrl(product.images[0]?.url, 1200));
   return {
     title: product.name,
@@ -35,9 +39,16 @@ async function getRecommendations(id: string): Promise<ProductSummary[]> {
 export default async function ProductDetailPage({ params }: Props) {
   const product = await getProduct((await params).slug);
   if (!product) notFound();
-  const [recommendations, ai, shipping, { brandName }] = await Promise.all([
-    orElse(getRecommendations(product.id), []), getAiSettings(), getShipping(), getSite(),
+  const info = productInfo(product.description);
+  const [suggested, ai, shipping, { brandName, sizeCharts }, categories, matches] = await Promise.all([
+    orElse(getRecommendations(product.id), []), getAiSettings(), getShipping(), getSite(), getCategories(),
+    // Chosen by hand in the admin panel, so these really go together.
+    Promise.all(list(info.facts["Goes with"]).slice(0, 5).map((slug) => orElse(getProduct(slug), null))),
   ]);
+  const look = matches.filter((m): m is Product => !!m && m.id !== product.id);
+  const recommendations = suggested.filter((r) => !look.some((l) => l.id === r.id));
+  const parent = categories.find((c) => c.id === product.category?.parentId)?.slug ?? product.category?.slug ?? "";
+  const chart = sizeCharts.find((c) => Array.isArray(c?.rows) && c.rows.every(Array.isArray) && !/^men/i.test(c.name))?.rows ?? [];
 
   const url = `${SITE_URL}/products/${product.slug}`;
   const crumbs = [
@@ -49,11 +60,12 @@ export default async function ProductDetailPage({ params }: Props) {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Product", name: product.name, description: product.description ?? undefined, url,
+        "@type": "Product", name: product.name, description: info.text || undefined, url,
         image: product.images.map((i) => absoluteUrl(imageUrl(i.url))),
-        brand: { "@type": "Brand", name: product.designer?.name || brandName },
+        brand: { "@type": "Brand", name: brandName },
         category: product.category?.name,
-        offers: {
+        // Search engines should not list a price for something that is not for sale yet.
+        offers: isComingSoon(product) ? undefined : {
           "@type": "Offer", price: Number(product.price), priceCurrency: "PKR", url,
           availability: `https://schema.org/${product.variants.some((v) => v.stock > 0) ? "InStock" : "OutOfStock"}`,
           seller: { "@type": "Organization", name: brandName },
@@ -74,11 +86,18 @@ export default async function ProductDetailPage({ params }: Props) {
         <span className="text-varkaya-text">{product.name}</span>
       </nav>
 
-      <ProductDetails key={product.id} product={product} tryOn={ai.tryOnEnabled && product.aiTryOnEnabled && product.images.length > 0} freeAbove={shipping.freeAbove} estimatedDays={shipping.estimatedDays} />
+      <ProductDetails key={product.id} product={product} tryOn={ai.tryOnEnabled && product.aiTryOnEnabled && product.images.length > 0} freeAbove={shipping.freeAbove} estimatedDays={shipping.estimatedDays} chart={chart} lowerBody={parent === "bottoms"} />
+
+      {look.length > 0 && (
+        <section className="mt-20 border-t border-varkaya-dark/10 pt-14 max-w-2xl mx-auto">
+          <h2 className="font-heading text-4xl font-light text-center mb-8">Complete the look</h2>
+          <LookPieces pieces={look} />
+        </section>
+      )}
 
       {recommendations.length > 0 && (
-        <section className="mt-14 border-t border-varkaya-primary/10 pt-10">
-          <h2 className="font-heading text-3xl font-light text-center mb-8">You may also like</h2>
+        <section className="mt-20 border-t border-varkaya-dark/10 pt-14">
+          <h2 className="font-heading text-4xl font-light text-center mb-10">You may also like</h2>
           <ProductGrid products={recommendations} />
         </section>
       )}

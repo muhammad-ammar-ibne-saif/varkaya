@@ -2,7 +2,7 @@
 
 export const DEFAULT_SETTINGS: Record<string, unknown> = {
   brand_name: "VARKAYA",
-  tagline: "AI-Powered Pakistani Fashion",
+  tagline: "Contemporary dressing, designed for every season",
   logo_url: "/logo.png",
   contact: {
     email: "support@varkaya.com",
@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   },
   social: { instagram: "", facebook: "", tiktok: "", youtube: "" },
   footer: {
-    about: "AI-powered women's formal fashion from Pakistan. Tailored suits, blazers and formal wear with virtual try-on.",
+    about: "A contemporary women's fashion label. Everyday essentials, distinctive silhouettes and modern tailoring for every season.",
     note: "Designed in Pakistan",
   },
   size_charts: [
@@ -36,66 +36,83 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
         "For a relaxed fit, go one size up. For tailored styles, use exact measurements.",
       ],
     },
-    {
-      name: "Men",
-      rows: [
-        ["Size", "Chest", "Waist", "Hips", "Shoulder", "Sleeve", "Length"],
-        ["S", "36", "30", "37", "16.5", "24", "28"],
-        ["M", "38", "32", "39", "17", "24.5", "29"],
-        ["L", "40", "34", "41", "17.5", "25", "30"],
-        ["XL", "42", "36", "43", "18", "25.5", "31"],
-        ["XXL", "44", "38", "45", "18.5", "26", "32"],
-      ],
-      tips: [
-        "Chest: Measure around the widest part of your chest, under your arms.",
-        "Waist: Measure around your natural waist, at the belly button level.",
-        "For shalwar kameez, the length is measured from the shoulder to the desired hemline.",
-      ],
-    },
   ],
 };
 
 export const DEFAULT_PAGES: Record<string, { title: string; content: string }> = {
   about: {
-    title: "About Varkaya",
-    content: `Where tradition meets innovation. Where emerging designers meet the world.
+    title: "A different way to dress.",
+    content: `Varkaya is a contemporary women's fashion label built around thoughtful design, modern silhouettes and everyday versatility.
 
-## Our Mission
+We believe clothing should move with the woman wearing it. From the ease of a summer polo to the structure of a tailored trouser, every piece should have a purpose beyond simply looking good.
 
-Varkaya is a Pakistani fashion marketplace built to empower student designers and bring their creations to a wider audience. We believe the next generation of Pakistani fashion talent deserves a platform that matches their ambition, one that combines technology with the richness of our textile heritage.
+Our collections bring together structure, comfort and expression, creating a wardrobe that works across seasons, settings and occasions.
 
-## AI-Powered Shopping
+**Designed in Pakistan. Made for the modern wardrobe.**
 
-Our Virtual Try-On lets you upload a photo and see how an outfit could look on you before you buy. Our search understands everyday language, so you can type "red formal dress under 5000" and find what you need.
+## Our philosophy
 
-## Supporting Student Designers
+Everyday clothing deserves the same care as clothing for a special day. We would rather make a few pieces you reach for every week than many you wear once.
 
-The designers on Varkaya are students and recent graduates of Pakistan's design institutions. We give them a storefront, logistics support and access to customers across Pakistan, so they can focus on creating beautiful fashion.
+## How we design
 
-[Meet our designers](/designers)
+We begin with the silhouette: how a sleeve stands, where a waist sits, how a leg falls. Then we ask what it goes with. Every piece should work with several others in the collection.
 
-## Custom Sizing
+## Fabric and fit
 
-One size does not fit all. You can order in your own measurements: bust, waist, hips, shoulder, length and sleeves. It takes a few extra days, but the fit is worth it.
+We choose fabric for the season and for the way it falls. Product pages tell you what a piece is made of, how it fits and, where we have them, the measurements of the finished garment.
 
-[See the size guide](/size-guide)`,
+## Made to your measure
+
+Coats and selected pieces can be made to your own measurements. You see the price before anything begins.`,
+  },
+  "custom-tailoring": {
+    title: "Made to your measure.",
+    content: "Thoughtful tailoring, shaped around your measurements and your personal style. We make coats and selected pieces to order, and you approve the design and the price before anything begins.",
+  },
+  "custom-order-policy": {
+    title: "Custom Order Policy",
+    content: `## Quotation
+
+Every custom piece starts with a request. We reply with a quotation that lists the design, fabric, colour, measurements, final price and expected time. Nothing is ordered until you approve it.
+
+## Advance payment
+
+Work begins after you approve the quotation and pay a 50% advance by JazzCash or EasyPaisa. The remaining amount is due as agreed in the quotation.
+
+## Changes and cancellation
+
+You can change or cancel your order free of charge until you have paid the advance. After that, tell us as soon as possible. If we have already cut the fabric, the advance covers the work and material and may not be refundable.
+
+## Your measurements
+
+We make the piece to the measurements you send us. Please check them twice, or ask us for help. We use them only for your order.
+
+## If something is wrong
+
+Custom pieces cannot be returned because of a change of mind. This does not apply if a piece is faulty, damaged or not what we agreed in the quotation. In that case, contact us within 48 hours of delivery with photos and we will alter it, make it again or refund you. Nothing here limits the rights you have under the law.
+
+## Questions
+
+Use our [contact page](/contact).`,
   },
   privacy: {
     title: "Privacy Policy",
     content: `## Information We Collect
 
-When you use Varkaya, we collect the information you give us: your name, email address, phone number and delivery address when you place an order or create an account.
+When you use Varkaya, we collect the information you give us: your name, email address, phone number and delivery address when you place an order or create an account, and your measurements when you ask for a custom piece.
 
 ## How We Use Your Information
 
 - To process and deliver your orders
+- To make custom pieces to your measurements
 - To send order confirmations and delivery updates
 - To answer your questions
 - To send news and offers, if you signed up for them
 
 ## AI Try-On Photos
 
-When you use Virtual Try-On, your photo is sent securely to Replicate, the company that runs the AI model for us, which creates the picture. Varkaya does not save your photo. Replicate keeps submitted photos and results for a limited time under its own privacy policy. Please only upload photos of yourself, or of someone who has agreed.
+When you use “Preview on me”, your photo is sent securely to Replicate, the company that runs the AI model for us, which creates the picture. Varkaya does not save your photo. Replicate keeps submitted photos and results for a limited time under its own privacy policy. Please only upload photos of yourself, or of someone who has agreed.
 
 ## Who We Share Information With
 
@@ -107,7 +124,7 @@ The website uses encrypted connections (HTTPS) and passwords are stored in scram
 
 ## Browser Storage
 
-We use your browser's storage to keep your cart and to keep you signed in. Clearing your browser data removes it.
+We use your browser's storage to keep your bag, to keep you signed in, and to remember the measurements you enter in the size guide. Clearing your browser data removes it. Measurements leave your browser only when you send us a custom tailoring request.
 
 ## Contact
 
@@ -127,9 +144,9 @@ All prices are in Pakistani Rupees (PKR). We may change prices without notice, b
 
 Placing an order is an offer to buy. We may accept or decline any order. You will receive an email when we receive your order. Orders paid by JazzCash or EasyPaisa are confirmed once the payment arrives.
 
-## Custom-Sized Items
+## Custom Pieces
 
-Items made to your measurements need a 50% advance payment. They are made for you and cannot be returned unless they are faulty.
+Pieces made to your measurements follow our [custom order policy](/custom-order-policy). You approve a quotation and pay a 50% advance before we begin.
 
 ## Shipping and Delivery
 
@@ -137,7 +154,7 @@ Delivery options and prices are shown at checkout. Delivery times are estimates.
 
 ## Intellectual Property
 
-The designs, text, images and logos on this website belong to Varkaya and its designers. Please do not copy or distribute them without permission.
+The designs, text, images and logos on this website belong to Varkaya. Please do not copy or distribute them without permission.
 
 ## Limitation of Liability
 
@@ -148,10 +165,10 @@ Varkaya is not liable for indirect or consequential damages arising from the use
 For questions about these terms, use our [contact page](/contact).`,
   },
   refund: {
-    title: "Refund & Return Policy",
+    title: "Returns & Exchanges",
     content: `## Return Window
 
-You may return items within 7 days of delivery. Items must be unused, unwashed and in their original packaging with all tags attached. Sale items and custom-made products cannot be returned unless they are faulty.
+You may return items within 7 days of delivery. Items must be unused, unwashed and in their original packaging with all tags attached. Sale items cannot be returned unless they are faulty, damaged or not what you ordered. Custom pieces follow our [custom order policy](/custom-order-policy).
 
 ## How to Start a Return
 
@@ -182,9 +199,9 @@ We deliver across Pakistan.
 
 The available delivery options, with their prices and estimated times, are shown at checkout before you pay. Delivery times are estimates and can take longer during sales and public holidays.
 
-## Custom-Sized Orders
+## Custom Pieces
 
-Items made to your measurements need about 7–10 extra business days before they are shipped.
+The time we need for a custom piece is written in your quotation.
 
 ## Tracking
 

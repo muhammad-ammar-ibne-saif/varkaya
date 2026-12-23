@@ -14,8 +14,8 @@ type Tab = "brand" | "contact" | "look" | "search" | "sizes";
 
 // These two lists must match apps/web/src/lib/site.ts
 const COLORS = {
-  primary: { label: "Main colour", fallback: "#7B2332" }, background: { label: "Background", fallback: "#FFFAF5" }, dark: { label: "Dark areas and headings", fallback: "#1E0F0A" }, gold: { label: "Accent", fallback: "#B8956A" },
-  green: { label: "Second accent", fallback: "#5B6B4A" }, text: { label: "Text", fallback: "#4A3228" }, textLight: { label: "Light text", fallback: "#6B5B54" },
+  primary: { label: "Main colour", fallback: "#1F1B18" }, background: { label: "Background", fallback: "#FAF7F2" }, dark: { label: "Dark areas and headings", fallback: "#1F1B18" }, gold: { label: "Accent", fallback: "#8C7A68" },
+  green: { label: "Second accent", fallback: "#5F6656" }, text: { label: "Text", fallback: "#3B342F" }, textLight: { label: "Light text", fallback: "#6E645C" },
 };
 const FONTS = ["Cormorant Garamond", "Playfair Display", "Libre Baskerville", "DM Serif Display", "Marcellus", "Lora", "Inter", "Poppins", "Montserrat", "Work Sans", "DM Sans", "Lato"];
 

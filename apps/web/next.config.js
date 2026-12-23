@@ -41,6 +41,9 @@ module.exports = {
     return [
       { source: "/account/orders", destination: "/account", permanent: false },
       { source: "/ai-try-on", destination: "/products?tryon=true", permanent: false },
+      { source: "/our-story", destination: "/about", permanent: false },
+      // Varkaya sells its own designs. These pages belonged to an earlier idea.
+      { source: "/designers/:slug*", destination: "/about", permanent: false },
     ];
   },
 };

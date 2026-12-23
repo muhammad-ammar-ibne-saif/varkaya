@@ -12,7 +12,7 @@ export default function CarouselPage() {
       toggle={{ key: "active", label: "Visible" }}
       defaults={{ ctaText: "Shop now", ctaLink: "/products", active: true }}
       fields={[
-        { key: "imageUrl", label: "Picture", type: "image", folder: "carousel", required: true, hint: "A wide picture works best, for example 2000 by 1000 pixels." },
+        { key: "imageUrl", label: "Picture", type: "image", folder: "carousel", required: true, hint: "A wide picture works best, for example 2000 by 1000 pixels. For a bright picture, add #light to the end of its address to get dark text." },
         { key: "title", label: "Title", required: true, max: 120 },
         { key: "subtitle", label: "Text below the title", max: 300 },
         { key: "ctaText", label: "Button text", max: 40 },

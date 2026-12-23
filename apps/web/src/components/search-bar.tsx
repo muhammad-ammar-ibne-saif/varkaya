@@ -4,9 +4,8 @@ import { Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { request } from "@/lib/client-api";
 import { formatPrice, imageUrl } from "@/lib/format";
-import type { ProductPage, ProductSummary } from "@/lib/types";
+import type { ProductSummary } from "@/lib/types";
 import { SearchHint } from "./search-hint";
 
 type Status = "idle" | "loading" | "done" | "error";
@@ -30,7 +29,8 @@ export function SearchBar({ tags }: { tags: string[] }) {
     setStatus("loading");
     let stale = false;
     const timer = setTimeout(() => {
-      request<ProductPage>(`/api/ai/search?${new URLSearchParams({ q: term, limit: "6" })}`)
+      fetch(`/api/search?${new URLSearchParams({ q: term })}`)
+        .then((res) => (res.ok ? (res.json() as Promise<{ products: ProductSummary[] }>) : Promise.reject(new Error("Search failed"))))
         .then((data) => {
           if (stale) return;
           setResults(data.products);
@@ -95,7 +95,7 @@ export function SearchBar({ tags }: { tags: string[] }) {
       {field("hidden md:flex h-10 w-56 xl:w-64 rounded-full border border-transparent bg-black/5 pl-4 pr-3 transition-colors focus-within:border-varkaya-primary/40 focus-within:bg-white")}
 
       {open && (
-        <div className="absolute inset-x-3 md:inset-x-auto md:right-0 top-full mt-2 md:w-[420px] bg-white shadow-2xl border border-black/5 rounded-lg z-[60] overflow-hidden">
+        <div className="absolute inset-x-3 md:inset-x-auto md:right-0 top-full mt-2 md:w-[420px] bg-white shadow-xl border border-black/10 z-[60] overflow-hidden">
           {field("flex md:hidden h-12 border-b border-black/5 px-4", phoneInput)}
 
           <div className="max-h-[60vh] overflow-y-auto" aria-live="polite">
@@ -111,7 +111,7 @@ export function SearchBar({ tags }: { tags: string[] }) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">{p.name}</div>
-                      {p.designer && <div className="text-xs text-varkaya-text-light">by {p.designer.name}</div>}
+                      {p.category && <div className="text-xs text-varkaya-text-light">{p.category.name}</div>}
                     </div>
                     <div className="text-sm font-semibold text-varkaya-primary flex-shrink-0">{formatPrice(p.price)}</div>
                   </Link>

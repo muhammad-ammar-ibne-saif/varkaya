@@ -46,7 +46,7 @@ export default function ProductsPage() {
 
   return (
     <Page wide title="Products" subtitle={state.data && plural(state.data.total, "product")} actions={<Link href="/products/new" className={buttonClass()}><Plus size={16} />Add product</Link>}>
-      <Input label="Find a product" type="search" placeholder="Name, category or designer" wrapperClass="max-w-md mb-4" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+      <Input label="Find a product" type="search" placeholder="Name or category" wrapperClass="max-w-md mb-4" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <Tabs value={status} onChange={(s) => { setStatus(s); setPage(1); }} options={[{ value: "all", label: "All" }, ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }))]} />
       <Load state={state}>
         {({ products, pages }) => (

@@ -18,7 +18,6 @@ export interface CartItem {
   size?: string;
   color?: string;
   quantity: number;
-  designer?: string;
   customSize?: string;
   /** Known after a check with the shop. Not saved. */
   stock?: number;
@@ -80,7 +79,6 @@ function cleanItems(value: unknown): CartItem[] {
       image: text(raw.image) ?? "",
       size: text(raw.size),
       color: text(raw.color),
-      designer: text(raw.designer),
       customSize: text(raw.customSize),
       quantity: Math.min(Math.max(Math.trunc(Number(raw.quantity)) || 1, 1), MAX_QUANTITY),
     }];

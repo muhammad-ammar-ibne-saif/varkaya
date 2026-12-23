@@ -7,7 +7,7 @@ import { jsonLd } from "@/lib/format";
 
 interface FaqCategory { id: string; name: string; items: { id: string; question: string; answer: string }[] }
 
-export const metadata: Metadata = { title: "Frequently asked questions", description: "Answers about orders, delivery, sizing, returns, payment and virtual try-on." };
+export const metadata: Metadata = { title: "Frequently asked questions", description: "Answers about orders, delivery, sizing, custom tailoring, returns and payment." };
 
 export default async function FaqsPage() {
   const categories = (await fetchContent<FaqCategory[]>("/faqs")).filter((c) => c.items.length > 0);

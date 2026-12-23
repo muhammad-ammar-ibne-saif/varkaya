@@ -71,13 +71,14 @@ checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerReq
     if (!product) throw new HttpError(400, "An item in your cart is no longer available. Please remove it and try again.");
     const base = { productId: product.id, name: product.name, quantity: item.quantity, price: Number(product.price), color: item.color };
 
+    if (!product.variants.length) throw new HttpError(400, `${product.name} is not for sale yet.`);
     if (item.customSize) return { ...base, size: "Custom", customSize: item.customSize, variantId: undefined };
 
     const variant = item.variantId
       ? product.variants.find((v) => v.id === item.variantId)
       : product.variants.find((v) => (v.size ?? undefined) === item.size && (v.color ?? undefined) === item.color);
     if (!variant) {
-      throw new HttpError(400, product.variants.length ? `Please choose a size and colour for ${product.name}.` : `${product.name} is out of stock.`);
+      throw new HttpError(400, `Please choose a size and colour for ${product.name}.`);
     }
     return { ...base, size: variant.size ?? undefined, color: variant.color ?? undefined, customSize: undefined, variantId: variant.id };
   });

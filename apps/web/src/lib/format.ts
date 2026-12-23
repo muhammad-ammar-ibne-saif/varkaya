@@ -8,6 +8,7 @@ export function imageUrl(url: string | null | undefined, width?: number): string
   if (width && /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/v\d/.test(url)) {
     return url.replace("/upload/", `/upload/f_auto,q_auto,c_limit,w_${width}/`);
   }
+  if (width && url.startsWith("https://images.unsplash.com/")) return url.replace(/([?&])w=\d+/, `$1w=${width}`);
   return url.startsWith("/uploads/") ? `${API_URL}${url}` : url;
 }
 

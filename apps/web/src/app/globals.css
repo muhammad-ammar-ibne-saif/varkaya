@@ -11,10 +11,16 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-primary text-varkaya-cream text-xs tracking-[0.1em] uppercase font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-primary text-varkaya-cream text-xs tracking-[0.14em] uppercase font-medium hover:opacity-85 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center px-8 py-3.5 border border-varkaya-primary text-varkaya-primary text-xs tracking-[0.1em] uppercase font-semibold hover:bg-varkaya-primary hover:text-white transition-colors;
+    @apply inline-flex items-center justify-center px-8 py-3.5 border border-varkaya-primary text-varkaya-primary text-xs tracking-[0.14em] uppercase font-medium hover:bg-varkaya-primary hover:text-white transition-colors;
+  }
+  .eyebrow {
+    @apply text-[11px] tracking-[0.2em] uppercase text-varkaya-text-light;
+  }
+  .text-link {
+    @apply text-xs tracking-[0.12em] uppercase font-medium text-varkaya-dark border-b border-varkaya-dark/40 pb-1 hover:border-varkaya-dark;
   }
   .field {
     @apply w-full px-4 py-3 border border-gray-200 bg-white text-sm focus:outline-none focus:border-varkaya-primary aria-[invalid=true]:border-red-400;
@@ -22,6 +28,11 @@
   .field-label {
     @apply block text-xs text-gray-600 mb-1;
   }
+}
+
+/* The body of a garment drawing */
+.garment .f {
+  fill: rgb(255 255 255 / 0.55);
 }
 
 @keyframes slide-up {

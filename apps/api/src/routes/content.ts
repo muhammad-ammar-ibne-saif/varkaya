@@ -119,7 +119,7 @@ contentRouter.put("/sections/:id", async (req, res) => {
 
 const SECTION_TYPES = [
   "hero_carousel", "brand_features", "ai_tryon_banner", "trending_products", "featured_products", "collections_grid",
-  "ai_features", "designer_spotlight", "promo_banner", "why_us", "text_block", "newsletter",
+  "category_tiles", "new_collection", "wardrobe_edits", "shop_the_look", "brand_story", "gallery", "ai_features", "designer_spotlight", "promo_banner", "why_us", "text_block", "newsletter",
 ] as const;
 
 contentRouter.post("/sections/:pageSlug", async (req, res) => {

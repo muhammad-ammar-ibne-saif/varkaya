@@ -7,10 +7,12 @@ import { FormError } from "@/components/auth-card";
 import { ItemOptions } from "@/components/cart-line";
 import { Field } from "@/components/field";
 import { OrderStatus, paymentText } from "@/components/order-status";
+import { OrderTimeline } from "@/components/order-timeline";
 import { useToast } from "@/components/toast";
 import { useAuth } from "@/lib/auth-context";
 import { errorMessage, request } from "@/lib/client-api";
 import { formatDate, formatPrice, imageUrl } from "@/lib/format";
+import { BODY, Measurements, readMeasurements, saveMeasurements } from "@/lib/size-advice";
 import { isPakistaniMobile } from "@/lib/validate";
 
 interface Order {
@@ -30,10 +32,13 @@ interface Order {
   items: { id: string; name: string; quantity: number; price: string; size: string | null; color: string | null; customSize: string | null; product: { slug: string; images: { url: string }[] } | null }[];
 }
 
+const TABS = { orders: "Orders", measurements: "Measurements", profile: "Profile and addresses" };
+type Tab = keyof typeof TABS;
+
 export function AccountView() {
   const { customer, token, logout, loading } = useAuth();
   const router = useRouter();
-  const [tab, setTab] = useState<"orders" | "profile">("orders");
+  const [tab, setTab] = useState<Tab>("orders");
 
   useEffect(() => { if (!loading && !customer) router.replace("/login"); }, [customer, loading, router]);
   if (!customer || !token) return <div className="py-32 text-center text-sm text-varkaya-text-light">{loading ? "Loading…" : "Taking you to the sign-in page…"}</div>;
@@ -45,9 +50,9 @@ export function AccountView() {
         <button onClick={logout} className="text-sm text-red-600 hover:underline py-2">Sign out</button>
       </div>
       <div className="flex gap-2 mb-8 border-b border-varkaya-primary/10">
-        {(["orders", "profile"] as const).map((t) => <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`px-4 py-3 text-sm -mb-px border-b-2 ${tab === t ? "border-varkaya-primary text-varkaya-primary font-medium" : "border-transparent text-varkaya-text-light"}`}>{t === "orders" ? "Orders" : "Profile"}</button>)}
+        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`px-4 py-3 text-sm -mb-px border-b-2 ${tab === t ? "border-varkaya-primary text-varkaya-primary font-medium" : "border-transparent text-varkaya-text-light"}`}>{TABS[t]}</button>)}
       </div>
-      {tab === "orders" ? <Orders token={token} /> : <Profile />}
+      {tab === "orders" ? <Orders token={token} /> : tab === "measurements" ? <MyMeasurements /> : <Profile />}
     </div>
   );
 }
@@ -60,7 +65,7 @@ function Orders({ token }: { token: string }) {
 
   if (error) return <FormError message={error} />;
   if (!orders) return <p className="text-sm text-varkaya-text-light">Loading your orders…</p>;
-  if (orders.length === 0) return <div className="text-center py-12"><p className="text-sm text-varkaya-text-light mb-6">You have no orders yet.</p><Link href="/products" className="btn-primary">Shop all products</Link></div>;
+  if (orders.length === 0) return <div className="text-center py-12"><p className="text-sm text-varkaya-text-light mb-6">You have no orders yet.</p><Link href="/products" className="btn-primary">Shop all</Link></div>;
 
   return (
     <div className="space-y-4">
@@ -72,6 +77,7 @@ function Orders({ token }: { token: string }) {
             <span className="ml-auto flex items-center gap-3"><OrderStatus status={order.status} /><strong className="text-sm">{formatPrice(order.total)}</strong></span>
           </summary>
           <div className="px-5 pb-5 text-sm space-y-4">
+            <OrderTimeline status={order.status} />
             {order.paymentInstructions && <div className="bg-varkaya-gold/15 border border-varkaya-gold/40 p-4"><strong className="block mb-1">How to pay</strong>{order.paymentInstructions}</div>}
             {order.trackingNumber && <p>Courier tracking number: <strong className="font-mono">{order.trackingNumber}</strong></p>}
             <div className="space-y-3 border-t border-gray-100 pt-4">
@@ -99,6 +105,23 @@ function Orders({ token }: { token: string }) {
         </details>
       ))}
     </div>
+  );
+}
+
+function MyMeasurements() {
+  const { toast } = useToast();
+  const [body, setBody] = useState<Measurements>({});
+  useEffect(() => setBody(readMeasurements()), []);
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); saveMeasurements(body); toast("Measurements saved"); }} className="max-w-md">
+      <p className="text-sm text-varkaya-text mb-5">We use these to suggest your size and to fill in custom tailoring requests. They stay in this browser and are not sent to us until you ask for a custom piece. All in inches.</p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
+        {BODY.map((b) => <label key={b} className="text-xs text-varkaya-text">{b}<input type="number" inputMode="decimal" min={5} max={100} step={0.5} value={body[b] ?? ""} onChange={(e) => setBody({ ...body, [b]: e.target.value })} className="field mt-1 px-3 py-2.5 text-base sm:text-sm" /></label>)}
+      </div>
+      <div className="flex items-center gap-6"><button type="submit" className="btn-primary">Save</button><button type="button" onClick={() => { setBody({}); saveMeasurements({}); toast("Measurements deleted"); }} className="text-sm underline underline-offset-4">Delete them</button></div>
+      <p className="text-sm mt-6"><Link href="/size-guide" className="underline">How to measure</Link></p>
+    </form>
   );
 }
 

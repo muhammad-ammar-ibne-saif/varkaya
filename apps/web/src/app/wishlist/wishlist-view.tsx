@@ -14,7 +14,7 @@ export function WishlistView() {
   if (!authLoading && !customer) content = <Message text="Sign in to save the pieces you love." href="/login?next=/wishlist" action="Sign in" />;
   else if (error) content = <p role="alert" className="text-center text-sm text-red-600">{error}</p>;
   else if (authLoading || loading) content = <p className="text-center text-sm text-varkaya-text-light">Loading…</p>;
-  else if (products.length === 0) content = <Message text="Tap the heart on a product to save it here." href="/products" action="Shop all products" />;
+  else if (products.length === 0) content = <Message text="Tap the heart on a product to save it here." href="/products" action="Shop all" />;
   else content = <ProductGrid products={products} />;
 
   return <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-16"><PageHeader title="Wishlist" />{content}</div>;

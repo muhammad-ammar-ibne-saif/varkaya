@@ -6,7 +6,7 @@ import { RichText } from "./rich-text";
 
 interface Page { title: string; content: string; lastUpdated: string | null }
 
-const getPage = (slug: string) => fetchContent<Page>(`/pages/${slug}`);
+export const getPage = (slug: string) => fetchContent<Page>(`/pages/${slug}`);
 
 export async function contentMetadata(slug: string): Promise<Metadata> {
   const { title, content } = await getPage(slug);
