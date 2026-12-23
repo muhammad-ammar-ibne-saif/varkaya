@@ -2,12 +2,12 @@
 
 import { Heart, Menu, Package, Search, ShoppingBag, User } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { Drawer } from "./drawer";
 import type { MenuGroup } from "./mega-menu";
 
-export function MobileMenu({ items, brandName }: { items: { label: string; href: string; groups: MenuGroup[] }[]; brandName: string }) {
+export function MobileMenu({ items, logo }: { items: { label: string; href: string; groups: MenuGroup[] }[]; logo: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { customer, logout } = useAuth();
   const close = () => setOpen(false);
@@ -23,7 +23,7 @@ export function MobileMenu({ items, brandName }: { items: { label: string; href:
   return (
     <div className="lg:hidden">
       <button onClick={() => setOpen(true)} className="p-2 -ml-2 text-varkaya-dark" aria-label="Menu" aria-expanded={open}><Menu size={22} strokeWidth={1.5} /></button>
-      <Drawer open={open} onClose={close} side="left" title={brandName}>
+      <Drawer open={open} onClose={close} side="left" title={<Link href="/" onClick={close} className="block">{logo}</Link>}>
         <nav className="flex-1 overflow-y-auto py-3" aria-label="Main">
           {items.map((item) => (
             <div key={item.label + item.href}>

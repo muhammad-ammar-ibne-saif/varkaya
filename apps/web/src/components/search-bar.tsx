@@ -7,16 +7,18 @@ import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/client-api";
 import { formatPrice, imageUrl } from "@/lib/format";
 import type { ProductPage, ProductSummary } from "@/lib/types";
+import { SearchHint } from "./search-hint";
 
 type Status = "idle" | "loading" | "done" | "error";
 
-export function SearchDropdown({ tags }: { tags: string[] }) {
+/** From tablets upwards the field is always in the header. On phones a button opens it. */
+export function SearchBar({ tags }: { tags: string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProductSummary[]>([]);
   const [status, setStatus] = useState<Status>("idle");
-  const input = useRef<HTMLInputElement>(null);
+  const phoneInput = useRef<HTMLInputElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const term = query.trim();
 
@@ -41,7 +43,8 @@ export function SearchDropdown({ tags }: { tags: string[] }) {
 
   useEffect(() => {
     if (!open) return;
-    input.current?.focus();
+    // Hidden on larger screens, where this does nothing.
+    phoneInput.current?.focus();
     const onClick = (e: MouseEvent) => { if (!container.current?.contains(e.target as Node)) setOpen(false); };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", onClick);
@@ -49,24 +52,51 @@ export function SearchDropdown({ tags }: { tags: string[] }) {
     return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
+  /** After a choice the field is empty again, so the suggestions continue. */
+  function leave() {
+    setOpen(false);
+    setQuery("");
+    if (container.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!term) return;
-    setOpen(false);
+    leave();
     router.push(`/search?q=${encodeURIComponent(term)}`);
   }
 
+  const field = (className: string, ref?: React.Ref<HTMLInputElement>) => (
+    <form role="search" onSubmit={submit} className={`items-center gap-2.5 ${className}`}>
+      <Search size={17} strokeWidth={1.5} className="flex-shrink-0 text-varkaya-dark" />
+      <div className="relative h-full min-w-0 flex-1">
+        {!query && <SearchHint words={tags} />}
+        <input
+          ref={ref}
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          aria-label="Search products"
+          maxLength={200}
+          value={query}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+          className="relative h-full w-full bg-transparent text-base outline-none focus-visible:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+        />
+      </div>
+      {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="flex-shrink-0 p-1 text-gray-500 hover:text-gray-700"><X size={16} /></button>}
+    </form>
+  );
+
   return (
-    <div ref={container} className="sm:relative">
-      <button onClick={() => setOpen(!open)} aria-label="Search" aria-expanded={open} className="p-2 text-varkaya-dark hover:opacity-70"><Search size={19} strokeWidth={1.5} /></button>
+    <div ref={container} onBlur={(e) => { if (e.relatedTarget && !container.current?.contains(e.relatedTarget)) setOpen(false); }} className="md:relative">
+      <button onClick={() => setOpen(!open)} aria-label="Search" aria-expanded={open} className="p-2 text-varkaya-dark hover:opacity-70 md:hidden"><Search size={19} strokeWidth={1.5} /></button>
+      {field("hidden md:flex h-10 w-56 xl:w-64 rounded-full border border-transparent bg-black/5 pl-4 pr-3 transition-colors focus-within:border-varkaya-primary/40 focus-within:bg-white")}
 
       {open && (
-        <div className="absolute inset-x-3 sm:inset-x-auto sm:right-0 top-full mt-2 sm:w-[420px] bg-white shadow-2xl border border-black/5 rounded-lg z-[60] overflow-hidden">
-          <form onSubmit={submit} className="flex items-center gap-3 px-4 py-3 border-b border-black/5">
-            <Search size={16} strokeWidth={1.5} className="text-gray-500" />
-            <input ref={input} type="search" enterKeyHint="search" aria-label="Search products" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try “maroon kurta under 9000”" className="flex-1 min-w-0 text-base sm:text-sm outline-none bg-transparent placeholder:text-gray-500 [&::-webkit-search-cancel-button]:hidden" />
-            {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="p-1 text-gray-500 hover:text-gray-700"><X size={16} /></button>}
-          </form>
+        <div className="absolute inset-x-3 md:inset-x-auto md:right-0 top-full mt-2 md:w-[420px] bg-white shadow-2xl border border-black/5 rounded-lg z-[60] overflow-hidden">
+          {field("flex md:hidden h-12 border-b border-black/5 px-4", phoneInput)}
 
           <div className="max-h-[60vh] overflow-y-auto" aria-live="polite">
             {status === "loading" && <div className="py-8 text-center text-sm text-varkaya-text-light">Searching…</div>}
@@ -75,7 +105,7 @@ export function SearchDropdown({ tags }: { tags: string[] }) {
             {status === "done" && results.length > 0 && (
               <>
                 {results.map((p) => (
-                  <Link key={p.id} href={`/products/${p.slug}`} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
+                  <Link key={p.id} href={`/products/${p.slug}`} onClick={leave} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
                     <div className="w-12 h-14 rounded bg-gray-100 overflow-hidden flex-shrink-0">
                       {p.images[0] && <img src={imageUrl(p.images[0].url, 150)} alt="" className="w-full h-full object-cover" />}
                     </div>
@@ -86,7 +116,7 @@ export function SearchDropdown({ tags }: { tags: string[] }) {
                     <div className="text-sm font-semibold text-varkaya-primary flex-shrink-0">{formatPrice(p.price)}</div>
                   </Link>
                 ))}
-                <Link href={`/search?q=${encodeURIComponent(term)}`} onClick={() => setOpen(false)} className="block text-center py-3 text-sm text-varkaya-primary font-medium border-t border-black/5 hover:bg-gray-50">View all results</Link>
+                <Link href={`/search?q=${encodeURIComponent(term)}`} onClick={leave} className="block text-center py-3 text-sm text-varkaya-primary font-medium border-t border-black/5 hover:bg-gray-50">View all results</Link>
               </>
             )}
             {status === "idle" && tags.length > 0 && (

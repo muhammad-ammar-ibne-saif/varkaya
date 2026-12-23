@@ -30,8 +30,8 @@ function baseTemplate(title: string, body: string): string {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head>
 <body style="margin:0;padding:0;background:${CREAM};font-family:'Helvetica Neue',Arial,sans-serif;">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <tr><td style="background:${PRIMARY};padding:24px 32px;text-align:center;">
-    <span style="color:${CREAM};font-size:22px;letter-spacing:4px;font-weight:600;">${BRAND}</span>
+  <tr><td style="background:${CREAM};border-bottom:3px solid ${PRIMARY};padding:24px 32px;text-align:center;">
+    <img src="${SITE_URL}/logo.png" alt="${BRAND}" width="180" style="display:inline-block;width:180px;max-width:100%;height:auto;border:0;color:${PRIMARY};font-size:22px;letter-spacing:4px;font-weight:600;">
   </td></tr>
   <tr><td style="padding:32px;">
     ${body}

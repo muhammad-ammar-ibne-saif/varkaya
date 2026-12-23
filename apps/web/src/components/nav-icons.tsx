@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
 import { MiniCart } from "./mini-cart";
 import { MiniWishlist } from "./mini-wishlist";
-import { SearchDropdown } from "./search-dropdown";
+import { SearchBar } from "./search-bar";
 
 export function NavIcons({ searchTags }: { searchTags: string[] }) {
   const { itemCount, setMiniCartOpen, setMiniWishlistOpen } = useCart();
@@ -16,7 +16,7 @@ export function NavIcons({ searchTags }: { searchTags: string[] }) {
   return (
     <>
       <div className="flex items-center gap-1 sm:gap-2 -mr-2">
-        <SearchDropdown tags={searchTags} />
+        <SearchBar tags={searchTags} />
         <Link href={customer ? "/account" : "/login"} aria-label={customer ? "My account" : "Sign in"} className={`${icon} hidden sm:block`}><User size={19} strokeWidth={1.5} /></Link>
         <button onClick={() => setMiniWishlistOpen(true)} aria-label="Wishlist" className={icon}><Heart size={19} strokeWidth={1.5} /></button>
         <button onClick={() => setMiniCartOpen(true)} aria-label={`Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className={`${icon} relative`}>

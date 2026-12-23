@@ -27,8 +27,9 @@ async function main() {
   for (const [i, [method, label]] of [["cod", "Cash on Delivery"], ["jazzcash", "JazzCash"], ["easypaisa", "EasyPaisa"]].entries()) {
     await prisma.paymentMethodConfig.upsert({ where: { method }, update: {}, create: { method, label, order: i, enabled: true } });
   }
-  const links = await prisma.navigationItem.updateMany({ where: { href: "/ai-try-on" }, data: { href: "/products?tryon=true" } });
-  console.log(`Corrected ${links.count} menu link(s)`);
+  // Try-on is part of every product page and has no page of its own.
+  const links = await prisma.navigationItem.deleteMany({ where: { href: "/ai-try-on" } });
+  console.log(`Removed ${links.count} menu link(s) to the old try-on page`);
 }
 
 main()

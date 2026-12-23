@@ -230,7 +230,7 @@ async function productSection(config: SectionConfig, title: string, filter: stri
 }
 
 export default async function HomePage() {
-  const [sections, { brandName, tagline }] = await Promise.all([orElse(fetchContent<Section[]>("/sections/homepage"), []), getSite()]);
+  const [sections, { brandName, tagline, logoUrl }] = await Promise.all([orElse(fetchContent<Section[]>("/sections/homepage"), []), getSite()]);
   const blocks = await Promise.all(
     sections.map(async (section) => ({ id: section.id, type: section.type, block: Object.hasOwn(SECTIONS, section.type) ? await SECTIONS[section.type]({ config: sectionConfig(section.config) }) : null }))
   );
@@ -242,7 +242,7 @@ export default async function HomePage() {
       {shown.map((b) => <div key={b.id}>{b.block}</div>)}
       {shown.length === 0 && (
         <div className="text-center px-4 py-24">
-          <p className="font-heading text-4xl font-light mb-6">{brandName}</p>
+          <img src={imageUrl(logoUrl)} alt={brandName} className="h-10 w-auto max-w-full object-contain mx-auto mb-8" />
           <Link href="/products" className="btn-primary">Shop all products</Link>
         </div>
       )}

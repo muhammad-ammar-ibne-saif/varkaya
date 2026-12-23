@@ -61,8 +61,7 @@ async function main() {
   const headerNav = [
     { label: "Home", href: "/", order: 0 },
     { label: "Shop", href: "/products", order: 1 },
-    { label: "Try-On", href: "/products?tryon=true", order: 2 },
-    { label: "Contact", href: "/contact", order: 3 },
+    { label: "Contact", href: "/contact", order: 2 },
   ];
   for (const item of headerNav) {
     await prisma.navigationItem.create({

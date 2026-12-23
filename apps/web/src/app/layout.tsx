@@ -5,6 +5,7 @@ import { BrokenImages } from "@/components/broken-images";
 import { MegaMenu, MenuGroup } from "@/components/mega-menu";
 import { MobileMenu } from "@/components/mobile-menu";
 import { NavIcons } from "@/components/nav-icons";
+import { PaymentIcons } from "@/components/payment-icons";
 import { fetchContent, orElse } from "@/lib/api";
 import { absoluteUrl, imageUrl, jsonLd, safeHref, SITE_URL } from "@/lib/format";
 import { fontUrl, getAiSettings, getNavigation, getSite, rgb, whatsappUrl } from "@/lib/site";
@@ -62,6 +63,8 @@ const FOOTER_COLUMNS: MenuGroup[] = [
   ] },
 ];
 
+// Try-on is part of every product page now. Menus saved earlier may still list its old page.
+const withoutOldPage = (items: NavItem[]) => items.filter((i) => i.href !== "/ai-try-on").map((i) => ({ ...i, children: i.children.filter((c) => c.href !== "/ai-try-on") }));
 const links = (items: { label: string; href: string }[]) => items.map((i) => ({ label: i.label, href: safeHref(i.href) }));
 
 function footerColumns(items: NavItem[]): MenuGroup[] {
@@ -91,7 +94,7 @@ function menuGroups(item: NavItem, categories: Category[], collections: Collecti
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [site, header, mobile, footer, ai, announcement, categories, collections, payments] = await Promise.all([
+  const [site, savedHeader, savedMobile, savedFooter, ai, announcement, categories, collections, payments] = await Promise.all([
     getSite(), getNavigation("header"), getNavigation("mobile"), getNavigation("footer"), getAiSettings(),
     orElse(fetchContent<Announcement | null>("/announcement"), null),
     orElse(fetchContent<Category[]>("/categories"), []),
@@ -99,11 +102,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     orElse(fetchContent<{ method: string; label: string }[]>("/payment-methods"), []),
   ]);
 
+  const [header, mobile, footer] = [savedHeader, savedMobile, savedFooter].map(withoutOldPage);
   const toMenu = (items: NavItem[]) => items.map((i) => ({ label: i.label, href: safeHref(i.href), groups: menuGroups(i, categories, collections) }));
   const headerItems = toMenu(header.length ? header : [{ id: "shop", label: "Shop", href: "/products", parentId: null, children: [] }]);
   const mobileItems = mobile.length ? toMenu(mobile) : headerItems;
   const { brandName, contact, colors, fonts } = site;
   const logo = imageUrl(site.logoUrl);
+  const cards = site.showCardLogos ? [{ method: "visa", label: "Visa" }, { method: "mastercard", label: "Mastercard" }] : [];
+  const searches = ai.searchTags.length ? ai.searchTags : collections.filter((c) => c._count.products > 0).map((c) => c.name).slice(0, 8);
   const whatsapp = whatsappUrl(contact.whatsapp);
   const social = [
     { label: "Instagram", url: site.social.instagram, icon: Instagram },
@@ -154,13 +160,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <header className="sticky top-0 z-50 border-b border-black/5 bg-varkaya-cream/95 backdrop-blur">
             <div className="relative max-w-7xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between">
               <div className="flex items-center gap-3 lg:gap-10">
-                <MobileMenu items={mobileItems} brandName={brandName} />
+                <MobileMenu items={mobileItems} logo={<img src={logo} alt={brandName} className="h-7 w-auto max-w-[180px] object-contain" />} />
                 <Link href="/" className="flex-shrink-0"><img src={logo} alt={brandName} className="h-7 sm:h-8 lg:h-9 w-auto max-w-[180px] object-contain" /></Link>
                 <nav aria-label="Main" className="hidden lg:flex items-center gap-7">
                   {headerItems.map((item) => <MegaMenu key={item.label + item.href} {...item} />)}
                 </nav>
               </div>
-              <NavIcons searchTags={ai.searchTags} />
+              <NavIcons searchTags={searches} />
             </div>
           </header>
 
@@ -201,7 +207,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 {payments.length > 0 && (
                   <>
                     <h2 className="text-sm font-semibold text-white mb-3">We accept</h2>
-                    <div className="flex flex-wrap gap-2">{payments.map((p) => <span key={p.method} className="px-2.5 py-1 bg-white/10 rounded text-xs">{p.label}</span>)}</div>
+                    <PaymentIcons methods={[...payments, ...cards]} />
                   </>
                 )}
               </div>

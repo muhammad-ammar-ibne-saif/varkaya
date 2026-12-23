@@ -43,7 +43,7 @@ function Editor({ settings, state }: { settings: AiSettings; state: Loaded<AiSet
       </Card>
       <Card title="Style match"><Toggle label="Suggest matching products on product pages" checked={settings.style_match_enabled !== false} disabled={busy} onChange={(v) => save("style_match_enabled", v)} /></Card>
       <Card title="Popular searches">
-        <p className="text-sm text-gray-600 mb-3">Shown on the search page before a customer types something.</p>
+        <p className="text-sm text-gray-600 mb-3">These words take turns in the search bar of the shop, and customers can tap them before they type something. Without any, the shop uses the names of your collections.</p>
         {tags.length > 0 && <ul className="flex flex-wrap gap-2 mb-4">{tags.map((t) => <li key={t} className="inline-flex items-center gap-1 bg-gray-100 rounded-full pl-3 pr-1 py-1 text-sm">{t}<button type="button" disabled={busy} aria-label={`Remove ${t}`} onClick={() => save("search_trending_tags", tags.filter((x) => x !== t))} className="p-1 rounded-full hover:bg-gray-200"><X size={12} /></button></li>)}</ul>}
         <form onSubmit={addTag} className="flex items-end gap-2 max-w-sm"><Input label="Add a search" wrapperClass="flex-1" maxLength={40} value={tag} disabled={tags.length >= MAX_TAGS} onChange={(e) => setTag(e.target.value)} /><Button type="submit" variant="secondary" disabled={busy || !tag.trim() || tags.length >= MAX_TAGS}>Add</Button></form>
       </Card>

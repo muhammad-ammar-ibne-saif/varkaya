@@ -59,6 +59,8 @@ export const getSite = cache(async () => {
     brandName: text(settings.brand_name, "VARKAYA"),
     tagline: text(settings.tagline),
     logoUrl: savedLogo && savedLogo !== "/images/logo.svg" ? savedLogo : "/logo.png",
+    // Under Payment methods in the admin panel.
+    showCardLogos: settings.show_card_logos !== false,
     colors,
     fonts: { heading: font("heading", "Cormorant Garamond"), body: font("body", "Inter") },
     seo: texts(settings.seo, ["title", "description", "keywords", "ogImage", "googleVerification"] as const),

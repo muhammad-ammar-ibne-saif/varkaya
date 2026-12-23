@@ -33,7 +33,29 @@ export default function PaymentMethodsPage() {
           return methods.length === 0 ? <Empty>No payment methods are set up in the database yet. Run the upgrade script to add them.</Empty> : <div className="space-y-5">{methods.map((m) => <MethodCard key={m.id} method={m} last={methods.filter((x) => x.enabled).length === 1 && m.enabled} reload={state.reload} />)}</div>;
         }}
       </Load>
+      <CardLogos />
     </Page>
+  );
+}
+
+/** Only changes the footer: the checkout cannot charge cards. */
+function CardLogos() {
+  const { busy, run } = useAction();
+  const state = useLoad<{ show_card_logos?: boolean }>("/api/admin/content/settings");
+  const save = (value: boolean) => run(async () => {
+    await api("/api/admin/content/settings/show_card_logos", { method: "PUT", body: { value } });
+    state.setData((s) => ({ ...s, show_card_logos: value }));
+  }, "Saved");
+  return (
+    <Load state={state}>
+      {(s) => (
+        <div className="mt-5">
+          <Card title="Card logos in the footer">
+            <Toggle label="Show Visa and Mastercard" hint="This only shows the logos. Customers cannot pay by card at checkout until the shop is connected to a bank." checked={s.show_card_logos !== false} disabled={busy} onChange={save} />
+          </Card>
+        </div>
+      )}
+    </Load>
   );
 }
 

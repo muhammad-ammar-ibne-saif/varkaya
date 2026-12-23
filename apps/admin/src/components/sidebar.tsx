@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Admin } from "@/components/auth-provider";
+import { Logo } from "@/components/logo";
 import { api } from "@/lib/api";
 import { storeUrl } from "@/lib/format";
 
@@ -75,7 +76,7 @@ export function Sidebar({ admin, open, onClose, onLogout }: { admin: Admin; open
   return (
     <aside className={clsx("fixed inset-y-0 left-0 z-50 w-64 bg-varkaya-dark text-white/80 flex flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex-shrink-0 lg:translate-x-0 lg:visible", open ? "translate-x-0" : "-translate-x-full invisible")}>
       <div className="p-5 border-b border-white/10 flex items-center justify-between">
-        <Link href="/" className="font-heading text-xl tracking-[0.14em] text-varkaya-cream font-semibold">VARKAYA</Link>
+        <Link href="/"><Logo light className="h-6" /></Link>
         <button type="button" onClick={onClose} aria-label="Close menu" className="lg:hidden p-2"><X size={18} /></button>
       </div>
       <nav aria-label="Admin" className="flex-1 overflow-y-auto py-4 space-y-5">

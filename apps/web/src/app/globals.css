@@ -32,6 +32,20 @@
   animation: slide-up 0.25s ease-out;
 }
 
+/* The changing suggestions in the search field */
+@keyframes hint-in {
+  from { opacity: 0; transform: translateY(100%); }
+}
+@keyframes hint-out {
+  to { opacity: 0; transform: translateY(-100%); }
+}
+.animate-hint-in {
+  animation: hint-in 0.45s ease-out;
+}
+.animate-hint-out {
+  animation: hint-out 0.45s ease-in forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { Logo } from "@/components/logo";
 import { Button, ErrorBox, Input } from "@/components/ui";
 import { errorText } from "@/lib/api";
 
@@ -27,7 +28,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen flex items-center justify-center p-4 bg-varkaya-dark">
       <div className="w-full max-w-md">
-        <h1 className="font-heading text-4xl font-semibold tracking-[0.14em] text-varkaya-cream text-center mb-8">VARKAYA</h1>
+        <h1><Logo light className="h-10 mx-auto mb-8" /></h1>
         <form onSubmit={submit} className="bg-white rounded-lg p-6 sm:p-8 space-y-4">
           <h2 className="text-xl font-medium text-varkaya-dark">Sign in to the admin panel</h2>
           {error && <ErrorBox message={error} />}
