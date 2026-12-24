@@ -41,6 +41,8 @@ export function CheckoutView() {
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  // When the connection drops after the shop saved the order, pressing the button again finds that order instead of making a second one.
+  const attempt = useRef({ content: "", id: "" });
 
   async function loadOptions() {
     setOptionsState("loading");
@@ -141,23 +143,28 @@ export function CheckoutView() {
       postalCode: form.postalCode.trim() || undefined,
       phone: form.phone.trim(),
     };
+    const body = {
+      items: items.map(({ productId, variantId, size, color, customSize, quantity }) => ({ productId, variantId, size, color, customSize, quantity })),
+      customerName: form.fullName,
+      customerEmail: form.email,
+      customerPhone: form.phone,
+      shippingAddress,
+      paymentMethod: selectedPayment.method,
+      shippingMethodId: shippingId || undefined,
+      promoCode: promo?.code,
+      notes: form.notes || undefined,
+      expectedTotal: total,
+    };
+    const content = JSON.stringify(body);
+    // A changed order is a new one. Browsers only offer randomUUID on secure addresses.
+    if (attempt.current.content !== content) attempt.current = { content, id: crypto.randomUUID?.() ?? "" };
     try {
       const { order, payment: due } = await request<{ order: { orderNumber: string; status: string }; payment?: { instructions: string } }>("/api/checkout", {
         method: "POST",
         token,
-        body: {
-          items: items.map(({ productId, variantId, size, color, customSize, quantity }) => ({ productId, variantId, size, color, customSize, quantity })),
-          customerName: form.fullName,
-          customerEmail: form.email,
-          customerPhone: form.phone,
-          shippingAddress,
-          paymentMethod: selectedPayment.method,
-          shippingMethodId: shippingId || undefined,
-          promoCode: promo?.code,
-          notes: form.notes || undefined,
-          expectedTotal: total,
-        },
+        body: { ...body, checkoutId: attempt.current.id || undefined },
       });
+      attempt.current = { content: "", id: "" };
       setPlaced({ orderNumber: order.orderNumber, confirmed: order.status === "confirmed", email: form.email.trim(), instructions: due?.instructions });
       clearCart();
       window.scrollTo(0, 0);

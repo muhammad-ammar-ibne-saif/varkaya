@@ -18,18 +18,22 @@ import { notificationsRouter } from "./routes/notifications";
 import { webhooksRouter } from "./routes/webhooks";
 import { engagementRouter } from "./routes/engagement";
 import { SITE_URL } from "./lib/config";
+import { clearCache } from "./lib/cache";
 import { errorHandler } from "./lib/http";
 import { databaseUpdateState } from "./lib/update-database";
 import { activityLog } from "./middleware/activity-log";
-import { authMiddleware, writeRoles } from "./middleware/auth";
+import { authMiddleware, readRoles, writeRoles } from "./middleware/auth";
+import { requestLog } from "./middleware/request-log";
 import { webhookAuthMiddleware } from "./middleware/webhook-auth";
-import { apiLimiter, webhookLimiter } from "./middleware/rate-limit";
+import { apiLimiter, readLimiter, webhookLimiter } from "./middleware/rate-limit";
 
 const app = express();
 
 // Railway and Vercel put one proxy in front of the app. Without this every visitor
 // appears to have the proxy's address and they all share one rate limit.
 app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
+
+app.use(requestLog);
 
 // ─── Security headers ────────────────────────────────────────
 app.disable("x-powered-by");
@@ -39,6 +43,8 @@ app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Strict-Transport-Security", "max-age=31536000");
   res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  // Answers can hold personal data. Public ones replace this, see publicCache.
+  res.setHeader("Cache-Control", "no-store");
   next();
 });
 
@@ -53,14 +59,14 @@ for (const origin of [...origins]) {
 if (process.env.NODE_ENV !== "production") {
   origins.add("http://localhost:3000").add("http://localhost:3001");
 }
-app.use(cors({ origin: [...origins], maxAge: 86400 }));
+app.use(cors({ origin: [...origins], maxAge: 86400, exposedHeaders: ["X-Request-Id", "Retry-After"] }));
 // PostgreSQL cannot store null characters, and no honest request contains one.
 app.use((req, res, next) => {
   if (/%00/.test(req.url)) res.status(400).json({ error: "Malformed request" });
   else next();
 });
 app.use(express.json({ limit: "2mb", reviver: (_key, value) => (typeof value === "string" ? value.replaceAll("\0", "") : value) }));
-app.use("/uploads", express.static("uploads", { dotfiles: "deny" }));
+app.use("/uploads", express.static("uploads", { dotfiles: "deny", maxAge: "30d", setHeaders: (res) => res.setHeader("Cache-Control", "public, max-age=2592000") }));
 
 // ─── Health ──────────────────────────────────────────────────
 app.get("/api/health", async (_req, res) => {
@@ -68,7 +74,7 @@ app.get("/api/health", async (_req, res) => {
   res.status(database ? 200 : 503).json({ status: database ? "ok" : "database unavailable", databaseUpdate: databaseUpdateState(), timestamp: new Date().toISOString() });
 });
 
-app.use("/api/", apiLimiter);
+app.use("/api/", apiLimiter, readLimiter);
 
 // ─── Storefront ──────────────────────────────────────────────
 app.use("/api/content", publicContentRouter);
@@ -86,6 +92,11 @@ const staff = writeRoles("super_admin", "admin", "editor");
 const managers = writeRoles("super_admin", "admin");
 const admin = express.Router();
 admin.use(authMiddleware);
+// Shoppers see a change as soon as it is saved.
+admin.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") res.on("finish", clearCache);
+  next();
+});
 admin.use("/settings", managers, activityLog("settings"), settingsRouter);
 admin.use("/content", staff, activityLog("content"), contentRouter);
 admin.use("/products", staff, activityLog("product"), productsRouter);
@@ -93,7 +104,7 @@ admin.use("/orders", staff, activityLog("order"), ordersRouter);
 admin.use("/media", staff, activityLog("media"), mediaRouter);
 admin.use("/inventory", staff, activityLog("inventory"), inventoryRouter);
 admin.use("/analytics", analyticsRouter);
-admin.use("/finance", managers, activityLog("finance"), financeRouter);
+admin.use("/finance", readRoles("super_admin", "admin", "viewer"), managers, activityLog("finance"), financeRouter);
 admin.use("/notifications", notificationsRouter);
 app.use("/api/admin", admin);
 

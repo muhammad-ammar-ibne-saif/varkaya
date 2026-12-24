@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { prisma, Prisma } from "@varkaya/database";
 import { LOW_STOCK_THRESHOLD } from "../lib/config";
-import { createRouter, HttpError, parsePagination, queryString } from "../lib/http";
+import { containsText, createRouter, HttpError, parsePagination, queryString } from "../lib/http";
+import { setStock } from "../lib/orders";
 
 export const inventoryRouter = createRouter();
 
@@ -14,7 +15,7 @@ inventoryRouter.get("/", async (req, res) => {
   const where: Prisma.ProductWhereInput = {
     ...(req.query.status === "low_stock" && { variants: { some: LOW } }),
     ...(req.query.status === "out_of_stock" && { variants: { none: { stock: { gt: 0 } } } }),
-    ...(search && { name: { contains: search, mode: "insensitive" } }),
+    ...(search && { name: containsText(search) }),
   };
 
   const [products, total] = await Promise.all([
@@ -66,12 +67,14 @@ inventoryRouter.put("/variant/:variantId", async (req, res) => {
 });
 
 inventoryRouter.put("/bulk", async (req, res) => {
-  const updates = z.array(z.object({ variantId: z.string().max(50), stock: stockField })).min(1).max(100).safeParse(req.body?.updates);
+  const updates = z.array(z.object({ variantId: z.string().max(50), stock: stockField, was: stockField.optional() })).min(1).max(100).safeParse(req.body?.updates);
   if (!updates.success) throw new HttpError(400, "Send 1 to 100 updates, each with a variantId and a stock from 0 to 100000");
-  const results = await prisma.$transaction(
-    updates.data.map(({ variantId, stock }) => prisma.productVariant.update({ where: { id: variantId }, data: { stock } }))
-  );
-  res.json({ updated: results.length });
+  // The same order as in a checkout, so that the two never wait for each other.
+  const sorted = updates.data.sort((a, b) => a.variantId.localeCompare(b.variantId));
+  await prisma.$transaction(async (tx) => {
+    for (const { variantId, stock, was } of sorted) await setStock(tx, variantId, stock, was);
+  }, { timeout: 15_000 });
+  res.json({ updated: sorted.length });
 });
 
 export function stockAlerts(take: number) {

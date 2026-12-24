@@ -1,9 +1,10 @@
 import { prisma, Prisma } from "@varkaya/database";
 import { HttpError } from "./http";
 import { LOW_STOCK_THRESHOLD } from "./config";
+import { clearCache } from "./cache";
+import { statusEmail } from "./email";
+import { emailJob, saveJobs, startWaitingJobs, webhookJob } from "./jobs";
 import { notifyAdmins } from "./notify";
-import { sendShippingUpdate } from "./email";
-import { fireN8nWebhook } from "./n8n";
 
 export const ORDER_STATUSES = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "needs_verification"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -28,6 +29,19 @@ export async function takeStock(tx: Prisma.TransactionClient, lines: StockLine[]
   }
 }
 
+/**
+ * Saves a stock count that a person typed. "was" is the count they saw. When pieces were sold in the meantime,
+ * only the difference is applied, so that saving an old page does not bring sold pieces back.
+ */
+export async function setStock(tx: Prisma.TransactionClient, id: string, stock: number, was?: number) {
+  if (was === undefined) {
+    await tx.productVariant.update({ where: { id }, data: { stock } });
+    return;
+  }
+  if (stock === was) return;
+  await tx.$executeRaw`UPDATE "product_variants" SET "stock" = GREATEST("stock" + ${stock - was}, 0) WHERE "id" = ${id}`;
+}
+
 export async function alertLowStock(lines: StockLine[]) {
   const variants = await prisma.productVariant.findMany({
     where: { id: { in: lines.map((l) => l.variantId) }, stock: { lte: LOW_STOCK_THRESHOLD } },
@@ -47,7 +61,7 @@ export async function alertLowStock(lines: StockLine[]) {
 }
 
 export async function changeOrderStatus(id: string, status: OrderStatus, trackingNumber?: string) {
-  const { order, previousStatus } = await prisma.$transaction(async (tx) => {
+  const order = await prisma.$transaction(async (tx) => {
     const current = await tx.order.findUnique({ where: { id }, include: { items: true } });
     if (!current) throw new HttpError(404, "Order not found");
 
@@ -65,39 +79,45 @@ export async function changeOrderStatus(id: string, status: OrderStatus, trackin
 
     const lines = current.items.flatMap((i) => (i.variantId ? [{ variantId: i.variantId, quantity: i.quantity, name: i.name }] : []));
     if (status === "cancelled" && current.status !== "cancelled") {
-      for (const line of lines) {
+      if (current.promotionId) await tx.promotion.updateMany({ where: { id: current.promotionId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
+      for (const line of lines.sort((a, b) => a.variantId.localeCompare(b.variantId))) {
         await tx.productVariant.updateMany({ where: { id: line.variantId }, data: { stock: { increment: line.quantity } } });
       }
     } else if (status !== "cancelled" && current.status === "cancelled") {
       await takeStock(tx, lines);
+      if (current.promotionId) await tx.promotion.updateMany({ where: { id: current.promotionId }, data: { usedCount: { increment: 1 } } });
     }
-    return { order: await tx.order.findUniqueOrThrow({ where: { id }, include: { items: true } }), previousStatus: current.status };
+
+    const order = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
+    if (current.status !== status) {
+      await saveJobs([
+        status === "needs_verification" ? null : emailJob(statusEmail(order.customerEmail, {
+          customerName: order.customerName,
+          orderNumber: order.orderNumber,
+          status,
+          trackingNumber: order.trackingNumber ?? undefined,
+        })),
+        webhookJob("varkaya-order-status", {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          customerId: order.customerId,
+          customerName: order.customerName,
+          customerEmail: order.customerEmail,
+          customerPhone: order.customerPhone,
+          newStatus: status,
+          previousStatus: current.status,
+          trackingNumber: order.trackingNumber,
+          paymentMethod: order.paymentMethod,
+          paymentStatus: order.paymentStatus,
+          total: Number(order.total),
+        }),
+      ], tx);
+    }
+    return order;
   });
 
-  if (previousStatus !== status) {
-    if (status !== "needs_verification") {
-      sendShippingUpdate(order.customerEmail, {
-        customerName: order.customerName,
-        orderNumber: order.orderNumber,
-        status,
-        trackingNumber: order.trackingNumber ?? undefined,
-      }).catch((err) => console.error("Failed to send status email:", err));
-    }
-    void fireN8nWebhook("varkaya-order-status", {
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      customerId: order.customerId,
-      customerName: order.customerName,
-      customerEmail: order.customerEmail,
-      customerPhone: order.customerPhone,
-      newStatus: status,
-      previousStatus,
-      trackingNumber: order.trackingNumber,
-      paymentMethod: order.paymentMethod,
-      paymentStatus: order.paymentStatus,
-      total: Number(order.total),
-    });
-  }
+  clearCache();
+  startWaitingJobs();
   return order;
 }
 

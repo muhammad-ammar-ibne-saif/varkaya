@@ -7,7 +7,7 @@ import { ProductGrid } from "@/components/product-grid";
 import { allProducts, categoryTree, getCategories, getCollections, shownCollections } from "@/lib/catalog";
 import { formatPrice, imageUrl } from "@/lib/format";
 import { bySize, isSoldOut } from "@/lib/product";
-import { Fact, list, productInfo } from "@/lib/product-info";
+import { type Fact, fact, list } from "@/lib/product-info";
 import { searchProducts } from "@/lib/search";
 import type { ProductSummary } from "@/lib/types";
 import { SortSelect } from "./sort-select";
@@ -28,15 +28,15 @@ const SORTS = [
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const has = (values: string[], wanted: string | undefined) => !wanted || list(wanted).some((w) => values.some((v) => same(v, w)));
-const fact = (p: ProductSummary, name: Fact) => list(productInfo(p.description).facts[name]).map((v) => v.replace(/^\d+\s*%\s*/, "")).filter(Boolean).map((v) => v[0].toUpperCase() + v.slice(1));
+const values = (p: ProductSummary, name: Fact) => list(fact(p, name)).map((v) => v.replace(/^\d+\s*%\s*/, "")).filter(Boolean).map((v) => v[0].toUpperCase() + v.slice(1));
 
 /** Several of these can be chosen at the same time. A size or colour only counts while it is in stock. */
 const FACETS: { key: Key; label: string; read: (p: ProductSummary) => string[] }[] = [
   { key: "size", label: "Size", read: (p) => (p.variants ?? []).filter((v) => v.stock !== 0).flatMap((v) => v.size ?? []) },
   { key: "color", label: "Colour", read: (p) => (p.variants ?? []).filter((v) => v.stock !== 0).flatMap((v) => v.color ?? []) },
-  { key: "fit", label: "Fit", read: (p) => fact(p, "Fit") },
-  { key: "sleeve", label: "Sleeve", read: (p) => fact(p, "Sleeve") },
-  { key: "fabric", label: "Fabric", read: (p) => fact(p, "Fabric") },
+  { key: "fit", label: "Fit", read: (p) => values(p, "Fit") },
+  { key: "sleeve", label: "Sleeve", read: (p) => values(p, "Sleeve") },
+  { key: "fabric", label: "Fabric", read: (p) => values(p, "Fabric") },
 ];
 
 function url(filters: Filters, page = 1) {

@@ -9,6 +9,9 @@ import type { Collection, ProductSummary } from "@/lib/types";
 
 type Props = { params: Promise<{ slug: string }> };
 
+// Kept after the first visit and refreshed in the background, like the product pages.
+export const generateStaticParams = () => [];
+
 const getCollection = cache((slug: string) => orNull(fetchContent<Collection & { products: ProductSummary[] }>(`/collections/${slug}`)));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

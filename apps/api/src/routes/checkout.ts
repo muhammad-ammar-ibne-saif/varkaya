@@ -1,11 +1,12 @@
 import { randomBytes } from "crypto";
 import { z } from "zod";
-import { prisma } from "@varkaya/database";
+import { prisma, Prisma } from "@varkaya/database";
 import { CustomerRequest, customerAuthMiddleware, optionalCustomer } from "../middleware/customer-auth";
 import { orderLimiter, promoLimiter } from "../middleware/rate-limit";
 import { createRouter, HttpError } from "../lib/http";
-import { sendOrderConfirmation } from "../lib/email";
-import { fireN8nWebhook } from "../lib/n8n";
+import { clearCache } from "../lib/cache";
+import { orderEmail } from "../lib/email";
+import { emailJob, saveJobs, startWaitingJobs, webhookJob } from "../lib/jobs";
 import { notifyAdmins } from "../lib/notify";
 import { alertLowStock, takeStock } from "../lib/orders";
 import { enabledPaymentMethods, PAYMENT_METHODS, walletInstructions } from "../lib/payments";
@@ -41,10 +42,27 @@ const checkoutSchema = z.object({
   notes: optionalText(1000),
   /** The total the shopper was shown. */
   expectedTotal: z.number().finite().optional(),
+  /** Stays the same when the browser sends one order again, for example after the connection dropped. */
+  checkoutId: z.string().uuid().optional(),
 });
 
 function generateOrderNumber(): string {
   return `VK-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
+}
+
+type SavedOrder = Prisma.OrderGetPayload<{ include: { items: true } }>;
+type PaymentMethodInfo = Awaited<ReturnType<typeof enabledPaymentMethods>>[number];
+
+/** What the shopper sees after ordering. */
+function orderReply(order: SavedOrder, method: PaymentMethodInfo | undefined) {
+  const amount = Number(order.advanceDue ?? order.total);
+  const payment = order.paymentMethod === "cod" || !method ? undefined : {
+    method: order.paymentMethod,
+    amount,
+    status: "pending",
+    instructions: walletInstructions(method, { orderNumber: order.orderNumber, amount, balance: Number(order.total) - amount }),
+  };
+  return { order, payment };
 }
 
 checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerRequest, res) => {
@@ -54,6 +72,20 @@ checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerReq
     return;
   }
   const data = parsed.data;
+
+  // The same checkout again: answer with the order that was saved the first time.
+  const savedBefore = async () => {
+    if (!data.checkoutId) return null;
+    const order = await prisma.order.findUnique({ where: { idempotencyKey: data.checkoutId }, include: { items: true } });
+    return order?.customerEmail === data.customerEmail ? order : null;
+  };
+  const replyAgain = async (order: SavedOrder) =>
+    res.json(orderReply(order, (await enabledPaymentMethods()).find((m) => m.method === order.paymentMethod)));
+  const earlier = await savedBefore();
+  if (earlier) {
+    await replyAgain(earlier);
+    return;
+  }
 
   const [products, shippingMethods, paymentMethods, promo] = await Promise.all([
     prisma.product.findMany({
@@ -80,20 +112,23 @@ checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerReq
     if (!variant) {
       throw new HttpError(400, `Please choose a size and colour for ${product.name}.`);
     }
+    // takeStock below decides. Saying no here already keeps a rush on a sold-out piece away from the queue.
+    if (variant.stock === 0) throw new HttpError(409, `${product.name} is out of stock.`);
     return { ...base, size: variant.size ?? undefined, color: variant.color ?? undefined, customSize: undefined, variantId: variant.id };
   });
 
   const paymentMethod = paymentMethods.find((m) => m.method === data.paymentMethod);
   if (!paymentMethod) throw new HttpError(400, "This payment method is not available right now.");
 
-  const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+  const rupees = (n: number) => Math.round(n * 100) / 100;
+  const subtotal = rupees(lines.reduce((sum, l) => sum + l.price * l.quantity, 0));
   const discount = data.promoCode ? promotionDiscount(promo, subtotal) : 0;
 
   const shipping = data.shippingMethodId ? shippingMethods.find((m) => m.id === data.shippingMethodId) : shippingMethods[0];
   if (data.shippingMethodId && !shipping) throw new HttpError(400, "This delivery option is not available right now.");
   const freeShipping = shipping?.freeAbove != null && subtotal >= Number(shipping.freeAbove);
   const shippingCost = shipping && !freeShipping ? Number(shipping.price) : 0;
-  const total = subtotal - discount + shippingCost;
+  const total = rupees(subtotal - discount + shippingCost);
 
   if (data.expectedTotal !== undefined && Math.abs(data.expectedTotal - total) > 1) {
     throw new HttpError(409, "The price of your order has changed. Please check the new total and place your order again.");
@@ -107,8 +142,8 @@ checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerReq
 
   const stockLines = lines.flatMap((l) => (l.variantId ? [{ variantId: l.variantId, quantity: l.quantity, name: l.name }] : []));
 
-  // Stock, promo use and order succeed together or not at all.
-  const order = await prisma.$transaction(async (tx) => {
+  // Stock, promo use, order and its messages succeed together or not at all.
+  const placeOrder = () => prisma.$transaction(async (tx) => {
     await takeStock(tx, stockLines);
     if (promo) {
       const { count } = await tx.promotion.updateMany({
@@ -118,11 +153,15 @@ checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerReq
       if (count === 0) throw new HttpError(400, "This promo code has been fully redeemed");
     }
     if (req.customerId) {
-      await tx.cart.updateMany({ where: { customerId: req.customerId }, data: { items: [], convertedAt: new Date() } });
+      await tx.cartItem.deleteMany({ where: { cart: { customerId: req.customerId } } });
+      await tx.cart.updateMany({ where: { customerId: req.customerId }, data: { convertedAt: new Date() } });
     }
-    return tx.order.create({
+    const order = await tx.order.create({
       data: {
         orderNumber: generateOrderNumber(),
+        idempotencyKey: data.checkoutId,
+        promoCode: promo?.code,
+        promotionId: promo?.id,
         status: data.paymentMethod === "cod" ? "confirmed" : "pending",
         customerId: req.customerId ?? null,
         customerName: data.customerName,
@@ -136,46 +175,56 @@ checkoutRouter.post("/", orderLimiter, optionalCustomer, async (req: CustomerReq
       },
       include: { items: true },
     });
-  }, { timeout: 15_000 });
 
-  const amountNow = advanceDue ?? total;
-  const payment = data.paymentMethod === "cod" ? undefined : {
-    method: data.paymentMethod,
-    amount: amountNow,
-    status: "pending",
-    instructions: walletInstructions(paymentMethod, { orderNumber: order.orderNumber, amount: amountNow, balance: total - amountNow }),
-  };
+    const event = {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      customerId: order.customerId,
+      customerName: order.customerName,
+      customerEmail: order.customerEmail,
+      customerPhone: order.customerPhone,
+      items: lines,
+      subtotal, shippingCost, discount, total, advanceDue,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      status: order.status,
+      shippingAddress: data.shippingAddress,
+      createdAt: order.createdAt,
+    };
+    await saveJobs([
+      emailJob(orderEmail(order.customerEmail, {
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        items: lines,
+        subtotal, shippingCost, discount, total,
+        paymentLabel: paymentMethod.label,
+        paymentInstructions: orderReply(order, paymentMethod).payment?.instructions,
+        shippingAddress: data.shippingAddress,
+      })),
+      webhookJob("varkaya-order", event),
+      // n8n allows only one active workflow per address, so the follow-up of COD orders has its own.
+      order.paymentMethod === "cod" ? webhookJob("varkaya-order-cod", event) : null,
+    ], tx);
+    return order;
+    // In a rush, waiting a few seconds is better than being turned away.
+  }, { timeout: 15_000, maxWait: 12_000 });
 
-  res.status(201).json({ order, payment });
+  let order: SavedOrder;
+  try {
+    order = await placeOrder();
+  } catch (err) {
+    // The same checkout arrived twice at once. The other one won, and this one changed nothing.
+    const other = await savedBefore();
+    if (!other) throw err;
+    await replyAgain(other);
+    return;
+  }
+
+  clearCache();
+  res.status(201).json(orderReply(order, paymentMethod));
 
   // The order is saved. Nothing below may affect what the shopper sees.
-  const event = {
-    orderId: order.id,
-    orderNumber: order.orderNumber,
-    customerId: order.customerId,
-    customerName: order.customerName,
-    customerEmail: order.customerEmail,
-    customerPhone: order.customerPhone,
-    items: lines,
-    subtotal, shippingCost, discount, total, advanceDue,
-    paymentMethod: order.paymentMethod,
-    paymentStatus: order.paymentStatus,
-    status: order.status,
-    shippingAddress: data.shippingAddress,
-    createdAt: order.createdAt,
-  };
-  void fireN8nWebhook("varkaya-order", event);
-  // n8n allows only one active workflow per address, so the follow-up of COD orders has its own.
-  if (order.paymentMethod === "cod") void fireN8nWebhook("varkaya-order-cod", event);
-  sendOrderConfirmation(order.customerEmail, {
-    orderNumber: order.orderNumber,
-    customerName: order.customerName,
-    items: lines,
-    subtotal, shippingCost, discount, total,
-    paymentLabel: paymentMethod.label,
-    paymentInstructions: payment?.instructions,
-    shippingAddress: data.shippingAddress,
-  }).catch((err) => console.error("Failed to send order email:", err));
+  startWaitingJobs();
   notifyAdmins({
     type: "order",
     title: `New order ${order.orderNumber}`,
@@ -203,14 +252,15 @@ checkoutRouter.post("/validate-promo", promoLimiter, async (req, res) => {
   res.json({ valid: true, code: promo!.code, discount, type: promo!.type, value: Number(promo!.value) });
 });
 
-const trackSchema = z.object({ orderNumber: z.string().trim().toUpperCase().min(5).max(40), email: z.string().trim().email().max(254) });
+const trackSchema = z.object({ orderNumber: z.string().trim().toUpperCase().min(5).max(40), email: z.string().trim().toLowerCase().email().max(254) });
 
 // For guests. Needs both the order number and the email, and returns no address or phone.
 checkoutRouter.post("/track", promoLimiter, async (req, res) => {
   const parsed = trackSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Enter your order number and email address");
-  const order = await prisma.order.findFirst({
-    where: { orderNumber: parsed.data.orderNumber, customerEmail: { equals: parsed.data.email, mode: "insensitive" } },
+  const order = await prisma.order.findUnique({
+    // Compared exactly: in a "like" comparison, "_" would match any letter and make an address easy to guess.
+    where: { orderNumber: parsed.data.orderNumber, customerEmail: parsed.data.email },
     select: {
       orderNumber: true, status: true, paymentMethod: true, paymentStatus: true, trackingNumber: true, total: true, createdAt: true,
       items: { select: { name: true, quantity: true, size: true, color: true } },

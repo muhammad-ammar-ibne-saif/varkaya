@@ -2,10 +2,11 @@ import { prisma, Prisma } from "@varkaya/database";
 import type { RequestHandler } from "express";
 import Replicate from "replicate";
 import multer from "multer";
+import { publicCache } from "../lib/cache";
 import { SITE_URL } from "../lib/config";
-import { createRouter, HttpError, parsePagination, queryString } from "../lib/http";
+import { containsText, createRouter, HttpError, parsePagination, queryString } from "../lib/http";
 import { tryOnDailyCap, tryOnLimiter } from "../middleware/rate-limit";
-import { productCardInclude, searchFilter } from "./products";
+import { countProducts, productCardInclude, searchFilter } from "./products";
 
 export const aiRouter = createRouter();
 
@@ -22,9 +23,27 @@ const upload = multer({
 
 const TRY_ON_MODEL = "cuuupid/idm-vton:0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985";
 
+/** The type that a browser sends can be anything, so look at how the file begins. */
+function isPhoto(file: Buffer) {
+  return file.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) // JPG
+    || file.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) // PNG
+    || (file.toString("latin1", 0, 4) === "RIFF" && file.toString("latin1", 8, 12) === "WEBP");
+}
+
+// Every photo is held in memory until the picture is ready, so only a few can be made at the same time.
+const MAX_AT_ONCE = 8;
+let running = 0;
+const oneOfFew: RequestHandler = (_req, res, next) => {
+  if (running >= MAX_AT_ONCE) throw new HttpError(503, "Virtual try-on is busy. Please try again in a minute.");
+  running++;
+  res.on("close", () => { running--; });
+  next();
+};
+
 const checkTryOn: RequestHandler = async (req, res, next) => {
   const productId = queryString(req.body.productId, 50);
   if (!req.file || !productId) throw new HttpError(400, "A photo and a product are required");
+  if (!isPhoto(req.file.buffer)) throw new HttpError(400, "Please upload a JPG, PNG or WebP photo");
 
   const [settings, product] = await Promise.all([
     prisma.aiSetting.findMany({ where: { key: { in: ["tryon_enabled", "tryon_quality"] } } }),
@@ -45,7 +64,7 @@ const checkTryOn: RequestHandler = async (req, res, next) => {
 };
 
 // The daily cap comes after the checks, so only requests that will really cost money count towards it.
-aiRouter.post("/try-on", tryOnLimiter, upload.single("photo"), checkTryOn, tryOnDailyCap, async (req, res) => {
+aiRouter.post("/try-on", tryOnLimiter, oneOfFew, upload.single("photo"), checkTryOn, tryOnDailyCap, async (req, res) => {
   const file = req.file!;
   const garment = res.locals.garment as { description: string; url: string };
   try {
@@ -95,7 +114,7 @@ export function parseSearch(query: string) {
   };
 }
 
-aiRouter.get("/search", async (req, res) => {
+aiRouter.get("/search", publicCache(15), async (req, res) => {
   const { page, take, skip } = parsePagination(req.query, 12, 50);
   const query = queryString(req.query.q);
   if (!query) {
@@ -105,12 +124,12 @@ aiRouter.get("/search", async (req, res) => {
 
   const { text, ...parsed } = parseSearch(query);
   const filters: Prisma.ProductWhereInput[] = [];
-  if (text) filters.push(searchFilter(text));
+  if (text) filters.push(await searchFilter(text));
   if (parsed.colors.length) {
     filters.push({
       OR: parsed.colors.flatMap((color) => [
-        { variants: { some: { color: { contains: color, mode: "insensitive" as const } } } },
-        { name: { contains: color, mode: "insensitive" as const } },
+        { variants: { some: { color: containsText(color) } } },
+        { name: containsText(color) },
       ]),
     });
   }
@@ -120,27 +139,28 @@ aiRouter.get("/search", async (req, res) => {
 
   const [products, total] = await Promise.all([
     prisma.product.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take, include: productCardInclude }),
-    prisma.product.count({ where }),
+    countProducts(where),
   ]);
   res.json({ products, total, page, pages: Math.ceil(total / take), parsed: { ...parsed, query } });
 });
 
-aiRouter.get("/recommendations/:productId", async (req, res) => {
-  const product = await prisma.product.findFirst({ where: { id: req.params.productId, status: "published" } });
-  if (!product) throw new HttpError(404, "Product not found");
-  const price = Number(product.price);
-  const recommendations = await prisma.product.findMany({
-    where: {
-      status: "published",
-      id: { not: product.id },
-      OR: [
-        ...(product.categoryId ? [{ categoryId: product.categoryId }] : []),
-        ...(product.designerId ? [{ designerId: product.designerId }] : []),
-        { price: { gte: price * 0.7, lte: price * 1.3 } },
-      ],
-    },
-    take: 8,
-    include: productCardInclude,
+const SUGGESTIONS = 8;
+
+aiRouter.get("/recommendations/:productId", publicCache(60), async (req, res) => {
+  const product = await prisma.product.findFirst({
+    where: { id: String(req.params.productId), status: "published" },
+    select: { id: true, categoryId: true, price: true },
   });
-  res.json({ recommendations });
+  if (!product) throw new HttpError(404, "Product not found");
+
+  const find = (where: Prisma.ProductWhereInput, skip: string[], take: number) => prisma.product.findMany({
+    where: { ...where, status: "published", id: { notIn: skip } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, include: productCardInclude,
+  });
+  // The same kind of piece first, and then what costs about as much. Two simple questions are faster than one with "or".
+  const similar = product.categoryId ? await find({ categoryId: product.categoryId }, [product.id], SUGGESTIONS) : [];
+  const price = Number(product.price);
+  const others = similar.length < SUGGESTIONS
+    ? await find({ price: { gte: price * 0.7, lte: price * 1.3 } }, [product.id, ...similar.map((p) => p.id)], SUGGESTIONS - similar.length)
+    : [];
+  res.json({ recommendations: [...similar, ...others] });
 });

@@ -7,7 +7,7 @@ import { SizeFinder } from "@/components/size-finder";
 import { useCart } from "@/lib/cart-context";
 import { discountPercent, formatPrice, imageUrl } from "@/lib/format";
 import { bySize, cartItem, isComingSoon, Product } from "@/lib/product";
-import { Fact, garmentTable, isMadeToMeasure, productInfo } from "@/lib/product-info";
+import { type Fact, fact } from "@/lib/product-info";
 import { useWishlist } from "@/lib/wishlist-context";
 import { TryOn } from "./try-on";
 
@@ -26,9 +26,8 @@ export function ProductDetails({ product, tryOn, freeAbove, estimatedDays, chart
   const { addItem } = useCart();
   const { has, toggle } = useWishlist();
   const { variants } = product;
-  const info = productInfo(product.description);
-  const garment = garmentTable(info);
-  const facts = DETAILS.filter((f) => info.facts[f]);
+  const garment = product.garmentTable ?? [];
+  const facts = DETAILS.filter((f) => fact(product, f));
 
   const sizes = [...new Set(variants.flatMap((v) => v.size ?? []))].sort(bySize);
   const colors = [...new Map(variants.flatMap((v) => (v.color ? [[v.color, v.colorHex] as const] : []))).entries()];
@@ -89,7 +88,7 @@ export function ProductDetails({ product, tryOn, freeAbove, estimatedDays, chart
           <span className="text-xl text-varkaya-dark">{formatPrice(product.price)}</span>
           {discount && <><span className="text-varkaya-text-light line-through">{formatPrice(product.compareAtPrice!)}</span><span className="text-sm text-varkaya-green font-medium">{discount}% off</span></>}
         </div>
-        {info.text && <p className="text-varkaya-text leading-relaxed whitespace-pre-line mb-8">{info.text}</p>}
+        {product.description && <p className="text-varkaya-text leading-relaxed whitespace-pre-line mb-8">{product.description}</p>}
 
         {colors.length > 0 && (
           <fieldset className="mb-6">
@@ -127,7 +126,7 @@ export function ProductDetails({ product, tryOn, freeAbove, estimatedDays, chart
           {garment.length > 0 && <button onClick={() => setHelp(help === "garment" ? null : "garment")} aria-expanded={help === "garment"} className="underline underline-offset-4 py-1.5">Garment measurements</button>}
           <Link href="/size-guide" className="underline underline-offset-4 py-1.5">Size guide</Link>
         </div>
-        {help === "finder" && <div className="mb-6"><SizeFinder chart={chart} offered={sizes} parts={lowerBody ? ["Waist", "Hips"] : ["Bust", "Waist", "Hips"]} fit={info.facts.Fit} onChoose={chooseSize} /></div>}
+        {help === "finder" && <div className="mb-6"><SizeFinder chart={chart} offered={sizes} parts={lowerBody ? ["Waist", "Hips"] : ["Bust", "Waist", "Hips"]} fit={fact(product, "Fit")} onChoose={chooseSize} /></div>}
         {help === "garment" && (
           <div className="mb-6 overflow-x-auto">
             <table className="w-full text-sm">
@@ -147,7 +146,7 @@ export function ProductDetails({ product, tryOn, freeAbove, estimatedDays, chart
           <button onClick={() => toggle(product.id)} aria-pressed={wishlisted} aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"} className="w-12 flex items-center justify-center border border-varkaya-dark/25 text-varkaya-dark hover:border-varkaya-dark"><Heart size={19} strokeWidth={1.5} fill={wishlisted ? "currentColor" : "none"} /></button>
         </div>
 
-        {isMadeToMeasure(info) && (
+        {product.madeToMeasure && (
           <div className="p-5 bg-varkaya-gold/10 mb-6 text-sm">
             <p className="text-varkaya-dark font-medium mb-1">Also made to your measurements</p>
             <p className="text-varkaya-text mb-3">Tell us your measurements and wishes. You get a quotation first, and pay a 50% advance only after you approve it.</p>
@@ -166,14 +165,14 @@ export function ProductDetails({ product, tryOn, freeAbove, estimatedDays, chart
           {(facts.length > 0 || code) && (
             <Panel title="Details and fit" open>
               <dl className="space-y-2">
-                {facts.map((f) => <div key={f} className="grid grid-cols-[110px_1fr] gap-3"><dt className="text-varkaya-text-light">{f}</dt><dd>{info.facts[f]}</dd></div>)}
+                {facts.map((f) => <div key={f} className="grid grid-cols-[110px_1fr] gap-3"><dt className="text-varkaya-text-light">{f}</dt><dd>{fact(product, f)}</dd></div>)}
                 {code && <div className="grid grid-cols-[110px_1fr] gap-3"><dt className="text-varkaya-text-light">Product code</dt><dd>{code}</dd></div>}
               </dl>
             </Panel>
           )}
-          {info.facts.Care && <Panel title="Care">{info.facts.Care}</Panel>}
+          {fact(product, "Care") && <Panel title="Care">{fact(product, "Care")}</Panel>}
           <Panel title="Delivery and returns">
-            {info.facts.Dispatch && <p className="mb-2">Leaves us: {info.facts.Dispatch}</p>}
+            {fact(product, "Dispatch") && <p className="mb-2">Leaves us: {fact(product, "Dispatch")}</p>}
             <p>We deliver across Pakistan. The options and prices are shown at checkout before you pay. See <Link href="/shipping" className="underline">shipping</Link> and <Link href="/refund" className="underline">returns and exchanges</Link>.</p>
           </Panel>
         </div>

@@ -20,6 +20,29 @@ const BRAND = "VARKAYA";
 const PRIMARY = "#1F1B18";
 const CREAM = "#FAF7F2";
 
+export interface Mail { to: string; subject: string; html: string; replyTo?: string }
+
+/** Trying again cannot help. */
+export class PermanentError extends Error {}
+
+const isConfigured = !!(process.env.SMTP_USER || process.env.SMTP_HOST);
+
+/** Throws when the email was not accepted. */
+export async function deliverEmail(mail: Mail) {
+  if (!isConfigured) {
+    console.warn("Email is not set up (SMTP_HOST and SMTP_USER), so nothing was sent");
+    return;
+  }
+  try {
+    await transporter.sendMail({ from: FROM, ...mail });
+  } catch (err) {
+    // The receiving server refused this address or message. Sign-in problems (53x) can be repaired by the shop.
+    const { responseCode = 0, message } = err as { responseCode?: number; message: string };
+    if (responseCode >= 550 && responseCode < 560) throw new PermanentError(message);
+    throw err;
+  }
+}
+
 function escHtml(str: string): string {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
@@ -44,7 +67,7 @@ function baseTemplate(title: string, body: string): string {
 </html>`;
 }
 
-export async function sendOrderConfirmation(to: string, order: {
+export function orderEmail(to: string, order: {
   orderNumber: string;
   customerName: string;
   items: { name: string; quantity: number; price: number; size?: string; color?: string }[];
@@ -55,7 +78,7 @@ export async function sendOrderConfirmation(to: string, order: {
   paymentLabel: string;
   paymentInstructions?: string;
   shippingAddress: { address: string; city: string; province: string };
-}) {
+}): Mail {
   const itemRows = order.items.map((item) => `
     <tr>
       <td style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;">${escHtml(item.name)}${item.size ? ` (${escHtml(item.size)})` : ""}${item.color ? ` — ${escHtml(item.color)}` : ""}</td>
@@ -98,20 +121,19 @@ export async function sendOrderConfirmation(to: string, order: {
     </div>
   `;
 
-  await transporter.sendMail({
-    from: FROM,
+  return {
     to,
     subject: `${heading} — ${order.orderNumber}`,
     html: baseTemplate("Order Confirmation", body),
-  });
+  };
 }
 
-export async function sendShippingUpdate(to: string, data: {
+export function statusEmail(to: string, data: {
   customerName: string;
   orderNumber: string;
   status: string;
   trackingNumber?: string;
-}) {
+}): Mail {
   const statusMessages: Record<string, string> = {
     processing: "is being prepared for shipment",
     shipped: "has been shipped",
@@ -131,15 +153,14 @@ export async function sendShippingUpdate(to: string, data: {
     <p style="font-size:13px;color:#666;">If you have any questions, please don't hesitate to contact us.</p>
   `;
 
-  await transporter.sendMail({
-    from: FROM,
+  return {
     to,
     subject: `Order ${data.orderNumber} — ${data.status.charAt(0).toUpperCase() + data.status.slice(1)}`,
     html: baseTemplate("Order Update", body),
-  });
+  };
 }
 
-export async function sendWelcomeEmail(to: string, name: string) {
+export function welcomeEmail(to: string, name: string): Mail {
   const body = `
     <h2 style="font-size:20px;color:#1F1B18;margin:0 0 8px;">Welcome to Varkaya!</h2>
     <p style="font-size:13px;color:#666;margin:0 0 24px;">Hi ${escHtml(name)}, thank you for creating your account. You now have access to:</p>
@@ -155,15 +176,14 @@ export async function sendWelcomeEmail(to: string, name: string) {
     </a>
   `;
 
-  await transporter.sendMail({
-    from: FROM,
+  return {
     to,
     subject: `Welcome to Varkaya, ${name}!`,
     html: baseTemplate("Welcome", body),
-  });
+  };
 }
 
-export async function sendPasswordReset(to: string, name: string, resetToken: string) {
+export function passwordResetEmail(to: string, name: string, resetToken: string): Mail {
   const resetUrl = `${SITE_URL}/reset-password?token=${encodeURIComponent(resetToken)}`;
 
   const body = `
@@ -176,17 +196,15 @@ export async function sendPasswordReset(to: string, name: string, resetToken: st
     <p style="font-size:12px;color:#999;margin-top:24px;">This link expires in 1 hour. If you didn't request this, you can safely ignore this email.</p>
   `;
 
-  await transporter.sendMail({
-    from: FROM,
+  return {
     to,
     subject: "Reset Your Varkaya Password",
     html: baseTemplate("Password Reset", body),
-  });
+  };
 }
 
-export async function sendContactMessage(to: string, data: { name: string; email: string; message: string }) {
-  await transporter.sendMail({
-    from: FROM,
+export function contactEmail(to: string, data: { name: string; email: string; message: string }): Mail {
+  return {
     to,
     replyTo: data.email,
     subject: `Website message from ${data.name}`,
@@ -194,5 +212,5 @@ export async function sendContactMessage(to: string, data: { name: string; email
       <h2 style="font-size:20px;color:#1F1B18;margin:0 0 8px;">Message from ${escHtml(data.name)}</h2>
       <p style="font-size:13px;color:#666;margin:0 0 24px;">${escHtml(data.email)}</p>
       <p style="font-size:13px;color:#333;white-space:pre-wrap;">${escHtml(data.message)}</p>`),
-  });
+  };
 }

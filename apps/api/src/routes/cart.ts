@@ -3,41 +3,64 @@ import { prisma } from "@varkaya/database";
 import { createRouter, HttpError } from "../lib/http";
 import { CustomerRequest, customerAuthMiddleware } from "../middleware/customer-auth";
 
+/** The bag of a signed-in customer, so that it follows them to another device. */
 export const cartRouter = createRouter();
 
 cartRouter.use(customerAuthMiddleware);
 
+/** Names, prices and pictures come from the product, so they are never out of date. */
+async function savedItems(customerId: string) {
+  const items = await prisma.cartItem.findMany({
+    where: { cart: { customerId }, product: { status: "published" } },
+    orderBy: { order: "asc" },
+    include: { product: { select: { name: true, slug: true, price: true, images: { select: { url: true }, orderBy: { order: "asc" }, take: 1 } } } },
+  });
+  return items.map(({ productId, variantId, size, color, customSize, quantity, product }) => ({
+    productId, variantId, size, color, customSize, quantity,
+    name: product.name, slug: product.slug, price: Number(product.price), image: product.images[0]?.url ?? "",
+  }));
+}
+
 cartRouter.get("/", async (req: CustomerRequest, res) => {
-  const cart = await prisma.cart.findUnique({ where: { customerId: req.customerId! } });
-  res.json(cart?.items ?? []);
+  res.json(await savedItems(req.customerId!));
 });
 
 const syncSchema = z.object({
   items: z.array(z.object({
     productId: z.string().max(50),
     variantId: z.string().max(50).optional(),
-    name: z.string().max(300),
-    slug: z.string().max(300),
-    price: z.number().min(0).max(10_000_000),
-    image: z.string().max(2048),
     size: z.string().max(50).optional(),
     color: z.string().max(50).optional(),
-    quantity: z.number().int().min(1).max(20),
-    designer: z.string().max(200).optional(),
     customSize: z.string().max(300).optional(),
-    isCustomSize: z.boolean().optional(),
+    quantity: z.number().int().min(1).max(20),
   })).max(50),
 });
 
 cartRouter.post("/sync", async (req: CustomerRequest, res) => {
   const parsed = syncSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Invalid cart data");
-
   const { items } = parsed.data;
-  const cart = await prisma.cart.upsert({
-    where: { customerId: req.customerId! },
-    update: { items, ...(items.length > 0 && { convertedAt: null }) },
-    create: { customerId: req.customerId!, items },
+  const customerId = req.customerId!;
+
+  await prisma.$transaction(async (tx) => {
+    const cart = await tx.cart.upsert({
+      where: { customerId },
+      // The date is what a reminder about a forgotten bag goes by.
+      update: { updatedAt: new Date(), ...(items.length > 0 && { convertedAt: null }) },
+      create: { customerId },
+    });
+    // The browser may still hold a product or size that has been deleted.
+    const [products, variants] = await Promise.all([
+      tx.product.findMany({ where: { id: { in: items.map((i) => i.productId) } }, select: { id: true } }),
+      tx.productVariant.findMany({ where: { id: { in: items.flatMap((i) => i.variantId ?? []) } }, select: { id: true } }),
+    ]);
+    const known = new Set([...products, ...variants].map((r) => r.id));
+    await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+    await tx.cartItem.createMany({
+      data: items.filter((i) => known.has(i.productId)).map((i, order) => ({
+        ...i, order, cartId: cart.id, variantId: i.variantId && known.has(i.variantId) ? i.variantId : null,
+      })),
+    });
   });
-  res.json(cart.items);
+  res.json(await savedItems(customerId));
 });

@@ -8,3 +8,9 @@ watchPatterns = ["apps/api/**", "packages/database/**", "package.json", "pnpm-lo
 startCommand = "node apps/api/dist/index.js"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
+# Visitors are sent to a new version only after it answers here. If it cannot start, the old one stays.
+healthcheckPath = "/api/health"
+healthcheckTimeout = 300
+# The old version keeps running next to the new one for a moment, and then gets time to finish its requests.
+overlapSeconds = 10
+drainingSeconds = 30

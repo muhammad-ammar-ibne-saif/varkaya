@@ -32,6 +32,7 @@ model NavigationItem {
   children NavigationItem[] @relation("NavTree")
 
   @@index([location, order])
+  @@index([parentId])
   @@map("navigation_items")
 }
 
@@ -75,13 +76,13 @@ model CarouselSlide {
 }
 
 model PolicyPage {
-  id          String   @id @default(cuid())
-  slug        String   @unique
+  id          String    @id @default(cuid())
+  slug        String    @unique
   title       String
   content     Json
-  lastUpdated DateTime @default(now())
+  lastUpdated DateTime  @default(now())
   publishedAt DateTime?
-  version     Int      @default(1)
+  version     Int       @default(1)
 
   @@map("policy_pages")
 }
@@ -111,18 +112,19 @@ model FaqEntry {
 // ─── Catalog ─────────────────────────────────────────────────
 
 model Category {
-  id          String    @id @default(cuid())
+  id          String  @id @default(cuid())
   name        String
-  slug        String    @unique
+  slug        String  @unique
   description String?
   imageUrl    String?
   parentId    String?
-  order       Int       @default(0)
+  order       Int     @default(0)
 
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
   children Category[] @relation("CategoryTree")
   products Product[]
 
+  @@index([parentId])
   @@map("categories")
 }
 
@@ -149,36 +151,42 @@ model CollectionProduct {
   product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@id([collectionId, productId])
+  @@index([productId])
   @@map("collection_products")
 }
 
 model Designer {
-  id         String    @id @default(cuid())
-  name       String
-  slug       String    @unique
-  bio        String?
-  university String?
-  imageUrl   String?
-  portfolio  Json?
+  id             String    @id @default(cuid())
+  name           String
+  slug           String    @unique
+  bio            String?
+  university     String?
+  imageUrl       String?
+  portfolio      Json?
   graduationYear Int?
   specialties    String?
-  products   Product[]
+  products       Product[]
 
   @@map("designers")
 }
 
 model Product {
-  id              String   @id @default(cuid())
-  name            String
-  slug            String   @unique
-  description     String?
-  price           Decimal
-  compareAtPrice  Decimal?
-  sku             String?  @unique
-  status          String   @default("draft")
-  aiTryOnEnabled  Boolean  @default(false)
-  trending        Boolean  @default(false)
-  featured        Boolean  @default(false)
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  description    String?
+  price          Decimal  @db.Decimal(12, 2)
+  compareAtPrice Decimal? @db.Decimal(12, 2)
+  sku            String?  @unique
+  status         String   @default("draft")
+  aiTryOnEnabled Boolean  @default(false)
+  trending       Boolean  @default(false)
+  featured       Boolean  @default(false)
+  madeToMeasure  Boolean  @default(false)
+  /// Measurements of the finished piece: a row of headings, then one row per size.
+  garmentTable   Json?
+  /// Everything the search looks through, in one indexed column. Written together with the product.
+  searchText     String   @default("")
 
   categoryId String?
   category   Category? @relation(fields: [categoryId], references: [id])
@@ -186,21 +194,53 @@ model Product {
   designerId String?
   designer   Designer? @relation(fields: [designerId], references: [id])
 
-  images      ProductImage[]
-  variants    ProductVariant[]
-  collections CollectionProduct[]
-  orderItems  OrderItem[]
+  images        ProductImage[]
+  variants      ProductVariant[]
+  collections   CollectionProduct[]
+  orderItems    OrderItem[]
   wishlistItems WishlistItem[]
+  cartItems     CartItem[]
+  details       ProductDetail[]
+  matches       ProductMatch[]      @relation("Matches")
+  matchedBy     ProductMatch[]      @relation("MatchedBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([status])
   @@index([categoryId])
   @@index([designerId])
   @@index([createdAt])
   @@index([status, createdAt])
+  @@index([status, price])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("products")
+}
+
+/// One fact about a product, such as Fabric: Cotton.
+model ProductDetail {
+  productId String
+  name      String
+  value     String
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, name])
+  @@index([name, value])
+  @@map("product_details")
+}
+
+/// Pieces that were chosen by hand to go together.
+model ProductMatch {
+  productId String
+  matchId   String
+  order     Int    @default(0)
+
+  product Product @relation("Matches", fields: [productId], references: [id], onDelete: Cascade)
+  match   Product @relation("MatchedBy", fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([productId, matchId])
+  @@index([matchId])
+  @@map("product_matches")
 }
 
 model ProductImage {
@@ -225,6 +265,9 @@ model ProductVariant {
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  orderItems OrderItem[]
+  cartItems  CartItem[]
+
   @@index([productId])
   @@map("product_variants")
 }
@@ -241,96 +284,108 @@ model SizeChart {
 // ─── Commerce ────────────────────────────────────────────────
 
 model Order {
-  id              String   @id @default(cuid())
-  orderNumber     String   @unique
-  status          String   @default("pending")
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  status          String      @default("pending")
   customerId      String?
   customerName    String
   customerEmail   String
   customerPhone   String?
   shippingAddress Json
   paymentMethod   String
-  paymentStatus   String   @default("pending")
-  subtotal        Decimal
-  shippingCost    Decimal  @default(0)
-  discount        Decimal  @default(0)
-  total           Decimal
-  advanceDue      Decimal? // part to pay up front when the order has custom-sized items
+  paymentStatus   String      @default("pending")
+  subtotal        Decimal     @db.Decimal(12, 2)
+  shippingCost    Decimal     @default(0) @db.Decimal(12, 2)
+  discount        Decimal     @default(0) @db.Decimal(12, 2)
+  total           Decimal     @db.Decimal(12, 2)
+  advanceDue      Decimal?    @db.Decimal(12, 2) // part to pay up front when the order has custom-sized items
   trackingNumber  String?
   notes           String?
+  /// Made by the shopper's browser, so that sending the same order twice saves it once.
+  idempotencyKey  String?     @unique
+  /// The code as it was used. It stays readable after the promotion is deleted.
+  promoCode       String?
+  promotionId     String?
   items           OrderItem[]
 
-  customer  Customer? @relation(fields: [customerId], references: [id])
+  customer  Customer?  @relation(fields: [customerId], references: [id])
+  promotion Promotion? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([status])
-  @@index([customerEmail])
-  @@index([customerId])
-  @@index([paymentMethod])
-  @@index([paymentStatus])
   @@index([createdAt])
-  @@index([paymentMethod, paymentStatus])
+  @@index([status, createdAt])
+  @@index([customerId, createdAt])
+  @@index([paymentStatus, paymentMethod, createdAt])
+  @@index([promotionId])
+  @@index([orderNumber(ops: raw("gin_trgm_ops")), customerName(ops: raw("gin_trgm_ops")), customerEmail(ops: raw("gin_trgm_ops")), customerPhone(ops: raw("gin_trgm_ops"))], type: Gin, map: "orders_search_idx")
   @@map("orders")
 }
 
 model OrderItem {
-  id        String  @id @default(cuid())
-  orderId   String
-  productId String
+  id         String  @id @default(cuid())
+  orderId    String
+  productId  String
   variantId  String? // set when the line took stock, so a cancellation can return it
-  name      String
-  size      String?
-  color     String?
+  name       String
+  size       String?
+  color      String?
   customSize String?
-  quantity  Int
-  price     Decimal
+  quantity   Int
+  price      Decimal @db.Decimal(12, 2)
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
   @@index([productId])
+  @@index([variantId])
   @@map("order_items")
 }
 
 model PaymentMethodConfig {
-  id       String  @id @default(cuid())
-  method   String  @unique
-  label    String
-  icon     String?
-  enabled  Boolean @default(true)
-  order    Int     @default(0)
-  config   String  @default("{}")
+  id            String  @id @default(cuid())
+  method        String  @unique
+  label         String
+  icon          String?
+  enabled       Boolean @default(true)
+  order         Int     @default(0)
+  accountNumber String?
+  accountName   String?
+  /// Replaced by the two columns above. Remove in a later migration.
+  config        String  @default("{}")
 
   @@map("payment_method_configs")
 }
 
 model ShippingMethod {
-  id            String  @id @default(cuid())
+  id            String   @id @default(cuid())
   name          String
   description   String?
-  price         Decimal
+  price         Decimal  @db.Decimal(12, 2)
   estimatedDays String?
-  enabled       Boolean @default(true)
-  order         Int     @default(0)
-  freeAbove     Decimal?
+  enabled       Boolean  @default(true)
+  order         Int      @default(0)
+  freeAbove     Decimal? @db.Decimal(12, 2)
 
   @@map("shipping_methods")
 }
 
 model Promotion {
-  id            String    @id @default(cuid())
-  code          String    @unique
-  type          String
-  value         Decimal
-  minOrder      Decimal?
-  maxUses       Int?
-  usedCount     Int       @default(0)
-  startsAt      DateTime  @default(now())
-  expiresAt     DateTime?
-  active        Boolean   @default(true)
+  id        String    @id @default(cuid())
+  code      String    @unique
+  type      String
+  value     Decimal   @db.Decimal(12, 2)
+  minOrder  Decimal?  @db.Decimal(12, 2)
+  maxUses   Int?
+  usedCount Int       @default(0)
+  startsAt  DateTime  @default(now())
+  expiresAt DateTime?
+  active    Boolean   @default(true)
+
+  orders Order[]
 
   @@map("promotions")
 }
@@ -338,17 +393,41 @@ model Promotion {
 // ─── Cart Persistence ───────────────────────────────────
 
 model Cart {
-  id          String   @id @default(cuid())
-  customerId  String   @unique
-  items       Json
+  id          String    @id @default(cuid())
+  customerId  String    @unique
+  /// Replaced by CartItem. Remove in a later migration.
+  legacyItems Json      @default("[]") @map("items")
   convertedAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items    CartItem[]
 
   @@index([updatedAt])
   @@map("carts")
+}
+
+/// Names and prices are read from the product, so a saved bag never shows an old price.
+model CartItem {
+  id         String  @id @default(cuid())
+  cartId     String
+  productId  String
+  variantId  String?
+  size       String?
+  color      String?
+  customSize String?
+  quantity   Int
+  order      Int     @default(0)
+
+  cart    Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([cartId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("cart_items")
 }
 
 // ─── AI Features ─────────────────────────────────────────────
@@ -364,20 +443,40 @@ model AiSetting {
 // ─── Users & Access ──────────────────────────────────────────
 
 model Customer {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  phone        String?
-  addresses    Json?
-  createdAt    DateTime @default(now())
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  name            String
+  phone           String?
+  /// Replaced by CustomerAddress. Remove in a later migration.
+  legacyAddresses Json?    @map("addresses")
+  createdAt       DateTime @default(now())
 
-  orders   Order[]
-  wishlist WishlistItem[]
-  cart     Cart?
+  addresses CustomerAddress[]
+  orders    Order[]
+  wishlist  WishlistItem[]
+  cart      Cart?
 
   @@index([createdAt])
+  @@index([name(ops: raw("gin_trgm_ops")), email(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_search_idx")
   @@map("customers")
+}
+
+model CustomerAddress {
+  id         String  @id @default(cuid())
+  customerId String
+  fullName   String
+  address    String
+  city       String
+  province   String
+  postalCode String?
+  phone      String
+  order      Int     @default(0)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("customer_addresses")
 }
 
 model WishlistItem {
@@ -390,7 +489,7 @@ model WishlistItem {
   product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([customerId, productId])
-  @@index([customerId])
+  @@index([productId])
   @@map("wishlist_items")
 }
 
@@ -403,13 +502,13 @@ model NewsletterSubscriber {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
   name         String
-  role         String   @default("editor")
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  role         String    @default("editor")
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
   lastLoginAt  DateTime?
 
   activities ActivityLog[]
@@ -418,7 +517,7 @@ model AdminUser {
 }
 
 model ActivityLog {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   action    String
   entity    String
   entityId  String?
@@ -436,14 +535,14 @@ model ActivityLog {
 // ─── Media ───────────────────────────────────────────────────
 
 model MediaFile {
-  id       String   @id @default(cuid())
+  id       String  @id @default(cuid())
   filename String
   url      String
   mimeType String
   size     Int
   alt      String?
-  tags     String   @default("[]")
-  folder   String   @default("/")
+  tags     String  @default("[]")
+  folder   String  @default("/")
 
   uploadedAt DateTime @default(now())
 
@@ -456,17 +555,18 @@ model MediaFile {
 model Expense {
   id          String   @id @default(cuid())
   title       String
-  amount      Decimal
+  amount      Decimal  @db.Decimal(12, 2)
   category    String
   platform    String?
   description String?
   date        DateTime @default(now())
   recurring   Boolean  @default(false)
+  /// Sent by an automation, so that a repeated message does not count the same cost twice.
+  externalId  String?  @unique
   periodMonth Int?
   periodYear  Int?
   createdAt   DateTime @default(now())
 
-  @@index([category])
   @@index([date])
   @@index([category, date])
   @@index([periodMonth, periodYear])
@@ -477,11 +577,11 @@ model FinanceReport {
   id           String   @id @default(cuid())
   month        Int
   year         Int
-  totalRevenue Decimal  @default(0)
-  totalExpense Decimal  @default(0)
+  totalRevenue Decimal  @default(0) @db.Decimal(12, 2)
+  totalExpense Decimal  @default(0) @db.Decimal(12, 2)
   totalOrders  Int      @default(0)
-  adSpend      Decimal  @default(0)
-  profit       Decimal  @default(0)
+  adSpend      Decimal  @default(0) @db.Decimal(12, 2)
+  profit       Decimal  @default(0) @db.Decimal(12, 2)
   breakdown    Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -501,8 +601,7 @@ model Notification {
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  @@index([type])
-  @@index([read])
+  @@index([type, createdAt])
   @@index([createdAt])
   @@index([read, createdAt])
   @@map("notifications")
@@ -534,4 +633,34 @@ model ContentVersion {
   @@unique([entity, entityId, version])
   @@index([entity, entityId])
   @@map("content_versions")
+}
+
+// ─── Background work and limits ──────────────────────────────
+
+/// Emails and messages to n8n. Saved together with the order, sent afterwards, and tried again when it fails.
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  runAt       DateTime  @default(now())
+  /// Not worth sending after this moment, such as a password link that has run out.
+  expiresAt   DateTime?
+  attempts    Int       @default(0)
+  lockedUntil DateTime?
+  failedAt    DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([failedAt, runAt])
+  @@map("jobs")
+}
+
+/// Counts for limits that must hold across every running copy of the API, and across restarts.
+model RateLimitHit {
+  key     String   @id
+  hits    Int
+  resetAt DateTime
+
+  @@index([resetAt])
+  @@map("rate_limit_hits")
 }

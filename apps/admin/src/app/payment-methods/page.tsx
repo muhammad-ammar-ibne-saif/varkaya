@@ -6,7 +6,7 @@ import { Button, Card, Empty, Input, Load, Page, Toggle } from "@/components/ui"
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 
-interface Method { id: string; method: string; label: string; enabled: boolean; order: number; config: string | null }
+interface Method { id: string; method: string; label: string; enabled: boolean; order: number; accountNumber?: string | null; accountName?: string | null }
 
 // Checkout can process these. An older version of the shop also listed cards, which never worked.
 const ABOUT: Record<string, string> = {
@@ -14,14 +14,6 @@ const ABOUT: Record<string, string> = {
   jazzcash: "The customer sends the money to your account. Mark the order as paid once it has arrived.",
   easypaisa: "The customer sends the money to your account. Mark the order as paid once it has arrived.",
 };
-
-function readConfig(config: string | null): { accountNumber: string; accountName: string } {
-  try {
-    return { accountNumber: "", accountName: "", ...JSON.parse(config || "{}") };
-  } catch {
-    return { accountNumber: "", accountName: "" };
-  }
-}
 
 export default function PaymentMethodsPage() {
   const state = useLoad<Method[]>("/api/admin/content/payment-methods");
@@ -61,7 +53,7 @@ function CardLogos() {
 
 function MethodCard({ method, last, reload }: { method: Method; last: boolean; reload: () => Promise<void> }) {
   const { busy, run } = useAction();
-  const saved = readConfig(method.config);
+  const saved = { accountNumber: method.accountNumber ?? "", accountName: method.accountName ?? "" };
   const [label, setLabel] = useState(method.label);
   const [account, setAccount] = useState(saved);
   const wallet = method.method !== "cod";

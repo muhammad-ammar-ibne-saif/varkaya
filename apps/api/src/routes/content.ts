@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { prisma, Prisma } from "@varkaya/database";
+import { publicCache } from "../lib/cache";
 import { createRouter, HttpError, queryString } from "../lib/http";
+import { writeRoles } from "../middleware/auth";
+import { promoLookupLimiter } from "../middleware/rate-limit";
 import { isRunning, findPromotion } from "../lib/promotions";
 import { DEFAULT_PAGES, DEFAULT_SETTINGS } from "../lib/default-content";
 import { enabledPaymentMethods } from "../lib/payments";
@@ -10,6 +13,9 @@ import { productCardInclude } from "./products";
 export const contentRouter = createRouter();
 /** Read-only and limited to what shoppers may see. */
 export const publicContentRouter = createRouter();
+
+// What the team page promises: an editor works on products, orders and pages, but not on money or settings.
+contentRouter.use(["/settings", "/payment-methods", "/shipping-methods", "/promotions", "/ai-settings"], writeRoles("super_admin", "admin"));
 
 /** Links are rendered as href, so script addresses must never be stored. */
 function safeLink(value: unknown): void {
@@ -30,6 +36,8 @@ contentRouter.put("/settings/:key", async (req, res) => {
   const { key } = req.params;
   const { value } = req.body;
   if (value === undefined || value === null) throw new HttpError(400, "A value is required");
+  // The version is written by the update itself, and setting it back would replace the content of the shop.
+  if (!/^[a-z][a-z0-9_]{0,59}$/.test(key) || key === "content_version") throw new HttpError(400, "Unknown setting");
   const setting = await prisma.siteSetting.upsert({
     where: { key },
     update: { value },
@@ -441,16 +449,15 @@ contentRouter.get("/payment-methods", async (_req, res) => {
 
 contentRouter.put("/payment-methods/:id", async (req, res) => {
   const { label, icon, enabled, order } = req.body;
-  // Stored as text. Only the account details that checkout understands are kept.
-  let config: string | undefined;
+  let account: { accountNumber: string | null; accountName: string | null } | undefined;
   if (req.body.config !== undefined) {
     const parsed = z.object({ accountNumber: z.string().trim().max(40).optional(), accountName: z.string().trim().max(100).optional() }).safeParse(req.body.config);
     if (!parsed.success) throw new HttpError(400, "Invalid account details");
-    config = JSON.stringify(parsed.data);
+    account = { accountNumber: parsed.data.accountNumber || null, accountName: parsed.data.accountName || null };
   }
   const method = await prisma.paymentMethodConfig.update({
     where: { id: req.params.id },
-    data: { ...(label !== undefined && { label }), ...(icon !== undefined && { icon }), ...(enabled !== undefined && { enabled }), ...(order !== undefined && { order }), ...(config !== undefined && { config }) },
+    data: { ...(label !== undefined && { label }), ...(icon !== undefined && { icon }), ...(enabled !== undefined && { enabled }), ...(order !== undefined && { order }), ...account },
   });
   res.json(method);
 });
@@ -572,6 +579,8 @@ contentRouter.put("/ai-settings/:key", async (req, res) => {
 
 // ── Public read-only routes (no auth) ──
 
+publicContentRouter.use(publicCache(15));
+
 const publishedCount = { _count: { select: { products: { where: { status: "published" } } } } } satisfies Prisma.CategoryInclude;
 const settingsMap = (rows: { key: string; value: unknown }[]) => Object.fromEntries(rows.map((r) => [r.key, r.value]));
 
@@ -657,8 +666,8 @@ publicContentRouter.get("/shipping-methods", async (_req, res) => {
 });
 
 // Lets a banner check that the code it advertises really works, without listing every code.
-publicContentRouter.get("/promotions/:code", async (req, res) => {
-  const promo = await findPromotion(req.params.code.slice(0, 50));
+publicContentRouter.get("/promotions/:code", promoLookupLimiter, async (req, res) => {
+  const promo = await findPromotion(String(req.params.code).slice(0, 50));
   if (!promo || !isRunning(promo)) throw new HttpError(404, "Promotion not found");
   res.json({ code: promo.code, type: promo.type, value: Number(promo.value) });
 });

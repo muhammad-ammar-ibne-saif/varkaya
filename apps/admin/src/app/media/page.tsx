@@ -11,7 +11,7 @@ import { useLoad } from "@/lib/use-load";
 
 const FOLDERS = [
   { value: "", label: "All" }, { value: "general", label: "General" }, { value: "products", label: "Products" }, { value: "carousel", label: "Hero slides" },
-  { value: "collections", label: "Collections" }, { value: "categories", label: "Categories" }, { value: "designers", label: "Designers" }, { value: "content", label: "Website" },
+  { value: "collections", label: "Collections" }, { value: "categories", label: "Categories" }, { value: "content", label: "Website" },
 ];
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);

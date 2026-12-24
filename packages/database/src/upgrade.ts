@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 /**
- * Brings the content of an existing shop up to date after "db:push". Safe to run more than once.
+ * Brings the content of an existing shop up to date after "db:migrate". Safe to run more than once.
  * It adds missing payment methods and removes entries that never worked. Products, orders and customers are not touched.
  */
 async function main() {

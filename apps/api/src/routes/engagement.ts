@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { prisma } from "@varkaya/database";
 import { DEFAULT_SETTINGS } from "../lib/default-content";
-import { sendContactMessage } from "../lib/email";
+import { contactEmail } from "../lib/email";
 import { createRouter, HttpError } from "../lib/http";
+import { emailJob, queue } from "../lib/jobs";
 import { notifyAdmins } from "../lib/notify";
 import { messageLimiter } from "../middleware/rate-limit";
 
@@ -31,7 +32,7 @@ engagementRouter.post("/contact", messageLimiter, async (req, res) => {
   // Saved before replying, so the message is kept even when email is down.
   await notifyAdmins({ type: "customer", title: `Message from ${name}`, message: `${message}\n\nReply to: ${parsed.data.email}`, data: { email: parsed.data.email } });
   res.status(201).json({ success: true });
-  contactAddress().then((to) => sendContactMessage(to, parsed.data)).catch((err) => console.error("Failed to email contact message:", err));
+  contactAddress().then((to) => queue(emailJob(contactEmail(to, parsed.data)))).catch((err) => console.error("The contact email could not be saved:", err));
 });
 
 engagementRouter.post("/newsletter", messageLimiter, async (req, res) => {

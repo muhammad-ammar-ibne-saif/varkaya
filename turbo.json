@@ -18,7 +18,7 @@
       "cache": false,
       "persistent": true
     },
-    "db:push": {
+    "db:migrate": {
       "cache": false
     },
     "db:seed": {

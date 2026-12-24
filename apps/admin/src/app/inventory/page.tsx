@@ -26,20 +26,20 @@ export default function InventoryPage() {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useState<Record<string, { stock: string; was: number }>>({});
   const query = new URLSearchParams({ status: filter, search: useDebounced(search.trim()), page: String(page) });
   const summary = useLoad<Summary>("/api/admin/inventory/summary");
   const state = useLoad<{ products: InventoryProduct[]; pages: number }>(`/api/admin/inventory?${query}`);
 
   const changed = Object.entries(edits);
-  const invalid = changed.some(([, stock]) => !/^\d+$/.test(stock));
+  const invalid = changed.some(([, { stock }]) => !/^\d+$/.test(stock));
 
   function edit(id: string, saved: number, value: string) {
-    setEdits(({ [id]: _old, ...rest }) => (value === String(saved) ? rest : { ...rest, [id]: value }));
+    setEdits(({ [id]: _old, ...rest }) => (value === String(saved) ? rest : { ...rest, [id]: { stock: value, was: saved } }));
   }
 
   async function save() {
-    const updates = changed.map(([variantId, stock]) => ({ variantId, stock: Number(stock) }));
+    const updates = changed.map(([variantId, { stock, was }]) => ({ variantId, stock: Number(stock), was }));
     const ok = await run(async () => {
       for (let i = 0; i < updates.length; i += BATCH) await api("/api/admin/inventory/bulk", { method: "PUT", body: { updates: updates.slice(i, i + BATCH) } });
     }, "Stock saved");
@@ -70,7 +70,7 @@ export default function InventoryPage() {
                     <div className="flex flex-wrap gap-3">
                       {p.variants.map((v) => {
                         const label = [v.size, v.color].filter(Boolean).join(" ") || "One size";
-                        const value = edits[v.id] ?? String(v.stock);
+                        const value = edits[v.id]?.stock ?? String(v.stock);
                         return (
                           <label key={v.id} className="text-xs text-gray-600">{label}
                             <input type="number" min={0} step={1} value={value} onChange={(e) => edit(v.id, v.stock, e.target.value)} aria-label={`Stock of ${p.name}, ${label}`} className={`${inputClass} !w-20 !py-1.5 mt-1 block ${v.id in edits ? "!border-varkaya-primary bg-yellow-50" : v.stock === 0 ? "!border-red-300" : ""}`} />

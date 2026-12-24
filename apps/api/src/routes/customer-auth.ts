@@ -3,12 +3,12 @@ import { hash, compare } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { DUMMY_HASH, JWT_SECRET } from "../lib/config";
-import { sendPasswordReset, sendWelcomeEmail } from "../lib/email";
+import { passwordResetEmail, welcomeEmail } from "../lib/email";
 import { createRouter, HttpError } from "../lib/http";
-import { fireN8nWebhook } from "../lib/n8n";
+import { emailJob, queue, webhookJob } from "../lib/jobs";
 import { passwordStamp } from "../middleware/auth";
 import { CustomerRequest, customerAuthMiddleware } from "../middleware/customer-auth";
-import { loginLimiter, passwordResetLimiter, registerLimiter } from "../middleware/rate-limit";
+import { customerAccountLimiter, loginLimiter, passwordResetLimiter, registerLimiter } from "../middleware/rate-limit";
 
 export const customerAuthRouter = createRouter();
 
@@ -20,8 +20,8 @@ const publicFields = { id: true, name: true, email: true, phone: true } as const
 const signToken = (customer: { id: string; passwordHash: string }) =>
   jwt.sign({ id: customer.id, type: "customer", pw: passwordStamp(customer.passwordHash) }, JWT_SECRET, { expiresIn: "7d" });
 
-// Older accounts may have been saved with capital letters in the address.
-const findByEmail = (email: string) => prisma.customer.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
+// Addresses are saved in small letters, and emailField makes what was typed the same.
+const findByEmail = (email: string) => prisma.customer.findUnique({ where: { email } });
 
 const registerSchema = z.object({
   email: emailField,
@@ -38,14 +38,13 @@ customerAuthRouter.post("/register", registerLimiter, async (req, res) => {
   if (await findByEmail(email)) throw new HttpError(409, "Email already registered");
   const customer = await prisma.customer.create({ data: { email, passwordHash: await hash(password, 12), name, phone } });
 
-  sendWelcomeEmail(customer.email, customer.name).catch((err) => console.error("Failed to send welcome email:", err));
-  void fireN8nWebhook("varkaya-customer-registered", {
+  queue(emailJob(welcomeEmail(customer.email, customer.name)), webhookJob("varkaya-customer-registered", {
     customerId: customer.id,
     name: customer.name,
     email: customer.email,
     phone: customer.phone,
     registeredAt: customer.createdAt,
-  });
+  })).catch((err) => console.error("Welcome messages could not be saved:", err));
 
   res.status(201).json({
     token: signToken(customer),
@@ -55,7 +54,7 @@ customerAuthRouter.post("/register", registerLimiter, async (req, res) => {
 
 const loginSchema = z.object({ email: emailField, password: z.string().min(1).max(200) });
 
-customerAuthRouter.post("/login", loginLimiter, async (req, res) => {
+customerAuthRouter.post("/login", loginLimiter, customerAccountLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Enter your email and password");
 
@@ -82,7 +81,8 @@ customerAuthRouter.post("/forgot-password", passwordResetLimiter, async (req, re
   const customer = await findByEmail(email.data);
   if (!customer) return;
   const token = jwt.sign({ id: customer.id, type: "password-reset" }, resetKey(customer.passwordHash), { expiresIn: "1h" });
-  sendPasswordReset(customer.email, customer.name, token).catch((err) => console.error("Failed to send reset email:", err));
+  queue(emailJob(passwordResetEmail(customer.email, customer.name, token), new Date(Date.now() + 60 * 60 * 1000)))
+    .catch((err) => console.error("The reset email could not be saved:", err));
 });
 
 const resetSchema = z.object({ token: z.string().max(2000), password: passwordField });
@@ -106,10 +106,15 @@ customerAuthRouter.post("/reset-password", loginLimiter, async (req, res) => {
   res.json({ success: true });
 });
 
+const addresses = {
+  orderBy: { order: "asc" },
+  select: { fullName: true, address: true, city: true, province: true, postalCode: true, phone: true },
+} as const;
+
 customerAuthRouter.get("/me", customerAuthMiddleware, async (req: CustomerRequest, res) => {
   res.json(await prisma.customer.findUniqueOrThrow({
     where: { id: req.customerId },
-    select: { ...publicFields, addresses: true, createdAt: true },
+    select: { ...publicFields, addresses, createdAt: true },
   }));
 });
 
@@ -121,7 +126,7 @@ const updateProfileSchema = z.object({
     address: z.string().max(500),
     city: z.string().max(100),
     province: z.string().max(100),
-    postalCode: z.string().max(20).optional(),
+    postalCode: z.string().max(20).nullish(),
     phone: z.string().max(20),
   })).max(10).optional(),
 });
@@ -129,9 +134,10 @@ const updateProfileSchema = z.object({
 customerAuthRouter.put("/me", customerAuthMiddleware, async (req: CustomerRequest, res) => {
   const parsed = updateProfileSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
+  const { addresses: list, ...data } = parsed.data;
   res.json(await prisma.customer.update({
     where: { id: req.customerId },
-    data: parsed.data,
-    select: { ...publicFields, addresses: true },
+    data: { ...data, ...(list && { addresses: { deleteMany: {}, create: list.map((address, order) => ({ ...address, order })) } }) },
+    select: { ...publicFields, addresses },
   }));
 });

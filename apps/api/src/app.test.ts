@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@varkaya/database";
 import app from "./app";
+import { cleanUp, emailJob, runDueJobs, saveJobs } from "./lib/jobs";
 
 // Runs only when TEST_DATABASE_URL is set (see vitest.config.ts).
 describe.skipIf(!process.env.TEST_DATABASE_URL)("API", () => {
@@ -74,6 +75,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("API", () => {
 
   afterAll(async () => {
     await prisma.order.deleteMany({ where: { items: { some: { product: { slug: { contains: run } } } } } });
+    await prisma.job.deleteMany({});
     await prisma.product.deleteMany({ where: { slug: { contains: run } } });
     await prisma.customer.deleteMany({ where: { email: { contains: run } } });
     await prisma.promotion.deleteMany({ where: { code: { contains: run.toUpperCase() } } });
@@ -330,6 +332,167 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("API", () => {
       const res = await call("POST", "/api/engagement/contact", { body: { name: run, email: "a@example.com", message: "Hello, is this in stock?" } });
       expect(res.status).toBe(201);
       expect((await prisma.notification.deleteMany({ where: { title: `Message from ${run}` } })).count).toBe(1);
+    });
+  });
+
+  describe("wildcards", () => {
+    it("does not accept % or _ in place of a promo code or an email address", async () => {
+      const code = `W${run.toUpperCase()}`;
+      await prisma.promotion.create({ data: { code, type: "percentage", value: 50 } });
+      for (const guess of ["%", "W%", code.replace(/.$/, "_")]) {
+        expect((await call("POST", "/api/checkout/validate-promo", { body: { code: guess, subtotal: 9000 } })).status).toBe(400);
+        expect((await call("GET", `/api/content/promotions/${encodeURIComponent(guess)}`)).status).toBe(404);
+      }
+      expect((await call("POST", "/api/checkout/validate-promo", { body: { code: code.toLowerCase(), subtotal: 9000 } })).status).toBe(200);
+      const placed = await prisma.order.findFirstOrThrow({ where: { customerEmail: `${run}@example.com` } });
+      const track = await call("POST", "/api/checkout/track", { body: { orderNumber: placed.orderNumber, email: `${"_".repeat(run.length)}@example.com` } });
+      expect(track.status).toBe(404);
+    });
+    it("searches for these signs as they are", async () => {
+      expect((await call("GET", "/api/admin/orders?search=%25", { token: admin })).body.total).toBe(0);
+      expect((await call("GET", `/api/admin/orders?search=${run}%40EXAMPLE`, { token: admin })).body.total).toBeGreaterThan(0);
+    });
+  });
+
+  describe("repeats and old pages", () => {
+    const sell = async (stock: number, extra: Record<string, unknown> = {}) => {
+      const slug = `r-${Math.random().toString(36).slice(2)}-${run}`;
+      return (await call("POST", "/api/admin/products", { token: admin, body: { name: slug, slug, price: 1000, status: "published", variants: [{ size: "S", stock }], ...extra } })).body;
+    };
+    it("saves one order when the same checkout arrives several times", async () => {
+      const product = await sell(10);
+      const body = order([{ productId: product.id, variantId: product.variants[0].id, quantity: 1 }], { checkoutId: crypto.randomUUID() });
+      const together = await Promise.all(Array.from({ length: 4 }, () => call("POST", "/api/checkout", { body })));
+      const later = await call("POST", "/api/checkout", { body });
+      const numbers = new Set([...together, later].map((r) => r.body.order?.orderNumber));
+      expect([...together, later].every((r) => r.status < 300)).toBe(true);
+      expect(numbers.size).toBe(1);
+      expect(await stockOf(product.variants[0].id)).toBe(9);
+      // Someone else cannot read the order with its number.
+      expect((await call("POST", "/api/checkout", { body: { ...body, customerEmail: `other-${run}@example.com` } })).status).toBe(409);
+    });
+    it("does not bring back sold pieces when an old page is saved", async () => {
+      const product = await sell(10);
+      const [variant] = product.variants;
+      await call("POST", "/api/checkout", { body: order([{ productId: product.id, variantId: variant.id, quantity: 3 }]) });
+      await call("PUT", `/api/admin/products/${product.id}`, { token: admin, body: { name: "New name", variants: [{ ...variant, stockWas: 10 }] } });
+      expect(await stockOf(variant.id)).toBe(7);
+      await call("PUT", "/api/admin/inventory/bulk", { token: admin, body: { updates: [{ variantId: variant.id, stock: 15, was: 10 }] } });
+      expect(await stockOf(variant.id)).toBe(12);
+      await call("PUT", "/api/admin/inventory/bulk", { token: admin, body: { updates: [{ variantId: variant.id, stock: 0, was: 40 }] } });
+      expect(await stockOf(variant.id)).toBe(0);
+    });
+    it("gives a promo use back when the order is cancelled", async () => {
+      const code = `C${run.toUpperCase()}`;
+      await prisma.promotion.create({ data: { code, type: "fixed", value: 100, maxUses: 1 } });
+      const product = await sell(5);
+      const placed = (await call("POST", "/api/checkout", { body: order([{ productId: product.id, variantId: product.variants[0].id, quantity: 1 }], { promoCode: code }) })).body.order;
+      expect(placed.promoCode).toBe(code);
+      expect(placed.idempotencyKey).toBeUndefined();
+      const used = async () => (await prisma.promotion.findUniqueOrThrow({ where: { code } })).usedCount;
+      expect(await used()).toBe(1);
+      for (let i = 0; i < 2; i++) await call("PUT", `/api/admin/orders/${placed.id}/status`, { token: admin, body: { status: "cancelled" } });
+      expect(await used()).toBe(0);
+    });
+    it("counts the same cost from an automation once", async () => {
+      const send = (amount: number) => call("POST", "/api/webhook/finance/webhook/expense", { headers: { "x-webhook-secret": "test-webhook-secret" }, body: { title: `Ads ${run}`, amount, category: "advertising", externalId: `meta-${run}` } });
+      await send(500);
+      expect((await send(700)).status).toBe(201);
+      const saved = await prisma.expense.findMany({ where: { externalId: `meta-${run}` } });
+      expect(saved.map((e) => Number(e.amount))).toEqual([700]);
+    });
+  });
+
+  describe("product facts, bag and addresses", () => {
+    it("saves facts, matches and measurements, and finds a product by its fabric", async () => {
+      const save = (slug: string, body: object) => call("POST", "/api/admin/products", { token: admin, body: { name: slug, slug: `${slug}-${run}`, price: 10, status: "published", variants: [{ size: "S", stock: 1 }], ...body } });
+      const skirt = (await save("skirt", {})).body;
+      const made = await save("shirt", { details: { Fabric: `Khadi${run}`, Fit: "" }, matches: [skirt.id, "gone"], madeToMeasure: true, garmentTable: [["Size", "Waist"], ["S", "28"]] });
+      expect(made.status).toBe(201);
+      const shown = (await call("GET", `/api/products/shirt-${run}`)).body;
+      expect(shown).toMatchObject({ details: [{ name: "Fabric", value: `Khadi${run}` }], matches: [{ match: { slug: `skirt-${run}` } }], madeToMeasure: true, garmentTable: [["Size", "Waist"], ["S", "28"]] });
+      expect(shown.searchText).toBeUndefined();
+      expect((await call("GET", `/api/ai/search?q=khadi${run}`)).body.total).toBe(1);
+      // A change that does not mention the facts keeps them.
+      await call("PUT", `/api/admin/products/${made.body.id}`, { token: admin, body: { price: 20 } });
+      const after = (await call("GET", `/api/products/shirt-${run}`)).body;
+      expect(after).toMatchObject({ price: "20", details: [{ name: "Fabric" }], garmentTable: [["Size", "Waist"], ["S", "28"]] });
+      expect((await save("bad", { details: { Nonsense: "x" } })).status).toBe(400);
+    });
+    it("keeps the bag with today's price", async () => {
+      const { token } = (await call("POST", "/api/customer/register", { body: { email: `bag-${run}@example.com`, password: "long-password", name: "Bag" } })).body;
+      const item = { productId, variantId: medium, quantity: 2, size: "M", name: "old name", price: 1, slug: "x", image: "" };
+      expect((await call("POST", "/api/cart/sync", { token, body: { items: [item, { ...item, productId: "gone" }] } })).status).toBe(200);
+      const bag = (await call("GET", "/api/cart", { token })).body;
+      expect(bag).toHaveLength(1);
+      expect(bag[0]).toMatchObject({ productId, variantId: medium, quantity: 2, price: 4000, name: `Test Suit ${run}` });
+      const address = (street: string) => ({ fullName: "S", address: street, city: "Lahore", province: "Punjab", phone: "0300" });
+      await call("PUT", "/api/customer/me", { token, body: { addresses: [address("1 St"), address("2 St")] } });
+      await call("PUT", "/api/customer/me", { token, body: { addresses: [address("3 St"), address("1 St")] } });
+      expect((await call("GET", "/api/customer/me", { token })).body.addresses.map((a: { address: string }) => a.address)).toEqual(["3 St", "1 St"]);
+    });
+    it("shows a change at once although answers are remembered", async () => {
+      const path = `/api/products/test-suit-${run}`;
+      await call("GET", path);
+      await call("PUT", `/api/admin/products/${productId}`, { token: admin, body: { price: 4100 } });
+      expect((await call("GET", path)).body.price).toBe("4100");
+      await call("PUT", `/api/admin/products/${productId}`, { token: admin, body: { price: 4000 } });
+    });
+  });
+
+  describe("roles and limits", () => {
+    it("keeps finance, customers and payment accounts from an editor", async () => {
+      const editor = await prisma.adminUser.create({ data: { email: `editor-${run}@example.com`, passwordHash: await hash("editor-password", 4), name: "E", role: "editor" } });
+      adminIds.push(editor.id);
+      const { token } = (await call("POST", "/api/auth/login", { body: { email: editor.email, password: "editor-password" } })).body;
+      for (const path of ["finance/dashboard", "settings/customers", "settings/subscribers", "settings/activity-log"]) expect((await call("GET", `/api/admin/${path}`, { token })).status).toBe(403);
+      expect((await call("GET", "/api/admin/orders", { token })).status).toBe(200);
+      const [method] = (await call("GET", "/api/admin/content/payment-methods", { token })).body;
+      expect((await call("PUT", `/api/admin/content/payment-methods/${method.id}`, { token, body: { config: { accountNumber: "1" } } })).status).toBe(403);
+      expect((await call("POST", "/api/admin/content/promotions", { token, body: { code: `E${run}`, type: "percentage", value: 100 } })).status).toBe(403);
+      expect((await call("PUT", "/api/admin/content/settings/contact", { token, body: { value: {} } })).status).toBe(403);
+      // Pages and pictures are an editor's work.
+      const made = await call("POST", "/api/admin/content/collections", { token, body: { name: run, slug: `e-${run}` } });
+      expect(made.status).toBe(201);
+      expect((await call("DELETE", `/api/admin/content/collections/${made.body.id}`, { token })).status).toBe(204);
+      expect((await call("PUT", "/api/admin/content/settings/content_version", { token: admin, body: { value: 0 } })).status).toBe(400);
+    });
+    it("stops guessing the password of one account, and counts in the database", async () => {
+      process.env.RATE_LIMIT_DISABLED = "";
+      try {
+        const guess = () => call("POST", "/api/customer/login", { body: { email: `Guess-${run}@example.com`, password: "wrong" } });
+        const codes = [];
+        for (let i = 0; i < 17; i++) codes.push((await guess()).status);
+        expect(codes.slice(0, 15).every((c) => c === 401)).toBe(true);
+        expect(codes.slice(15)).toEqual([429, 429]);
+        expect(await prisma.rateLimitHit.count()).toBeGreaterThan(1);
+      } finally {
+        process.env.RATE_LIMIT_DISABLED = "1";
+        await prisma.rateLimitHit.deleteMany({});
+      }
+    });
+    it("gives every answer a number, and never lets private ones be stored", async () => {
+      const res = await fetch(`${base}/api/customer/me`);
+      expect(res.headers.get("x-request-id")).toMatch(/^[\w-]{8,}$/);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    });
+  });
+
+  describe("background jobs", () => {
+    it("keeps an email that could not be sent and tries it again later", async () => {
+      await prisma.job.deleteMany({});
+      await saveJobs([emailJob({ to: `${run}@example.com`, subject: "x", html: "x" }), emailJob({ to: "late@example.com", subject: `Late ${run}`, html: "x" }, new Date(0))]);
+      // Two copies of the API working at the same time never take the same job.
+      const taken = await Promise.all([runDueJobs(), runDueJobs()]);
+      expect(taken[0] + taken[1]).toBe(2);
+      const jobs = await prisma.job.findMany({ orderBy: { failedAt: "asc" } });
+      expect(jobs.map((j) => [j.attempts, !!j.failedAt])).toEqual([[1, true], [1, false]]);
+      expect(jobs[1].runAt.getTime()).toBeGreaterThan(Date.now() + 30_000);
+      expect(await runDueJobs()).toBe(0);
+      expect((await prisma.notification.deleteMany({ where: { message: { contains: `Late ${run}` } } })).count).toBe(1);
+      await cleanUp(Date.now() + 40 * 24 * 3_600_000);
+      expect(await prisma.job.count()).toBe(1);
+      await prisma.job.deleteMany({});
     });
   });
 });

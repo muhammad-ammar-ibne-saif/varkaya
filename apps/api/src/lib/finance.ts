@@ -14,19 +14,23 @@ const expenseSchema = z.object({
   description: z.string().trim().max(1000).nullish().transform((v) => v || null),
   date: z.coerce.date({ error: "Invalid date" }),
   recurring: z.boolean(),
+  /** For automations: the same cost sent twice is saved once, and a corrected amount replaces the old one. */
+  externalId: z.string().trim().min(1).max(200),
 });
 
 const period = (date: Date) => ({ periodMonth: pktParts(date).month, periodYear: pktParts(date).year });
 
 export async function createExpense(body: unknown) {
-  const parsed = expenseSchema.partial({ category: true, date: true, recurring: true }).safeParse(body);
+  const parsed = expenseSchema.partial({ category: true, date: true, recurring: true, externalId: true }).safeParse(body);
   if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
   const date = parsed.data.date ?? new Date();
-  return prisma.expense.create({ data: { ...parsed.data, category: parsed.data.category ?? "other", date, ...period(date) } });
+  const data = { ...parsed.data, category: parsed.data.category ?? "other", date, ...period(date) };
+  if (!data.externalId) return prisma.expense.create({ data });
+  return prisma.expense.upsert({ where: { externalId: data.externalId }, update: data, create: data });
 }
 
 export async function updateExpense(id: string, body: unknown) {
-  const parsed = expenseSchema.partial().safeParse(body);
+  const parsed = expenseSchema.omit({ externalId: true }).partial().safeParse(body);
   if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
   if (Object.keys(parsed.data).length === 0) throw new HttpError(400, "Nothing to update");
   return prisma.expense.update({ where: { id }, data: { ...parsed.data, ...(parsed.data.date && period(parsed.data.date)) } });

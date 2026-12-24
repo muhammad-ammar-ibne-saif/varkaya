@@ -1,4 +1,6 @@
-export interface ProductSummary {
+import type { ProductFacts } from "./product-info";
+
+export interface ProductSummary extends ProductFacts {
   id: string;
   name: string;
   slug: string;

@@ -5,20 +5,12 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 const DEFAULT_LABELS: Record<PaymentMethod, string> = { cod: "Cash on Delivery", jazzcash: "JazzCash", easypaisa: "EasyPaisa" };
 
-function parseConfig(config?: string): { accountNumber?: string; accountName?: string } {
-  try {
-    return JSON.parse(config || "{}") ?? {};
-  } catch {
-    return {};
-  }
-}
-
 /** The methods checkout can process, minus those switched off in the admin panel. */
 export async function enabledPaymentMethods() {
   const rows = await prisma.paymentMethodConfig.findMany({ where: { method: { in: [...PAYMENT_METHODS] } } });
   return PAYMENT_METHODS.map((method) => {
     const row = rows.find((r) => r.method === method);
-    return { method, label: row?.label || DEFAULT_LABELS[method], icon: row?.icon ?? null, enabled: row?.enabled ?? true, order: row?.order ?? 99, ...parseConfig(row?.config) };
+    return { method, label: row?.label || DEFAULT_LABELS[method], icon: row?.icon ?? null, enabled: row?.enabled ?? true, order: row?.order ?? 99, accountNumber: row?.accountNumber ?? undefined, accountName: row?.accountName ?? undefined };
   })
     .filter((m) => m.enabled)
     .sort((a, b) => a.order - b.order);

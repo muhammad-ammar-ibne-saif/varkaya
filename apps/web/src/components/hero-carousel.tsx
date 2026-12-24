@@ -59,9 +59,9 @@ export function HeroCarousel({ slides, autoplay, interval, showDots, second }: {
             {light && !drawing && <div className="absolute inset-0 hidden sm:block bg-gradient-to-r from-varkaya-cream/80 via-varkaya-cream/20 to-transparent" />}
             {!light && <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent sm:bg-gradient-to-r sm:from-black/55 sm:via-black/20" />}
             <div className={`relative h-full max-w-7xl mx-auto px-6 sm:px-14 pb-20 sm:pb-0 flex flex-col justify-end sm:justify-center items-start ${light ? "text-varkaya-dark" : "text-white"}`}>
-              <Heading className="font-heading text-5xl sm:text-6xl lg:text-7xl font-light mb-4 leading-[1.02] max-w-xl text-balance">{slide.title}</Heading>
-              {slide.subtitle && <p className="text-base sm:text-lg opacity-90 mb-8 max-w-sm">{slide.subtitle}</p>}
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+              <Heading className="font-heading text-5xl sm:text-6xl lg:text-7xl font-light mb-4 leading-[1.02] max-w-xl sm:max-w-[46%] lg:max-w-xl text-balance">{slide.title}</Heading>
+              {slide.subtitle && <p className="text-base sm:text-lg opacity-90 mb-8 max-w-sm sm:max-w-[38%] lg:max-w-sm">{slide.subtitle}</p>}
+              <div className="flex flex-wrap items-center gap-x-8 gap-y-4 sm:flex-col sm:items-start lg:flex-row lg:items-center">
                 <Link href={safeHref(slide.ctaLink, "/products")} className={light ? "btn-primary" : "btn-primary !bg-white !text-varkaya-dark"}>{slide.ctaText || "Shop the collection"}</Link>
                 {second.text && <Link href={second.link} className={`text-link ${light ? "" : "!text-white !border-white/60"}`}>{second.text}</Link>}
               </div>

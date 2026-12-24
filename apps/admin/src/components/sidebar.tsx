@@ -13,6 +13,9 @@ import { Logo } from "@/components/logo";
 import { api } from "@/lib/api";
 import { storeUrl } from "@/lib/format";
 
+// An editor works on products, orders and pages. The API refuses the rest, so the menu leaves it out.
+const NOT_FOR_EDITORS = new Set(["/finance", "/customers", "/promotions", "/subscribers", "/site-settings", "/payment-methods", "/shipping", "/ai-settings", "/activity-log"]);
+
 const SECTIONS = [
   { label: "Overview", items: [
     { label: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -83,7 +86,7 @@ export function Sidebar({ admin, open, onClose, onLogout }: { admin: Admin; open
         {SECTIONS.map((section) => (
           <div key={section.label}>
             <div className="px-5 mb-1.5 text-xs text-white/60">{section.label}</div>
-            {section.items.map(({ label, href, icon: Icon }) => {
+            {section.items.filter((i) => admin.role !== "editor" || !NOT_FOR_EDITORS.has(i.href)).map(({ label, href, icon: Icon }) => {
               const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
               return (
                 <Link key={href} href={href} aria-current={active ? "page" : undefined} className={clsx("flex items-center gap-3 px-5 py-2 text-[13px]", active ? "text-varkaya-cream bg-white/10" : "hover:text-varkaya-cream hover:bg-white/5")}>

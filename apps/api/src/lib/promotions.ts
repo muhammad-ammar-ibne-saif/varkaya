@@ -2,7 +2,8 @@ import { prisma, Promotion } from "@varkaya/database";
 import { HttpError } from "./http";
 
 export async function findPromotion(code: string): Promise<Promotion | null> {
-  return prisma.promotion.findFirst({ where: { code: { equals: code.trim(), mode: "insensitive" } } });
+  // Codes are saved in capitals. Comparing them exactly matters: in a "like" comparison, "%" would match every code.
+  return prisma.promotion.findUnique({ where: { code: code.trim().toUpperCase() } });
 }
 
 export function isRunning(promo: Promotion, now = new Date()): boolean {

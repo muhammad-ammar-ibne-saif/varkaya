@@ -1,5 +1,6 @@
 import { prisma, Prisma } from "@varkaya/database";
-import { createRouter, HttpError, parsePagination, queryString } from "../lib/http";
+import { cached, clearCache } from "../lib/cache";
+import { containsText, createRouter, HttpError, parsePagination, queryString } from "../lib/http";
 import { startOfPktDay } from "../lib/time";
 import { changeOrderStatus, ORDER_STATUSES, pendingPayments, SALE_FILTER } from "../lib/orders";
 
@@ -11,7 +12,7 @@ ordersRouter.get("/", async (req, res) => {
   const { page, take, skip } = parsePagination(req.query, 20, 100);
   const status = queryString(req.query.status);
   const search = queryString(req.query.search);
-  const contains = { contains: search, mode: "insensitive" as const };
+  const contains = containsText(search ?? "");
 
   const where: Prisma.OrderWhereInput = {
     ...(status && status !== "all" && { status }),
@@ -20,12 +21,12 @@ ordersRouter.get("/", async (req, res) => {
 
   const [orders, total] = await Promise.all([
     prisma.order.findMany({ where, orderBy: { createdAt: "desc" }, skip, take, include: { items: true } }),
-    prisma.order.count({ where }),
+    cached(`orders:${JSON.stringify(where)}`, 15, () => prisma.order.count({ where })),
   ]);
   res.json({ orders, total, page, pages: Math.ceil(total / take) });
 });
 
-export async function orderStats() {
+export const orderStats = () => cached("order-stats", 30, async () => {
   const [totalOrders, sales, paid, pendingOrders, todayOrders] = await Promise.all([
     prisma.order.count(),
     prisma.order.aggregate({ _sum: { total: true }, where: SALE_FILTER }),
@@ -40,7 +41,7 @@ export async function orderStats() {
     pendingOrders,
     todayOrders,
   };
-}
+});
 
 ordersRouter.get("/stats", async (_req, res) => {
   res.json(await orderStats());
@@ -74,6 +75,7 @@ ordersRouter.put("/:id/payment", async (req, res) => {
   if (!PAYMENT_STATUSES.includes(paymentStatus)) throw new HttpError(400, "Invalid payment status");
 
   const order = await prisma.order.update({ where: { id: req.params.id }, data: { paymentStatus }, include: { items: true } });
+  clearCache();
   if (paymentStatus === "paid" && order.status === "pending") {
     // Wallet orders wait for the money, so receiving it confirms the order.
     res.json(await changeOrderStatus(order.id, "confirmed"));

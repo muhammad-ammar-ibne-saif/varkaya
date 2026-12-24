@@ -1,4 +1,5 @@
 import type { CartItem } from "./cart-context";
+import type { ProductFacts } from "./product-info";
 import type { ProductSummary } from "./types";
 
 /** Announced, but without any sizes yet, so nobody can order it. */
@@ -7,7 +8,7 @@ export const isComingSoon = (p: { variants?: unknown[] }) => p.variants?.length 
 // An older API does not send the stock, so only a known empty stock counts as sold out.
 export const isSoldOut = (p: ProductSummary) => !!p.variants && p.variants.every((v) => v.stock === 0);
 
-export interface Product {
+export interface Product extends ProductFacts {
   id: string;
   name: string;
   slug: string;
@@ -16,6 +17,9 @@ export interface Product {
   price: number | string;
   compareAtPrice: number | string | null;
   aiTryOnEnabled: boolean;
+  madeToMeasure?: boolean;
+  /** Measurements of the finished piece: headings, then one row per size. */
+  garmentTable?: string[][] | null;
   images: { id: string; url: string; alt: string | null }[];
   category: { name: string; slug: string; parentId?: string | null } | null;
   variants: Variant[];

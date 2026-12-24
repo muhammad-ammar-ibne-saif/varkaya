@@ -1,5 +1,5 @@
 import { isSoldOut } from "./product";
-import { list, productInfo } from "./product-info";
+import { fact, matchSlugs } from "./product-info";
 import type { Category, ProductSummary } from "./types";
 
 // Words that only connect others.
@@ -38,9 +38,8 @@ function match(query: string, products: ProductSummary[], categories: Category[]
     const parent = categories.find((c) => c.id === category?.parentId);
     const type = new Set(words(`${p.name} ${category?.name ?? ""} ${parent?.name ?? ""}`));
     if (!kinds.every((k) => type.has(k))) return [];
-    const { text, facts } = productInfo(p.description);
-    const about = new Set(words(["Fabric", "Fit", "Sleeve", "Season", "Occasion"].map((f) => facts[f as keyof typeof facts] ?? "").join(" ")));
-    const prose = new Set(words(text));
+    const about = new Set(words((["Fabric", "Fit", "Sleeve", "Season", "Occasion"] as const).map((f) => fact(p, f)).join(" ")));
+    const prose = new Set(words(p.description ?? ""));
     const hits = rest.filter((w) => type.has(w) || about.has(w) || prose.has(w)).length;
     return [{ p, hits }];
   });
@@ -60,8 +59,8 @@ export function searchProducts(query: string, products: ProductSummary[], catego
   // The piece they own does not have to be in stock, or even in that colour.
   const kinds = understand(partner).kinds;
   const owned = products.filter((p) => kinds.length > 0 && kinds.every((k) => words(`${p.name} ${p.category?.name ?? ""}`).includes(k)));
-  const wanted = new Set(owned.flatMap((p) => list(productInfo(p.description).facts["Goes with"])));
-  const chosen = products.filter((p) => !owned.includes(p) && !isSoldOut(p) && (wanted.has(p.slug) || list(productInfo(p.description).facts["Goes with"]).some((s) => owned.some((o) => o.slug === s))));
+  const wanted = new Set(owned.flatMap(matchSlugs));
+  const chosen = products.filter((p) => !owned.includes(p) && !isSoldOut(p) && (wanted.has(p.slug) || matchSlugs(p).some((s) => owned.some((o) => o.slug === s))));
   if (chosen.length) return { products: chosen, understood: { colors: [] } };
   const top = (slug?: string) => { const c = categories.find((x) => x.slug === slug); return c?.parentId ?? c?.id; };
   const same = new Set(owned.map((p) => top(p.category?.slug)));

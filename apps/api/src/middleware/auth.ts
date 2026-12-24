@@ -51,6 +51,14 @@ export async function authMiddleware(req: AuthRequest, res: Response, next: Next
   }
 }
 
+/** For parts that not everyone in the team may see. */
+export function readRoles(...roles: string[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (roles.includes(req.adminRole || "")) next();
+    else res.status(403).json({ error: "Your role does not include this page" });
+  };
+}
+
 /** Anyone signed in may read; only the listed roles may change things. */
 export function writeRoles(...roles: string[]) {
   return (req: AuthRequest, res: Response, next: NextFunction) => {

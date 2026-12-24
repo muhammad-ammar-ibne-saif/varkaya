@@ -45,10 +45,18 @@ jobs:
       - name: Generate Prisma client
         run: cd packages/database && npx prisma generate
 
-      - name: Push schema to test database
+      - name: Set up the test database with the migrations
         env:
           DATABASE_URL: postgresql://varkaya:test_password@localhost:5432/varkaya_test
-        run: cd packages/database && npx prisma db push --accept-data-loss
+        run: pnpm db:migrate
+
+      - name: Check that the migrations and the built client match their sources
+        env:
+          DATABASE_URL: postgresql://varkaya:test_password@localhost:5432/varkaya_test
+        run: |
+          (cd packages/database && npx prisma migrate diff --exit-code --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma)
+          pnpm --filter @varkaya/database build:client
+          git diff --exit-code packages/database/dist
 
       - name: Type check
         run: pnpm typecheck

@@ -1,53 +1,27 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
+import { orderEmail, passwordResetEmail, statusEmail } from "./email";
 
-describe("Email templates", () => {
-  const PRIMARY = "#7B2332";
-  const CREAM = "#FFFAF5";
-  const BRAND = "VARKAYA";
+const order = {
+  orderNumber: "VK-1", customerName: "<b>Sara</b>", items: [{ name: "Polo", quantity: 2, price: 3500, size: "M" }],
+  subtotal: 7000, shippingCost: 0, discount: 500, total: 6500, paymentLabel: "JazzCash",
+  shippingAddress: { address: "1 Street", city: "Lahore", province: "Punjab" },
+};
 
-  function baseTemplate(title: string, body: string): string {
-    return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>${title}</title></head>
-<body style="background:${CREAM};">
-<table style="max-width:600px;">
-  <tr><td style="background:${PRIMARY};">${BRAND}</td></tr>
-  <tr><td>${body}</td></tr>
-</table>
-</body>
-</html>`;
-  }
-
-  it("should generate valid HTML email", () => {
-    const html = baseTemplate("Test", "<p>Hello</p>");
-    expect(html).toContain("<!DOCTYPE html>");
-    expect(html).toContain(BRAND);
-    expect(html).toContain(PRIMARY);
-    expect(html).toContain("<p>Hello</p>");
+describe("emails", () => {
+  it("shows the amounts and makes customer text harmless", () => {
+    const mail = orderEmail("a@example.com", order);
+    expect(mail.to).toBe("a@example.com");
+    expect(mail.subject).toBe("Order Confirmed — VK-1");
+    expect(mail.html).toContain("Polo (M)");
+    expect(mail.html).toContain("Rs. 6,500");
+    expect(mail.html).toContain("&lt;b&gt;Sara");
+    expect(mail.html).not.toContain("<b>Sara");
   });
-
-  it("should use Varkaya brand colors", () => {
-    const html = baseTemplate("Order", "body");
-    expect(html).toContain("#7B2332");
-    expect(html).toContain("#FFFAF5");
+  it("does not call an unpaid wallet order confirmed", () => {
+    expect(orderEmail("a@example.com", { ...order, paymentInstructions: "Send Rs. 6,500" }).subject).toContain("Received");
   });
-
-  it("should format PKR currency correctly", () => {
-    const amount = 15000;
-    const formatted = `Rs. ${amount.toLocaleString()}`;
-    expect(formatted).toMatch(/Rs\.\s*15,000/);
-  });
-
-  it("should build order item rows", () => {
-    const items = [
-      { name: "Silk Kurta", quantity: 2, price: 3500, size: "M" },
-      { name: "Cotton Dupatta", quantity: 1, price: 1200 },
-    ];
-    const rows = items.map((item) =>
-      `${item.name}${item.size ? ` (${item.size})` : ""} x${item.quantity} = Rs. ${(item.price * item.quantity).toLocaleString()}`
-    );
-    expect(rows[0]).toContain("Silk Kurta (M)");
-    expect(rows[0]).toContain("7,000");
-    expect(rows[1]).not.toContain("(");
+  it("names the tracking number and keeps the reset token intact", () => {
+    expect(statusEmail("a@example.com", { customerName: "S", orderNumber: "VK-1", status: "shipped", trackingNumber: "TCS9" }).html).toContain("TCS9");
+    expect(passwordResetEmail("a@example.com", "S", "a.b+c").html).toContain("token=a.b%2Bc");
   });
 });

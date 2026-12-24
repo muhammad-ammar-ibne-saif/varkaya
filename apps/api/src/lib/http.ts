@@ -45,10 +45,21 @@ export function parsePagination(query: Request["query"], defaultLimit = 20, maxL
   return { page, take, skip: (page - 1) * take };
 }
 
+/** Finds the text anywhere, in any capitals. The signs % and _ have a special meaning there, so they are made ordinary. */
+export const containsText = (text: string) => ({ contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const });
+
 /** Query values can arrive as arrays or objects; only plain strings are usable. */
 export function queryString(value: unknown, maxLength = 200): string | undefined {
   if (typeof value !== "string") return undefined;
   return value.trim().slice(0, maxLength) || undefined;
+}
+
+/** No free connection in time, a lost connection, a deadlock or a query that was stopped. Trying again later can help. */
+function isOverloaded(err: unknown): err is Error {
+  if (err instanceof Prisma.PrismaClientInitializationError) return true;
+  if (err instanceof Prisma.PrismaClientUnknownRequestError) return /57014|40P01/.test(err.message);
+  return err instanceof Prisma.PrismaClientKnownRequestError
+    && (["P1001", "P1002", "P1008", "P1017", "P2024", "P2028", "P2034"].includes(err.code) || (err.code === "P2010" && /57014|40P01/.test(err.message)));
 }
 
 export function errorHandler(err: unknown, req: Request, res: Response, next: NextFunction) {
@@ -71,6 +82,12 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
     if (err.code === "P2002") { res.status(409).json({ error: "That value is already in use" }); return; }
     if (err.code === "P2003") { res.status(409).json({ error: "This item is linked to other records" }); return; }
   }
+  if (isOverloaded(err)) {
+    console.error(`${req.method} ${req.path} turned away, the database is busy or unreachable:`, err.message.split("\n").pop());
+    res.setHeader("Retry-After", "5");
+    res.status(503).json({ error: "The shop is very busy at the moment. Please try again in a few seconds." });
+    return;
+  }
   if (err instanceof Prisma.PrismaClientValidationError) {
     console.error(`${req.method} ${req.path} rejected:`, err.message.split("\n").pop());
     res.status(400).json({ error: "Invalid request data" });
@@ -83,6 +100,6 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
     return;
   }
 
-  console.error(`${req.method} ${req.path} failed:`, err);
-  res.status(500).json({ error: "Something went wrong" });
+  console.error(`${req.method} ${req.path} failed (${res.locals.requestId}):`, err);
+  res.status(500).json({ error: "Something went wrong", requestId: res.locals.requestId });
 }

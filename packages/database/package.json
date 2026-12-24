@@ -5,12 +5,14 @@
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "scripts": {
+    "build:client": "node build-client.mjs",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push",
     "db:seed": "tsx src/seed.ts",
     "db:upgrade": "tsx src/upgrade.ts",
     "db:studio": "prisma studio",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node migrate.js",
+    "db:new-migration": "prisma migrate dev --create-only"
   },
   "dependencies": {
     "@prisma/client": "^6.1.0",

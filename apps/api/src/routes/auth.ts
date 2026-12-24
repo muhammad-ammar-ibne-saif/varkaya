@@ -5,20 +5,20 @@ import { z } from "zod";
 import { DUMMY_HASH, JWT_SECRET } from "../lib/config";
 import { createRouter, HttpError } from "../lib/http";
 import { AuthRequest, authMiddleware, passwordStamp } from "../middleware/auth";
-import { loginLimiter } from "../middleware/rate-limit";
+import { adminAccountLimiter, loginLimiter } from "../middleware/rate-limit";
 
 export const authRouter = createRouter();
 
 const signToken = (admin: { id: string; passwordHash: string }) =>
   jwt.sign({ id: admin.id, type: "admin", pw: passwordStamp(admin.passwordHash) }, JWT_SECRET, { expiresIn: "24h" });
 
-const loginSchema = z.object({ email: z.string().trim().email().max(254), password: z.string().min(1).max(200) });
+const loginSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254), password: z.string().min(1).max(200) });
 
-authRouter.post("/login", loginLimiter, async (req, res) => {
+authRouter.post("/login", loginLimiter, adminAccountLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Enter your email and password");
 
-  const admin = await prisma.adminUser.findFirst({ where: { email: { equals: parsed.data.email, mode: "insensitive" } } });
+  const admin = await prisma.adminUser.findUnique({ where: { email: parsed.data.email } });
   const valid = await compare(parsed.data.password, admin?.passwordHash ?? DUMMY_HASH);
   if (!admin || !admin.active || !valid) throw new HttpError(401, "Invalid credentials");
 

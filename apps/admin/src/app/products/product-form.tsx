@@ -8,7 +8,7 @@ import { useAction, useToast } from "@/components/toast";
 import { Button, buttonClass, Card, ErrorBox, IconButton, Input, inputClass, moveItem, Select, Textarea, Thumb, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { slugify } from "@/lib/format";
-import { Fact, Facts, readInfo, writeInfo } from "@/lib/product-info";
+import { type Fact, type Facts, readFacts, tableRows, tableText } from "@/lib/product-info";
 import { uploadFiles } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 
@@ -24,11 +24,15 @@ export interface SavedProduct {
   aiTryOnEnabled: boolean;
   trending: boolean;
   featured: boolean;
+  madeToMeasure?: boolean;
+  garmentTable?: string[][] | null;
+  details?: { name: string; value: string }[];
+  matches?: { match: { id: string } }[];
   images: { url: string; alt: string | null }[];
   variants: { id: string; size: string | null; color: string | null; colorHex: string | null; stock: number; sku: string | null }[];
 }
 
-interface Variant { key: string; id?: string; size: string; color: string; colorHex: string; stock: string; sku: string }
+interface Variant { key: string; id?: string; size: string; color: string; colorHex: string; stock: string; stockWas?: number; sku: string }
 
 let nextKey = 0;
 const newVariant = (v: Partial<Variant> = {}): Variant => ({ size: "", color: "", colorHex: "#000000", stock: "0", sku: "", ...v, key: `v${++nextKey}` });
@@ -39,20 +43,21 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
   const { busy, run } = useAction();
   const categories = useLoad<{ id: string; name: string }[]>("/api/admin/content/categories");
   const others = useLoad<{ products: { id: string; name: string; slug: string; status: string }[] }>("/api/admin/products?status=all&limit=100");
-  const [facts, setFacts] = useState<Facts>(() => { const f = readInfo(saved?.description).facts; return { ...f, Garment: f.Garment?.split("/").map((r) => r.trim()).join("\n") }; });
+  const [facts, setFacts] = useState<Facts>(() => readFacts(saved?.details));
+  const [garment, setGarment] = useState(() => tableText(saved?.garmentTable));
+  const [matches, setMatches] = useState(() => saved?.matches?.map((m) => m.match.id) ?? []);
   const fact = (name: Fact) => ({ value: facts[name] ?? "", onChange: (e: { target: { value: string } }) => setFacts((f) => ({ ...f, [name]: e.target.value })) });
-  const goesWith = (facts["Goes with"] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
   const [form, setForm] = useState({
-    name: saved?.name ?? "", slug: saved?.slug ?? "", description: readInfo(saved?.description).text,
+    name: saved?.name ?? "", slug: saved?.slug ?? "", description: saved?.description ?? "",
     price: saved ? String(Number(saved.price)) : "", compareAtPrice: saved?.compareAtPrice ? String(Number(saved.compareAtPrice)) : "",
     status: saved?.status ?? "draft", categoryId: saved?.categoryId ?? "",
-    aiTryOnEnabled: saved?.aiTryOnEnabled ?? false, trending: saved?.trending ?? false, featured: saved?.featured ?? false,
+    aiTryOnEnabled: saved?.aiTryOnEnabled ?? false, trending: saved?.trending ?? false, featured: saved?.featured ?? false, madeToMeasure: saved?.madeToMeasure ?? false,
   });
   // The address of a product people may have bookmarked only changes when it is edited on purpose.
   const [slugEdited, setSlugEdited] = useState(!!saved);
   const [images, setImages] = useState(saved?.images.map((i) => ({ url: i.url, alt: i.alt ?? "" })) ?? []);
-  const [variants, setVariants] = useState<Variant[]>(() => saved?.variants.map((v) => newVariant({ id: v.id, size: v.size ?? "", color: v.color ?? "", colorHex: v.colorHex ?? "#000000", stock: String(v.stock), sku: v.sku ?? "" })) ?? []);
+  const [variants, setVariants] = useState<Variant[]>(() => saved?.variants.map((v) => newVariant({ id: v.id, size: v.size ?? "", color: v.color ?? "", colorHex: v.colorHex ?? "#000000", stock: String(v.stock), stockWas: v.stock, sku: v.sku ?? "" })) ?? []);
   const [quick, setQuick] = useState({ sizes: "S, M, L, XL", color: "", colorHex: "#000000", stock: "5" });
   const [imageLink, setImageLink] = useState("");
   const [uploading, setUploading] = useState("");
@@ -95,7 +100,7 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
       seen.add(key);
       if (!/^\d+$/.test(v.stock)) found.push(`Stock of ${[v.size, v.color].filter(Boolean).join(" ") || "a size"} must be a whole number.`);
     }
-    const rows = (facts.Garment ?? "").split("\n").map((r) => r.trim()).filter(Boolean).map((r) => r.split(",").length);
+    const rows = tableRows(garment).map((r) => r.length);
     if (rows.length === 1 || new Set(rows).size > 1) found.push("The garment measurements need a line with headings, then one line per size with the same number of values.");
     return found;
   }
@@ -107,7 +112,9 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
     if (found.length) return window.scrollTo({ top: 0, behavior: "smooth" });
     const body = {
       ...form,
-      description: writeInfo(form.description, facts),
+      details: facts,
+      matches,
+      garmentTable: garment.trim() ? tableRows(garment) : null,
       price: Number(form.price),
       compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
       images,
@@ -143,17 +150,17 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
               <Input label="Care" maxLength={300} placeholder="Machine wash cold, iron inside out" {...fact("Care")} />
               <Input label="Leaves you within" maxLength={100} placeholder="1–2 business days" {...fact("Dispatch")} />
             </div>
-            <Textarea label="Garment measurements in inches" wrapperClass="mt-4" rows={4} className="font-mono" maxLength={1500} placeholder={"Size, Waist, Hips, Inseam\nS, 28, 38, 30\nM, 30, 40, 30"} hint="Of the finished piece, not the body. Headings first, then one line per size." {...fact("Garment")} />
+            <Textarea label="Garment measurements in inches" wrapperClass="mt-4" rows={4} className="font-mono" maxLength={1500} placeholder={"Size, Waist, Hips, Inseam\nS, 28, 38, 30\nM, 30, 40, 30"} hint="Of the finished piece, not the body. Headings first, then one line per size." value={garment} onChange={(e) => setGarment(e.target.value)} />
             <fieldset className="mt-4">
               <legend className="text-xs font-medium text-gray-600 mb-1.5">Goes with (Complete the look, up to 5)</legend>
               <div className="max-h-44 overflow-y-auto border border-gray-200 rounded p-3 grid sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
                 {(others.data?.products ?? []).filter((p) => p.id !== saved?.id && p.status !== "archived").map((p) => (
-                  <label key={p.id} className="flex items-center gap-2"><input type="checkbox" checked={goesWith.includes(p.slug)} disabled={!goesWith.includes(p.slug) && goesWith.length >= 5} onChange={(e) => setFacts({ ...facts, "Goes with": (e.target.checked ? [...goesWith, p.slug] : goesWith.filter((s) => s !== p.slug)).join(", ") })} />{p.name}{p.status === "draft" && <span className="text-xs text-gray-500">draft</span>}</label>
+                  <label key={p.id} className="flex items-center gap-2"><input type="checkbox" checked={matches.includes(p.id)} disabled={!matches.includes(p.id) && matches.length >= 5} onChange={(e) => setMatches(e.target.checked ? [...matches, p.id] : matches.filter((id) => id !== p.id))} />{p.name}{p.status === "draft" && <span className="text-xs text-gray-500">draft</span>}</label>
                 ))}
                 {others.data && others.data.products.length < 2 && <p className="text-gray-600">Add more products first.</p>}
               </div>
             </fieldset>
-            <div className="mt-4"><Toggle label="Can be made to measure" hint="Shows a link to the custom tailoring request." checked={/^(yes|true)$/i.test(facts["Made to measure"] ?? "")} onChange={(v) => setFacts({ ...facts, "Made to measure": v ? "Yes" : "" })} /></div>
+            <div className="mt-4"><Toggle label="Can be made to measure" hint="Shows a link to the custom tailoring request." checked={form.madeToMeasure} onChange={(v) => set("madeToMeasure", v)} /></div>
           </Card>
 
           <Card title="Pictures">

@@ -1,8 +1,11 @@
 import { prisma, Prisma } from "@varkaya/database";
-import { createRouter, HttpError, parsePagination, queryString } from "../lib/http";
-import { AuthRequest } from "../middleware/auth";
+import { containsText, createRouter, HttpError, parsePagination, queryString } from "../lib/http";
+import { AuthRequest, readRoles } from "../middleware/auth";
 
 export const settingsRouter = createRouter();
+
+// Editors work on products, orders and pages. Lists of customers and what colleagues did are not theirs to read.
+settingsRouter.use(["/activity-log", "/customers", "/subscribers"], readRoles("super_admin", "admin", "viewer"));
 
 settingsRouter.get("/activity-log", async (req, res) => {
   const { take, skip } = parsePagination(req.query, 50, 100);
@@ -46,7 +49,7 @@ settingsRouter.get("/customers", async (req, res) => {
   const { page, take, skip } = parsePagination(req.query, 20, 100);
   const search = queryString(req.query.search);
   const where: Prisma.CustomerWhereInput = search
-    ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { email: { contains: search, mode: "insensitive" } }] }
+    ? { OR: [{ name: containsText(search) }, { email: containsText(search) }] }
     : {};
 
   const [customers, total] = await Promise.all([

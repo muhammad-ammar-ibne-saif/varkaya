@@ -10,17 +10,21 @@ import type { ProductSummary } from "@/lib/types";
 import { LookPieces } from "@/components/look-card";
 import { getCategories } from "@/lib/catalog";
 import { isComingSoon, type Product } from "@/lib/product";
-import { list, productInfo } from "@/lib/product-info";
+import { matchSlugs } from "@/lib/product-info";
 import { ProductDetails } from "./product-details";
 
 type Props = { params: Promise<{ slug: string }> };
+
+// Pages are made on the first visit and then kept, instead of being made again for every visitor.
+// They are refreshed in the background every 30 seconds at most, and stay up while the API is down.
+export const generateStaticParams = () => [];
 
 const getProduct = cache((slug: string) => orNull(fetchProducts<Product>(`/${slug}`)));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct((await params).slug);
   if (!product) return { title: "Product not found", robots: { index: false } };
-  const description = productInfo(product.description).text.slice(0, 160) || `Shop ${product.name} for ${formatPrice(product.price)}, with delivery across Pakistan.`;
+  const description = product.description?.slice(0, 160) || `Shop ${product.name} for ${formatPrice(product.price)}, with delivery across Pakistan.`;
   const image = absoluteUrl(imageUrl(product.images[0]?.url, 1200));
   return {
     title: product.name,
@@ -39,11 +43,10 @@ async function getRecommendations(id: string): Promise<ProductSummary[]> {
 export default async function ProductDetailPage({ params }: Props) {
   const product = await getProduct((await params).slug);
   if (!product) notFound();
-  const info = productInfo(product.description);
   const [suggested, ai, shipping, { brandName, sizeCharts }, categories, matches] = await Promise.all([
     orElse(getRecommendations(product.id), []), getAiSettings(), getShipping(), getSite(), getCategories(),
     // Chosen by hand in the admin panel, so these really go together.
-    Promise.all(list(info.facts["Goes with"]).slice(0, 5).map((slug) => orElse(getProduct(slug), null))),
+    Promise.all(matchSlugs(product).slice(0, 5).map((slug) => orElse(getProduct(slug), null))),
   ]);
   const look = matches.filter((m): m is Product => !!m && m.id !== product.id);
   const recommendations = suggested.filter((r) => !look.some((l) => l.id === r.id));
@@ -60,7 +63,7 @@ export default async function ProductDetailPage({ params }: Props) {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Product", name: product.name, description: info.text || undefined, url,
+        "@type": "Product", name: product.name, description: product.description || undefined, url,
         image: product.images.map((i) => absoluteUrl(imageUrl(i.url))),
         brand: { "@type": "Brand", name: brandName },
         category: product.category?.name,
