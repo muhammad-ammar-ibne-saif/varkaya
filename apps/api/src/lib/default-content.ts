@@ -41,30 +41,28 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
 
 export const DEFAULT_PAGES: Record<string, { title: string; content: string }> = {
   about: {
-    title: "A different way to dress.",
-    content: `Varkaya is a contemporary women's fashion label built around thoughtful design, modern silhouettes and everyday versatility.
+    title: "Roshni se bani hui parchayi.",
+    content: `Roshni ka naam aaye toh zehan mein umeed aati hai. Parchayi ka naam aaye toh andhera.
 
-We believe clothing should move with the woman wearing it. From the ease of a summer polo to the structure of a tailored trouser, every piece should have a purpose beyond simply looking good.
+Lekin parchayi andhera nahi hoti. Woh sirf wahan banti hai jahan koi roshni mein khara ho. Woh kisi ki maujoodgi ka naqsh hoti hai.
 
-Our collections bring together structure, comfort and expression, creating a wardrobe that works across seasons, settings and occasions.
+Hum VARKAYA mein do lafz dekhte hain.
 
-**Designed in Pakistan. Made for the modern wardrobe.**
+**Varaq (ورق)**, yani safha. **Kaya (کایا)**, yani soorat.
 
-## Our philosophy
+Jab aap roshni mein khari hoti hain, toh saamne ki zameen aik khaali safhay ki tarah hoti hai. Aur us par jo soorat ubharti hai, woh aapki parchayi hoti hai. Usay koi aur nahi bana sakta.
 
-Everyday clothing deserves the same care as clothing for a special day. We would rather make a few pieces you reach for every week than many you wear once.
+Humare liye VARKAYA ka yehi matlab hai: **aik khaali safhay par aapki apni soorat.**
 
-## How we design
+Hum khawateen ke liye contemporary formalwear tayyar karte hain. Lekin humara maanna hai ke kapra insaan ko pehchaan nahi deta. Pehchaan pehle se hoti hai. Achha libaas usay chhupata nahi, saamne laata hai.
 
-We begin with the silhouette: how a sleeve stands, where a waist sits, how a leg falls. Then we ask what it goes with. Every piece should work with several others in the collection.
+Isi liye hum chahte hain ke log pehle aapko dekhein, phir aapke libaas ko. Kaam par, kisi aham mulaqat mein, ya us din jab aap sirf apne liye tayyar hui hon.
 
-## Fabric and fit
+Mausam badlenge. Designs badlenge. Yeh khayal nahi badlega.
 
-We choose fabric for the season and for the way it falls. Product pages tell you what a piece is made of, how it fits and, where we have them, the measurements of the finished garment.
+Roshni sab ki hai. Parchayi sirf aapki.
 
-## Made to your measure
-
-Coats and selected pieces can be made to your own measurements. You see the price before anything begins.`,
+**VARKAYA.**`,
   },
   "custom-tailoring": {
     title: "Made to your measure.",
