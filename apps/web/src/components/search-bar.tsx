@@ -10,14 +10,14 @@ import { SearchHint } from "./search-hint";
 
 type Status = "idle" | "loading" | "done" | "error";
 
-/** From tablets upwards the field is always in the header. On phones a button opens it. */
+/** A button in the header that opens the search field. */
 export function SearchBar({ tags }: { tags: string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProductSummary[]>([]);
   const [status, setStatus] = useState<Status>("idle");
-  const phoneInput = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const term = query.trim();
 
@@ -43,8 +43,7 @@ export function SearchBar({ tags }: { tags: string[] }) {
 
   useEffect(() => {
     if (!open) return;
-    // Hidden on larger screens, where this does nothing.
-    phoneInput.current?.focus();
+    input.current?.focus();
     const onClick = (e: MouseEvent) => { if (!container.current?.contains(e.target as Node)) setOpen(false); };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", onClick);
@@ -91,12 +90,11 @@ export function SearchBar({ tags }: { tags: string[] }) {
 
   return (
     <div ref={container} onBlur={(e) => { if (e.relatedTarget && !container.current?.contains(e.relatedTarget)) setOpen(false); }} className="md:relative">
-      <button onClick={() => setOpen(!open)} aria-label="Search" aria-expanded={open} className="p-2 text-varkaya-dark hover:opacity-70 md:hidden"><Search size={19} strokeWidth={1.5} /></button>
-      {field("hidden md:flex h-10 w-56 xl:w-64 rounded-full border border-transparent bg-black/5 pl-4 pr-3 transition-colors focus-within:border-varkaya-primary/40 focus-within:bg-white")}
+      <button onClick={() => setOpen(!open)} aria-label="Search" aria-expanded={open} className="p-2.5 text-varkaya-dark hover:opacity-70"><Search size={19} strokeWidth={1.5} /></button>
 
       {open && (
         <div className="absolute inset-x-3 md:inset-x-auto md:right-0 top-full mt-2 md:w-[420px] bg-white shadow-xl border border-black/10 z-[60] overflow-hidden">
-          {field("flex md:hidden h-12 border-b border-black/5 px-4", phoneInput)}
+          {field("flex h-14 border-b border-black/10 px-4", input)}
 
           <div className="max-h-[60vh] overflow-y-auto" aria-live="polite">
             {status === "loading" && <div className="py-8 text-center text-sm text-varkaya-text-light">Searching…</div>}

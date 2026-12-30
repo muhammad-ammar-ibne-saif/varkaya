@@ -4,6 +4,7 @@ import app from "./app";
 import { isProduction } from "./lib/config";
 import { startJobs, stopJobs } from "./lib/jobs";
 import { applyNewBrand } from "./lib/new-brand";
+import { applyNewLook } from "./lib/new-look";
 import { updateDatabase } from "./lib/update-database";
 
 const port = process.env.PORT || 4000;
@@ -20,6 +21,9 @@ async function start() {
     await applyNewBrand()
       .then((log) => log && console.log("The content was changed to the new brand:", log.join("; ")))
       .catch((err) => console.error("The content could not be changed to the new brand:", err));
+    await applyNewLook()
+      .then((log) => log && console.log("The shop has its new look:", log.join("; ")))
+      .catch((err) => console.error("The shop could not get its new look:", err));
   }
   server = app.listen(port, () => console.log(`Varkaya API running on http://localhost:${port}`));
   // Longer than the proxy in front keeps a connection. Otherwise it sometimes uses one that was just closed, and the visitor sees an error.

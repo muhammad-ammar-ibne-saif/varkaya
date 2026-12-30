@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "@/lib/cart-context";
-import { formatPrice, imageUrl } from "@/lib/format";
-import { bySize, cartItem, Product } from "@/lib/product";
+import { formatPrice } from "@/lib/format";
+import { bySize, cartItem, isComingSoon, Product } from "@/lib/product";
 import { useToast } from "./toast";
 
 /** Pieces that are worn together. Each one needs a size, then they go into the bag one by one or all at once. */
@@ -25,17 +25,14 @@ export function LookPieces({ pieces }: { pieces: Product[] }) {
 
   return (
     <div>
-      <ul className="divide-y divide-varkaya-dark/10 border-y border-varkaya-dark/10">
+      <ul className="divide-y divide-varkaya-dark/15 border-b border-varkaya-dark/15">
         {pieces.map((p) => {
           const list = options(p);
           return (
-            <li key={p.id} className="flex items-center gap-4 py-3">
-              <Link href={`/products/${p.slug}`} className="w-14 h-[74px] flex-shrink-0 bg-varkaya-gold/15 overflow-hidden" tabIndex={-1} aria-hidden="true">{p.images[0] && <img src={imageUrl(p.images[0].url, 200)} alt="" loading="lazy" className="w-full h-full object-cover" />}</Link>
-              <div className="flex-1 min-w-0">
-                <Link href={`/products/${p.slug}`} className="text-sm text-varkaya-dark hover:underline underline-offset-4 line-clamp-1">{p.name}</Link>
-                <p className="text-sm text-varkaya-text-light">{formatPrice(p.price)}</p>
-              </div>
-              {list.length === 0 ? <span className="text-xs text-varkaya-text-light">Sold out</span> : (
+            <li key={p.id} className="flex items-center gap-4 py-2.5 min-h-[58px]">
+              <Link href={`/products/${p.slug}`} className="flex-1 min-w-0 py-1.5 text-varkaya-dark hover:underline underline-offset-4">{p.name}</Link>
+              <span className="whitespace-nowrap">{formatPrice(p.price)}</span>
+              {list.length === 0 ? <span className="text-sm text-varkaya-text-light">{isComingSoon(p) ? "Coming soon" : "Sold out"}</span> : (
                 <>
                   {list.length > 1 && (
                     <select aria-label={`Size of ${p.name}`} value={chosen[p.id] ?? ""} onChange={(e) => setChosen({ ...chosen, [p.id]: e.target.value })} className="border border-varkaya-dark/20 bg-white px-2 py-2.5 text-sm max-w-[110px]">
@@ -43,7 +40,7 @@ export function LookPieces({ pieces }: { pieces: Product[] }) {
                       {list.map((v) => <option key={v.id} value={v.id}>{[v.size, v.color].filter(Boolean).join(", ") || "One size"}</option>)}
                     </select>
                   )}
-                  <button onClick={() => add([p])} aria-label={`Add ${p.name} to bag`} className="text-sm underline underline-offset-4 py-2">Add</button>
+                  <button onClick={() => add([p])} aria-label={`Add ${p.name} to bag`} className="font-medium underline underline-offset-4 min-h-11 px-1">Add</button>
                 </>
               )}
             </li>

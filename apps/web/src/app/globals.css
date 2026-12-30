@@ -3,6 +3,15 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --header-h: 60px;
+  }
+  @media (min-width: 1024px) {
+    :root { --header-h: 84px; }
+  }
+  .font-heading {
+    letter-spacing: -0.025em;
+  }
   :focus-visible {
     outline: 2px solid rgb(var(--vk-primary));
     outline-offset: 2px;
@@ -11,16 +20,19 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-primary text-varkaya-cream text-xs tracking-[0.14em] uppercase font-medium hover:opacity-85 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-primary text-varkaya-cream text-base font-medium hover:opacity-85 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center px-8 py-3.5 border border-varkaya-primary text-varkaya-primary text-xs tracking-[0.14em] uppercase font-medium hover:bg-varkaya-primary hover:text-white transition-colors;
+    @apply inline-flex items-center justify-center px-8 py-3.5 border border-varkaya-primary text-varkaya-primary text-base font-medium hover:bg-varkaya-primary hover:text-white transition-colors;
+  }
+  .btn-dark {
+    @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-dark text-varkaya-cream text-base font-medium hover:opacity-85 transition-opacity;
   }
   .eyebrow {
-    @apply text-[11px] tracking-[0.2em] uppercase text-varkaya-text-light;
+    @apply text-sm text-varkaya-text-light;
   }
   .text-link {
-    @apply text-xs tracking-[0.12em] uppercase font-medium text-varkaya-dark border-b border-varkaya-dark/40 pb-1 hover:border-varkaya-dark;
+    @apply text-base font-medium text-varkaya-dark border-b border-varkaya-dark/40 pb-1 hover:border-varkaya-dark;
   }
   .field {
     @apply w-full px-4 py-3 border border-gray-200 bg-white text-sm focus:outline-none focus:border-varkaya-primary aria-[invalid=true]:border-red-400;
@@ -28,6 +40,15 @@
   .field-label {
     @apply block text-xs text-gray-600 mb-1;
   }
+}
+
+/* On a page that opens with a picture behind the header, the header has no colour until the page is scrolled. */
+body:has([data-under-header]) [data-header="top"] {
+  background: transparent;
+  border-color: transparent;
+}
+[data-under-header] {
+  margin-top: calc(-1 * var(--header-h));
 }
 
 /* The body of a garment drawing */
@@ -41,6 +62,26 @@
 }
 .animate-slide-up {
   animation: slide-up 0.25s ease-out;
+}
+
+/* A new colour running down over a garment */
+@keyframes pour {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+.animate-pour {
+  animation: pour 1s cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+
+@keyframes tape {
+  to { transform: translateX(-50%); }
+}
+.animate-tape {
+  animation: tape 90s linear infinite;
+}
+/* A moving strip is only movement for its own sake, so it stands still while someone looks at it. */
+.animate-tape:hover {
+  animation-play-state: paused;
 }
 
 /* The changing suggestions in the search field */

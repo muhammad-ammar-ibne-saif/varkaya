@@ -175,7 +175,7 @@ export default async function ProductListingPage({ searchParams }: Props) {
       <div className={`relative overflow-hidden text-center px-4 ${banner ? "min-h-72 sm:min-h-80 flex items-center justify-center bg-varkaya-dark text-white" : "pt-10 sm:pt-16"}`}>
         {banner && <><img src={imageUrl(banner, 2000)} alt="" className="absolute inset-0 w-full h-full object-cover" /><div className="absolute inset-0 bg-black/40" /></>}
         <div className="relative">
-          <h1 className="font-heading text-4xl sm:text-6xl font-light text-balance">{title}</h1>
+          <h1 className="font-heading text-4xl sm:text-6xl font-normal text-balance">{title}</h1>
           {intro && <p className={`text-sm sm:text-base mt-3 max-w-xl mx-auto ${banner ? "text-white/90" : "text-varkaya-text-light"}`}>{intro}</p>}
         </div>
       </div>
@@ -205,7 +205,7 @@ export default async function ProductListingPage({ searchParams }: Props) {
             )}
             {shown.length > 0 ? <ProductGrid products={shown} columns={3} /> : (
               <div className="text-center py-20 max-w-sm mx-auto">
-                <h2 className="font-heading text-3xl font-light mb-3">{scope.length > 0 ? "Nothing matches these filters" : products.length > 0 || filters.search ? "Nothing here right now" : "New pieces are on their way"}</h2>
+                <h2 className="font-heading text-3xl font-normal mb-3">{scope.length > 0 ? "Nothing matches these filters" : products.length > 0 || filters.search ? "Nothing here right now" : "New pieces are on their way"}</h2>
                 <p className="text-sm text-varkaya-text-light mb-7">{scope.length > 0 ? "Try removing one of them." : "Leave your email and we will tell you when they arrive."}</p>
                 {scope.length > 0 ? <Link href={url({ category: filters.category })} className="btn-outline">Clear filters</Link> : <Link href="/#newsletter" className="btn-outline">Tell me first</Link>}
               </div>
@@ -216,7 +216,7 @@ export default async function ProductListingPage({ searchParams }: Props) {
 
         {parent && others.length > 0 && (
           <section className="mt-20 pt-12 border-t border-varkaya-dark/10 text-center">
-            <h2 className="font-heading text-3xl font-light mb-6">Wear it with</h2>
+            <h2 className="font-heading text-3xl font-normal mb-6">Wear it with</h2>
             <div className="flex justify-center flex-wrap gap-x-10 gap-y-4">{others.map((c) => <Link key={c.id} href={url({ category: c.slug })} className="text-link">{c.name}</Link>)}</div>
           </section>
         )}

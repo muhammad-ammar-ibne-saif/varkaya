@@ -14,10 +14,10 @@ type Tab = "brand" | "contact" | "look" | "search" | "sizes";
 
 // These two lists must match apps/web/src/lib/site.ts
 const COLORS = {
-  primary: { label: "Main colour", fallback: "#1F1B18" }, background: { label: "Background", fallback: "#FAF7F2" }, dark: { label: "Dark areas and headings", fallback: "#1F1B18" }, gold: { label: "Accent", fallback: "#8C7A68" },
-  green: { label: "Second accent", fallback: "#5F6656" }, text: { label: "Text", fallback: "#3B342F" }, textLight: { label: "Light text", fallback: "#6E645C" },
+  primary: { label: "Main colour", fallback: "#5A0F14" }, background: { label: "Background", fallback: "#F1F2F0" }, dark: { label: "Dark areas and headings", fallback: "#17181A" }, gold: { label: "Accent", fallback: "#7C8284" },
+  green: { label: "Second accent", fallback: "#4F5B52" }, text: { label: "Text", fallback: "#3A3D40" }, textLight: { label: "Light text", fallback: "#55595C" },
 };
-const FONTS = ["Cormorant Garamond", "Playfair Display", "Libre Baskerville", "DM Serif Display", "Marcellus", "Lora", "Inter", "Poppins", "Montserrat", "Work Sans", "DM Sans", "Lato"];
+const FONTS = ["Hanken Grotesk", "Cormorant Garamond", "Playfair Display", "Libre Baskerville", "DM Serif Display", "Marcellus", "Lora", "Inter", "Poppins", "Montserrat", "Work Sans", "DM Sans", "Lato"];
 
 const BRAND: FieldDef[] = [
   { key: "brand_name", label: "Shop name", required: true, max: 60 },
@@ -109,7 +109,7 @@ function Look({ settings, onSaved }: { settings: Settings; onSaved: (values: Set
   const defaults = Object.fromEntries(Object.entries(COLORS).map(([k, c]) => [k, c.fallback]));
   const [colors, setColors] = useState<Record<string, string>>(Object.fromEntries(Object.entries(COLORS).map(([k, c]) => [k, typeof savedColors[k] === "string" ? (savedColors[k] as string) : c.fallback])));
   const font = (key: string, fallback: string) => (FONTS.includes(String(savedFonts[key])) ? String(savedFonts[key]) : fallback);
-  const [fonts, setFonts] = useState({ heading: font("heading", "Cormorant Garamond"), body: font("body", "Inter") });
+  const [fonts, setFonts] = useState({ heading: font("heading", "Hanken Grotesk"), body: font("body", "Hanken Grotesk") });
   const valid = Object.values(colors).every((c) => /^#[0-9a-f]{6}$/i.test(c));
 
   return (

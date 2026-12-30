@@ -3,17 +3,18 @@ import { fetchContent, orElse } from "./api";
 import type { NavItem, ShippingMethod } from "./types";
 
 const DEFAULT_COLORS = {
-  primary: "#1F1B18",
-  background: "#FAF7F2",
-  dark: "#1F1B18",
-  gold: "#8C7A68",
-  green: "#5F6656",
-  text: "#3B342F",
-  textLight: "#6E645C",
+  primary: "#5A0F14",
+  background: "#F1F2F0",
+  dark: "#17181A",
+  gold: "#7C8284",
+  green: "#4F5B52",
+  text: "#3A3D40",
+  textLight: "#55595C",
 };
 
 // Google returns an error for a weight that a font does not have. The admin panel offers these fonts.
 const FONT_WEIGHTS: Record<string, string> = {
+  "Hanken Grotesk": "300;400;500;600;700",
   "Cormorant Garamond": "300;400;500;600;700",
   "Playfair Display": "400;500;600;700",
   "Libre Baskerville": "400;700",
@@ -62,7 +63,7 @@ export const getSite = cache(async () => {
     // Under Payment methods in the admin panel.
     showCardLogos: settings.show_card_logos !== false,
     colors,
-    fonts: { heading: font("heading", "Cormorant Garamond"), body: font("body", "Inter") },
+    fonts: { heading: font("heading", "Hanken Grotesk"), body: font("body", "Hanken Grotesk") },
     seo: texts(settings.seo, ["title", "description", "keywords", "ogImage", "googleVerification"] as const),
     contact,
     social: texts(settings.social, ["instagram", "facebook", "tiktok", "youtube"] as const),

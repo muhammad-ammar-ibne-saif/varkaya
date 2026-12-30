@@ -6,7 +6,7 @@ import { ProductGrid } from "@/components/product-grid";
 import { fetchProducts, orElse, orNull } from "@/lib/api";
 import { absoluteUrl, API_URL, formatPrice, imageUrl, jsonLd, SITE_URL } from "@/lib/format";
 import { getAiSettings, getShipping, getSite } from "@/lib/site";
-import type { ProductSummary } from "@/lib/types";
+import type { ProductPage, ProductSummary } from "@/lib/types";
 import { LookPieces } from "@/components/look-card";
 import { getCategories } from "@/lib/catalog";
 import { isComingSoon, type Product } from "@/lib/product";
@@ -50,7 +50,13 @@ export default async function ProductDetailPage({ params }: Props) {
   ]);
   const look = matches.filter((m): m is Product => !!m && m.id !== product.id);
   const recommendations = suggested.filter((r) => !look.some((l) => l.id === r.id));
+  const slug = product.category?.slug ?? "";
   const parent = categories.find((c) => c.id === product.category?.parentId)?.slug ?? product.category?.slug ?? "";
+  const kind = slug === "shirts" ? "shirt" : /pants|trousers/.test(slug) ? "trousers" : null;
+  // Without pieces chosen by hand, a shirt is shown with trousers and trousers with a shirt.
+  const partners: ProductSummary[] = look.length ? look : kind ? (await orElse(fetchProducts<ProductPage>(`?category=${kind === "shirt" ? "bottoms" : "shirts"}&limit=2`), { products: [], total: 0, page: 1, pages: 0 })).products : [];
+  // One row of suggestions is enough.
+  const others = partners.length ? [] : recommendations;
   const chart = sizeCharts.find((c) => Array.isArray(c?.rows) && c.rows.every(Array.isArray) && !/^men/i.test(c.name))?.rows ?? [];
 
   const url = `${SITE_URL}/products/${product.slug}`;
@@ -82,26 +88,35 @@ export default async function ProductDetailPage({ params }: Props) {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-10">
+    <div className="flex flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schema)} />
-      <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-2 text-xs text-varkaya-text-light mb-6">
+      <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-2 text-sm text-varkaya-text-light px-4 sm:px-8 lg:px-12 pb-3 pt-1">
         {crumbs.map((c) => <span key={c.href} className="flex gap-2"><Link href={c.href} className="hover:text-varkaya-primary">{c.name}</Link>/</span>)}
         <span className="text-varkaya-text">{product.name}</span>
       </nav>
 
-      <ProductDetails key={product.id} product={product} tryOn={ai.tryOnEnabled && product.aiTryOnEnabled && product.images.length > 0} freeAbove={shipping.freeAbove} estimatedDays={shipping.estimatedDays} chart={chart} lowerBody={parent === "bottoms"} />
+      <ProductDetails key={product.id} product={product} tryOn={ai.tryOnEnabled && product.aiTryOnEnabled && product.images.length > 0} freeAbove={shipping.freeAbove} estimatedDays={shipping.estimatedDays} chart={chart} lowerBody={parent === "bottoms"} kind={kind} />
 
-      {look.length > 0 && (
-        <section className="mt-20 border-t border-varkaya-dark/10 pt-14 max-w-2xl mx-auto">
-          <h2 className="font-heading text-4xl font-light text-center mb-8">Complete the look</h2>
-          <LookPieces pieces={look} />
+      {partners.length > 0 && (
+        <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-14 lg:pb-32">
+          <h2 className="font-heading text-4xl sm:text-6xl leading-[1.04] mb-7 lg:mb-12">Wear it with</h2>
+          <div className="grid grid-cols-2 gap-3 sm:gap-8">
+            {partners.slice(0, 2).map((p) => (
+              <Link key={p.id} href={`/products/${p.slug}`} className="group">
+                <div className="aspect-[4/5] overflow-hidden bg-varkaya-gold/15">{p.images[0] && <img src={imageUrl(p.images[0].url, 1000)} alt="" loading="lazy" className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-700" />}</div>
+                <p className="mt-3.5 sm:text-lg flex flex-col sm:flex-row justify-between gap-x-4 text-varkaya-dark"><span className="group-hover:underline underline-offset-4">{p.name}</span><span className="font-medium whitespace-nowrap">{formatPrice(p.price)}</span></p>
+                <p className="text-varkaya-text-light">{formatPrice(Number(p.price) + Number(product.price))} together</p>
+              </Link>
+            ))}
+          </div>
+          {look.length > 0 && <div className="mt-10 max-w-2xl"><LookPieces pieces={look} /></div>}
         </section>
       )}
 
-      {recommendations.length > 0 && (
-        <section className="mt-20 border-t border-varkaya-dark/10 pt-14">
-          <h2 className="font-heading text-4xl font-light text-center mb-10">You may also like</h2>
-          <ProductGrid products={recommendations} />
+      {others.length > 0 && (
+        <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pb-20 lg:pb-32">
+          <h2 className="font-heading text-4xl sm:text-6xl leading-[1.04] mb-7 lg:mb-12">You may also like</h2>
+          <ProductGrid products={others} />
         </section>
       )}
     </div>

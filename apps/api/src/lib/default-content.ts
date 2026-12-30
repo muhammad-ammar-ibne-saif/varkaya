@@ -2,7 +2,7 @@
 
 export const DEFAULT_SETTINGS: Record<string, unknown> = {
   brand_name: "VARKAYA",
-  tagline: "Contemporary dressing, designed for every season",
+  tagline: "Formal shirts and trousers for women, made when you order",
   logo_url: "/logo.png",
   contact: {
     email: "support@varkaya.com",
@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   },
   social: { instagram: "", facebook: "", tiktok: "", youtube: "" },
   footer: {
-    about: "A contemporary women's fashion label. Everyday essentials, distinctive silhouettes and modern tailoring for every season.",
+    about: "Formal shirts and trousers for women, made when you order.",
     note: "Designed in Pakistan",
   },
   size_charts: [
@@ -41,28 +41,26 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
 
 export const DEFAULT_PAGES: Record<string, { title: string; content: string }> = {
   about: {
-    title: "Roshni se bani hui parchayi.",
-    content: `Roshni ka naam aaye toh zehan mein umeed aati hai. Parchayi ka naam aaye toh andhera.
+    title: "Clothes that let you be seen first.",
+    content: `VARKAYA makes formal shirts and trousers for women.
 
-Lekin parchayi andhera nahi hoti. Woh sirf wahan banti hai jahan koi roshni mein khara ho. Woh kisi ki maujoodgi ka naqsh hoti hai.
+Getting dressed for work should be simple. A shirt that closes properly. Trousers that fit at the waist and fall straight. Two pieces that already go together, so there is nothing to work out in the morning.
 
-Hum VARKAYA mein do lafz dekhte hain.
+That is all we set out to make.
 
-**Varaq (ورق)**, yani safha. **Kaya (کایا)**, yani soorat.
+## A small range
 
-Jab aap roshni mein khari hoti hain, toh saamne ki zameen aik khaali safhay ki tarah hoti hai. Aur us par jo soorat ubharti hai, woh aapki parchayi hoti hai. Usay koi aur nahi bana sakta.
+We would rather make a few things well than many things quickly. Every shirt is designed to be worn with every pair of trousers, in colours that sit quietly together.
 
-Humare liye VARKAYA ka yehi matlab hai: **aik khaali safhay par aapki apni soorat.**
+## Made when you order
 
-Hum khawateen ke liye contemporary formalwear tayyar karte hain. Lekin humara maanna hai ke kapra insaan ko pehchaan nahi deta. Pehchaan pehle se hoti hai. Achha libaas usay chhupata nahi, saamne laata hai.
+Nothing waits on a shelf. Your piece is made after you order it, in the size you choose. If you are not sure about your size, ask us first. We would rather answer a question than send you the wrong one.
 
-Isi liye hum chahte hain ke log pehle aapko dekhein, phir aapke libaas ko. Kaam par, kisi aham mulaqat mein, ya us din jab aap sirf apne liye tayyar hui hon.
+## What we believe
 
-Mausam badlenge. Designs badlenge. Yeh khayal nahi badlega.
+Good clothes do not speak over the person wearing them. They fit, they last through the day, and then they get out of the way.
 
-Roshni sab ki hai. Parchayi sirf aapki.
-
-**VARKAYA.**`,
+You walk in. People notice you. The clothes come second.`,
   },
   "custom-tailoring": {
     title: "Made to your measure.",

@@ -26,7 +26,7 @@ export function BagSuggestions() {
   if (shown.length === 0) return null;
   return (
     <section className="mt-20 border-t border-varkaya-dark/10 pt-14">
-      <h2 className="font-heading text-4xl font-light text-center mb-10">Complete your look</h2>
+      <h2 className="font-heading text-4xl font-normal text-center mb-10">Complete your look</h2>
       <ProductGrid products={shown} />
     </section>
   );

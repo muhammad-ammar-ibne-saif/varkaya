@@ -2,6 +2,7 @@ import { Facebook, Instagram, Mail, MessageCircle, Music2, Phone, Youtube } from
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { BrokenImages } from "@/components/broken-images";
+import { HeaderShell } from "@/components/header-shell";
 import { MegaMenu, MenuGroup } from "@/components/mega-menu";
 import { MobileMenu } from "@/components/mobile-menu";
 import { NavIcons } from "@/components/nav-icons";
@@ -15,8 +16,8 @@ import type { NavItem } from "@/lib/types";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const DEFAULT_TITLE = "Contemporary Women's Fashion, Designed in Pakistan";
-const DEFAULT_DESCRIPTION = "Shirts, polos, trousers, statement tops and modern tailoring for every season. Designed by Varkaya and delivered across Pakistan.";
+const DEFAULT_TITLE = "Formal Shirts and Trousers for Women";
+const DEFAULT_DESCRIPTION = "Formal shirts and trousers for women, made when you order and delivered across Pakistan.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { brandName, seo } = await getSite();
@@ -27,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: title, template: `%s | ${brandName}` },
     description,
-    keywords: seo.keywords || "women's fashion Pakistan, trousers for women, women's shirts, polo shirts, wide-leg pants, tailored skirts, blazers, custom coats",
+    keywords: seo.keywords || "formal shirts for women, formal trousers for women, office wear women Pakistan, wide-leg trousers, straight trousers, made to order shirts",
     icons: { icon: [{ url: "/icon-rounded.png", type: "image/png", sizes: "512x512" }], apple: [{ url: "/icon-rounded.png" }] },
     openGraph: { type: "website", locale: "en_PK", siteName: brandName, title, description, images: [{ url: image }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
@@ -55,23 +56,21 @@ const HELP: MenuGroup = { title: "Help", items: [
 const BRAND: MenuGroup = { title: "Varkaya", items: [
   { label: "Our story", href: "/about" },
   { label: "Custom tailoring", href: "/custom-tailoring" },
-  { label: "Collections", href: "/collections" },
   { label: "Privacy policy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
 ] };
 /** Used until the admin panel has a menu of its own. */
 const DEFAULT_MENU: NavItem[] = [
-  { label: "New in", href: "/products?sort=newest" }, { label: "Clothing", href: "/products" }, { label: "Collections", href: "/collections" }, { label: "Our story", href: "/about" },
+  { label: "Shirts", href: "/products?category=shirts" }, { label: "Trousers", href: "/products?category=bottoms" }, { label: "Outfits", href: "/#outfits" }, { label: "Find your fit", href: "/size-guide" }, { label: "Our story", href: "/about" },
 ].map((i) => ({ ...i, id: i.label, parentId: null, children: [] }));
 
 // Try-on is part of every product page now. Menus saved earlier may still list its old page.
 const withoutOldPage = (items: NavItem[]) => items.filter((i) => i.href !== "/ai-try-on").map((i) => ({ ...i, children: i.children.filter((c) => c.href !== "/ai-try-on") }));
 const links = (items: { label: string; href: string }[]) => items.map((i) => ({ label: i.label, href: safeHref(i.href) }));
 
-function footerColumns(items: NavItem[], tree: CategoryNode[]): MenuGroup[] {
+function footerColumns(items: NavItem[]): MenuGroup[] {
   if (items.length === 0) {
-    const shop = [{ label: "New in", href: "/products?sort=newest" }, ...tree.map((c) => ({ label: c.name, href: `/products?category=${c.slug}` })), { label: "Shop all", href: "/products" }];
-    return [{ title: "Shop", items: shop.slice(0, 7) }, HELP, BRAND];
+    return [{ title: "Shop", items: [...DEFAULT_MENU.filter((i) => i.href !== "/about"), { label: "Shop all", href: "/products" }].map(({ label, href }) => ({ label, href })) }, HELP, BRAND];
   }
   const single = items.filter((i) => i.children.length === 0);
   return [
@@ -105,6 +104,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const mobileItems = mobile.length ? toMenu(mobile) : headerItems;
   const { brandName, contact, colors, fonts } = site;
   const logo = imageUrl(site.logoUrl);
+  // The standard logo also comes in a size that stays sharp across the whole page.
+  const largeLogo = site.logoUrl === "/logo.png" ? "/logo-large.png" : null;
   const cards = site.showCardLogos ? [{ method: "visa", label: "Visa" }, { method: "mastercard", label: "Mastercard" }] : [];
   const searches = ai.searchTags.length ? ai.searchTags : shownCollections(collections).map((c) => c.name).slice(0, 8);
   const whatsapp = whatsappUrl(contact.whatsapp);
@@ -154,42 +155,43 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           )}
 
-          <header className="sticky top-0 z-50 border-b border-black/5 bg-varkaya-cream">
-            <div className="relative max-w-7xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-3 lg:gap-10">
+          <HeaderShell>
+            <div className="relative h-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+              <div className="flex items-center">
                 <MobileMenu items={mobileItems} logo={<img src={logo} alt={brandName} className="h-7 w-auto max-w-[180px] object-contain" />} />
-                <Link href="/" className="flex-shrink-0"><img src={logo} alt={brandName} className="h-7 sm:h-8 lg:h-9 w-auto max-w-[180px] object-contain" /></Link>
-                <nav aria-label="Main" className="hidden lg:flex items-center gap-8">
+                <nav aria-label="Main" className="hidden lg:flex items-center gap-4 xl:gap-7 text-[15px] xl:text-base">
                   {headerItems.map((item) => <MegaMenu key={item.label + item.href} {...item} />)}
                 </nav>
               </div>
+              <Link href="/"><img src={logo} alt={brandName} className="h-7 lg:h-9 w-auto max-w-[45vw] sm:max-w-[200px] object-contain" /></Link>
               <NavIcons searchTags={searches} />
             </div>
-          </header>
+          </HeaderShell>
 
           <main id="main" className="flex-1">{children}</main>
 
           {whatsapp && <WhatsAppButton url={whatsapp} />}
 
-          <footer className="bg-varkaya-dark text-white/70">
-            <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-12 sm:pt-16 pb-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-10">
+          <footer className="bg-varkaya-primary text-white/80">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-16 lg:pt-28 pb-14 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-12">
               <div className="col-span-2">
-                <img src={logo} alt={brandName} className="h-8 w-auto max-w-[180px] object-contain brightness-0 invert mb-4" />
-                {site.footer.about && <p className="text-sm leading-relaxed max-w-xs">{site.footer.about}</p>}
+                <p className="font-heading text-3xl lg:text-4xl leading-[1.15] text-white max-w-sm text-balance mb-7">Not sure about a size or a fabric? Ask us before you order.</p>
+                <a href={whatsapp ?? "/contact"} {...(whatsapp && { target: "_blank", rel: "noopener noreferrer" })} className="inline-flex items-center px-7 py-3.5 bg-white text-varkaya-primary font-medium hover:opacity-85">{whatsapp ? "Message us on WhatsApp" : "Contact us"}</a>
+                {site.footer.about && <p className="text-sm leading-relaxed max-w-xs mt-8">{site.footer.about}</p>}
               </div>
 
-              {footerColumns(footer, tree).map((column) => (
+              {footerColumns(footer).map((column) => (
                 <div key={column.title}>
-                  <h2 className="text-xs tracking-[0.14em] uppercase text-white mb-4">{column.title}</h2>
-                  <ul className="space-y-2.5">
-                    {column.items.map((item) => <li key={item.label + item.href}><Link href={item.href} className="text-sm hover:text-white transition-colors">{item.label}</Link></li>)}
+                  <h2 className="font-medium text-white mb-3">{column.title}</h2>
+                  <ul className="space-y-1">
+                    {column.items.map((item) => <li key={item.label + item.href}><Link href={item.href} className="inline-block py-1 hover:text-white transition-colors">{item.label}</Link></li>)}
                   </ul>
                 </div>
               ))}
 
-              <div>
-                <h2 className="text-xs tracking-[0.14em] uppercase text-white mb-4">Connect</h2>
-                <ul className="space-y-2.5 text-sm">
+              <div className="col-span-2 sm:col-span-1">
+                <h2 className="font-medium text-white mb-3">Connect</h2>
+                <ul className="space-y-2.5">
                   {social.map(({ label, url, icon: Icon }) => <li key={label}><a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white"><Icon size={14} strokeWidth={1.5} className="flex-shrink-0" />{label}</a></li>)}
                   {contact.email && <li><a href={`mailto:${contact.email}`} className="flex items-start gap-2 hover:text-white [overflow-wrap:anywhere]"><Mail size={14} strokeWidth={1.5} className="flex-shrink-0 mt-1" />{contact.email}</a></li>}
                   {contact.phone && <li><a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-2 hover:text-white"><Phone size={14} strokeWidth={1.5} className="flex-shrink-0" />{contact.phone}</a></li>}
@@ -198,13 +200,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
             </div>
             {payments.length > 0 && (
-              <div className="max-w-7xl mx-auto px-4 sm:px-8 pb-8">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pb-10">
                 <h2 className="sr-only">We accept</h2>
                 <PaymentIcons methods={[...payments, ...cards]} />
               </div>
             )}
-            <div className="border-t border-white/10">
-              <div className="max-w-7xl mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
+            {largeLogo && <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-6 pb-10"><img src={largeLogo} alt="" loading="lazy" width={2000} height={354} className="w-full h-auto" /></div>}
+            <div className="border-t border-white/15">
+              <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-5 flex flex-col sm:flex-row justify-between items-center gap-2 text-sm">
                 <p>&copy; {new Date().getFullYear()} {brandName}. All rights reserved.</p>
                 {site.footer.note && <p>{site.footer.note}</p>}
               </div>

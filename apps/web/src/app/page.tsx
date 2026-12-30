@@ -1,37 +1,43 @@
 import { Gem, Package, RotateCcw, Ruler, Search, ShieldCheck, Shirt, Sparkles, Truck, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { ReactNode } from "react";
+import { ColourStudio } from "@/components/colour-studio";
 import { Garment, GarmentArt } from "@/components/garment-art";
 import { HeroCarousel, Slide } from "@/components/hero-carousel";
 import { LookPieces } from "@/components/look-card";
 import { NewsletterForm } from "@/components/newsletter-form";
+import { OutfitRail, RailPiece } from "@/components/outfit-rail";
 import { ProductGrid } from "@/components/product-grid";
 import { RichText } from "@/components/rich-text";
+import { Tape } from "@/components/tape";
 import { fetchContent, fetchProducts, orElse, orNull } from "@/lib/api";
 import { getCollections, shownCollections } from "@/lib/catalog";
 import { formatPrice, imageUrl, safeHref } from "@/lib/format";
-import type { Product } from "@/lib/product";
+import { isComingSoon, type Product } from "@/lib/product";
+import { STANDARD_BOTTOMS, STANDARD_LOOKS, STANDARD_SHADES, STANDARD_TOPS, swatch } from "@/lib/standard-looks";
 import { list } from "@/lib/product-info";
 import { CardItem, Section, SectionConfig, sectionConfig } from "@/lib/section-config";
 import { getAiSettings, getShipping, getSite } from "@/lib/site";
 import type { Collection, ProductPage, ProductSummary } from "@/lib/types";
 
-const wrap = "max-w-7xl mx-auto px-4 sm:px-8 py-14 sm:py-24";
+const wrap = "max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-16 sm:py-28";
 
-function Heading({ title, subtitle, eyebrow, href, linkText = "View all" }: { title: string; subtitle?: string; eyebrow?: string; href?: string; linkText?: string }) {
+const findProduct = (slug: string) => (slug ? orElse(orNull(fetchProducts<Product>(`/${encodeURIComponent(slug)}`)), null) : null);
+
+function Heading({ title, subtitle, eyebrow, href, linkText = "View all", align = "center" }: { title: string; subtitle?: string; eyebrow?: string; href?: string; linkText?: string; align?: "left" | "center" }) {
   return (
-    <div className={`mb-8 sm:mb-12 ${href ? "flex items-end justify-between gap-4" : "text-center"}`}>
+    <div className={`mb-8 sm:mb-14 ${href ? "flex items-end justify-between gap-4" : align === "center" ? "text-center" : ""}`}>
       <div>
         {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
-        <h2 className="font-heading text-4xl sm:text-5xl font-light text-balance">{title}</h2>
-        {subtitle && <p className={`text-sm sm:text-base text-varkaya-text-light mt-3 max-w-lg ${href ? "" : "mx-auto"}`}>{subtitle}</p>}
+        <h2 className="font-heading text-4xl sm:text-6xl leading-[1.04] font-normal text-balance">{title}</h2>
+        {subtitle && <p className={`text-sm sm:text-base text-varkaya-text-light mt-3 max-w-lg ${href || align === "left" ? "" : "mx-auto"}`}>{subtitle}</p>}
       </div>
       {href && <Link href={href} className="text-link whitespace-nowrap">{linkText}</Link>}
     </div>
   );
 }
 
-const TONES = ["bg-[#E6DDD0]", "bg-[#D8CDBF]", "bg-[#ECE6DC]", "bg-[#CFC4B6]", "bg-[#E0D6C9]"];
+const TONES = ["bg-[#E1E3E0]", "bg-[#D3D6D3]", "bg-[#E9EBE8]", "bg-[#C9CCCB]", "bg-[#DCDEDB]"];
 
 /** The photograph of a card, or a garment drawing on a plain colour until there is one. */
 function CardPicture({ card, art, tone, className }: { card: CardItem; art: Garment[]; tone: number; className: string }) {
@@ -59,14 +65,6 @@ const EDITS: { card: Partial<CardItem> & { title: string }; art: Garment[] }[] =
   { card: { title: "The Statement Edit", image: photo("1704775983313-756dd3ac2569"), text: "Draped blouses and architectural tops.", link: "/collections/statement-edit" }, art: ["blouse", "wide"] },
   { card: { title: "The Tailored Edit", image: photo("1618333452884-5c8d211ed2ad"), text: "Skirts, blazers and custom coats.", link: "/collections/tailored-edit" }, art: ["blazer", "skirt"] },
 ];
-const LOOKS: { card: Partial<CardItem> & { title: string }; art: Garment[] }[] = [
-  { card: { title: "The Executive", image: photo("1785927984094-ddba28733c57"), text: "Plain shirt, formal trousers and a tie" }, art: ["shirt", "trouser"] },
-  { card: { title: "The Minimalist", image: photo("1604914509708-597b24972d0e"), text: "Striped shirt and straight trousers" }, art: ["polo", "trouser"] },
-  { card: { title: "The Contemporary", image: photo("1762343041573-aa2827852bc9"), text: "Draped blouse and tailored skirt" }, art: ["blouse", "skirt"] },
-  { card: { title: "The Architect", image: photo("1767362829000-5ef96912035b"), text: "Architectural top and wide-leg trousers" }, art: ["architectural", "wide"] },
-  { card: { title: "The Signature", image: photo("1618244972963-dbee1a7edc95"), text: "Shirt, custom coat and scarf" }, art: ["blazer", "scarf"] },
-];
-
 /** Every section is chosen, ordered and worded in the admin panel under Homepage. */
 const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<ReactNode>> = {
   async hero_carousel({ config }) {
@@ -108,8 +106,8 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
       return (
         <section className="bg-varkaya-dark text-varkaya-cream">
           <div className="max-w-3xl mx-auto px-4 sm:px-8 py-16 sm:py-24 text-center">
-            <p className="text-[11px] tracking-[0.2em] uppercase opacity-70 mb-4">{eyebrow}</p>
-            <h2 className="font-heading text-4xl sm:text-6xl font-light mb-4 text-balance">{title}</h2>
+            <p className="text-sm opacity-70 mb-4">{eyebrow}</p>
+            <h2 className="font-heading text-4xl sm:text-6xl font-normal mb-4 text-balance">{title}</h2>
             <p className="opacity-80 mb-8 max-w-md mx-auto">Our first collection is on its way. Leave your email and be the first to see it.</p>
             <Link href="#newsletter" className="text-link !text-varkaya-cream !border-varkaya-cream/50">Tell me when it arrives</Link>
           </div>
@@ -132,7 +130,7 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
           {config.cards(EDITS.map((e) => e.card)).map((card, i) => (
             <Link key={i} href={safeHref(card.link, "/collections")} className="group block">
               <CardPicture card={card} art={EDITS[i % EDITS.length].art} tone={i + 1} className="aspect-[4/5]" />
-              <h3 className="font-heading text-2xl sm:text-3xl font-light mt-5">{card.title}</h3>
+              <h3 className="font-heading text-2xl sm:text-3xl font-normal mt-5">{card.title}</h3>
               {card.text && <p className="text-sm text-varkaya-text-light mt-1 mb-4">{card.text}</p>}
               <span className="text-link">Discover</span>
             </Link>
@@ -142,37 +140,75 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
     );
   },
 
+  async outfit_rail({ config }) {
+    const hang = async (key: string, standard: typeof STANDARD_TOPS): Promise<RailPiece[]> => {
+      const pieces = await Promise.all(config.cards(standard, key).slice(0, 6).map(async (card) => ({ colour: card.title, image: imageUrl(card.image, 800) ?? "", product: await findProduct(list(card.products)[0] ?? "") })));
+      return pieces.filter((p): p is RailPiece => !!p.product && !!p.image);
+    };
+    const [tops, bottoms] = await Promise.all([hang("tops", STANDARD_TOPS), hang("bottoms", STANDARD_BOTTOMS)]);
+    if (!tops.length || !bottoms.length) return null;
+    const wall = imageUrl(config.text("imageUrl"), 2000);
+    return <OutfitRail tops={tops} bottoms={bottoms} title={config.text("title", "Made when you order.")} subtitle={config.text("subtitle", "Take a shirt from the left and trousers from the right.")} wall={wall ?? "/images/rail/wall.webp"} phoneWall={wall ?? "/images/rail/wall-phone.webp"} />;
+  },
+
   async shop_the_look({ config }) {
-    const looks = await Promise.all(config.cards(LOOKS.map((l) => l.card)).slice(0, 8).map(async (card, i) => {
-      const pieces = await Promise.all(list(card.products).slice(0, 5).map((slug) => orElse(orNull(fetchProducts<Product>(`/${encodeURIComponent(slug)}`)), null)));
-      return { card, art: LOOKS[i % LOOKS.length].art, pieces: pieces.filter((p): p is Product => !!p) };
+    const looks = await Promise.all(config.cards(STANDARD_LOOKS).slice(0, 8).map(async (card) => {
+      const pieces = await Promise.all(list(card.products).slice(0, 5).map(findProduct));
+      return { card, pieces: pieces.filter((p): p is Product => !!p) };
     }));
-    const ready = looks.filter((l) => l.pieces.length > 1);
     return (
-      <section className="bg-[#F1EBE2]">
-        <div className={wrap}>
-          <Heading title={config.text("title", "Complete the look")} subtitle={config.text("subtitle", ready.length ? "Outfits we would wear ourselves. Add single pieces or the whole look." : "Five ways to put a Varkaya outfit together.")} />
-          {ready.length > 0 ? (
-            <div className="grid md:grid-cols-2 gap-x-10 gap-y-14">
-              {ready.map(({ card, art, pieces }, i) => (
-                <div key={i} className="grid sm:grid-cols-2 gap-6 items-center">
-                  <CardPicture card={card} art={art} tone={i} className="aspect-[3/4]" />
-                  <div><h3 className="font-heading text-3xl font-light">{card.title}</h3>{card.text && <p className="text-sm text-varkaya-text-light mt-1 mb-5">{card.text}</p>}<LookPieces pieces={pieces} /></div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <ul className="flex lg:grid lg:grid-cols-5 gap-4 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-2 snap-x">
-              {looks.map(({ card, art }, i) => (
-                <li key={i} className="w-56 lg:w-auto flex-shrink-0 snap-start">
-                  <CardPicture card={card} art={art} tone={i} className="aspect-[4/5]" />
-                  <h3 className="font-heading text-2xl font-light mt-4">{card.title}</h3>
-                  <p className="text-sm text-varkaya-text-light mt-1">{card.text}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+      <section id="outfits" className={`${wrap} scroll-mt-10`}>
+        <Heading align="left" title={config.text("title", "Two outfits to start with")} subtitle={config.text("subtitle")} />
+        <div className="grid lg:grid-cols-12 gap-x-8 gap-y-14 items-end">
+          {looks.map(({ card, pieces }, i) => {
+            // A large and a smaller picture take turns, so the rows do not all look the same.
+            const large = i % 4 === 0 || i % 4 === 3;
+            return (
+              <div key={i} className={large ? "lg:col-span-7" : "lg:col-span-5"}>
+                <CardPicture card={card} art={["shirt", "trouser"]} tone={i} className={large ? "aspect-[4/5] lg:aspect-[17/20]" : "aspect-[4/5] lg:aspect-[19/25]"} />
+                {card.title && <h3 className="sr-only">{card.title}</h3>}
+                {card.text && <p className="mt-4">{card.text}</p>}
+                {pieces.length > 0 && <div className="mt-2"><LookPieces pieces={pieces} /></div>}
+              </div>
+            );
+          })}
         </div>
+      </section>
+    );
+  },
+
+  async colour_studio({ config }) {
+    const product = await findProduct(config.text("product", "line-shirt"));
+    const shades = config.cards(STANDARD_SHADES).filter((c) => c.title && c.image).slice(0, 8);
+    if (!product || shades.length === 0) return null;
+    return (
+      <ColourStudio
+        title={config.text("title", product.name)} price={formatPrice(product.price)} wall={imageUrl(config.text("imageUrl"), 2000) ?? "/images/rail/wall.webp"}
+        shades={shades.map((s) => ({ name: s.title, image: imageUrl(s.image, 1000)!, swatch: swatch(s.text) }))}
+        href={`/products/${product.slug}`} linkText={config.text("ctaText", isComingSoon(product) ? "See the details" : "Choose your size")}
+      />
+    );
+  },
+
+  async made_to_order({ config }) {
+    const steps = config.items([
+      { title: "Choose", text: "A shirt, trousers, or the two together." },
+      { title: "Find your size", text: "Use the measurements, or ask us for help." },
+      { title: "We sew it", text: "Your piece is made after you order." },
+      { title: "It arrives", text: "Delivered across Pakistan." },
+    ]);
+    return (
+      <section className="py-16 sm:py-28 overflow-hidden">
+        <h2 className="font-heading text-4xl sm:text-6xl leading-[1.04] text-balance max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12"><span className="block max-w-[13em]">{config.text("title", "Nothing is sewn until you order it")}</span></h2>
+        <div className="my-9 sm:my-16"><Tape /></div>
+        <ol className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-10 gap-y-7">
+          {steps.map((step, i) => (
+            <li key={i} className="grid grid-cols-[2.25rem_1fr]">
+              <span aria-hidden="true" className="text-xl leading-snug text-varkaya-primary">{i + 1}</span>
+              <div><h3 className="text-xl leading-snug font-medium mb-1.5">{step.title}</h3>{step.text && <p className="text-varkaya-text-light max-w-[17em]">{step.text}</p>}</div>
+            </li>
+          ))}
+        </ol>
       </section>
     );
   },
@@ -188,11 +224,11 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
     ]);
     return (
       <section className={`${wrap} grid lg:grid-cols-2 gap-10 lg:gap-20 items-center`}>
-        <div className="aspect-[4/5] sm:aspect-[4/3] lg:aspect-[4/5] overflow-hidden bg-[#D8CDBF] flex items-center justify-center text-varkaya-dark/80">
+        <div className="aspect-[4/5] sm:aspect-[4/3] lg:aspect-[4/5] overflow-hidden bg-[#D3D6D3] flex items-center justify-center text-varkaya-dark/80">
           {image ? <img src={image} alt="" loading="lazy" className="w-full h-full object-cover" /> : <GarmentArt name="shirt" className="h-[78%]" />}
         </div>
         <div>
-          <h2 className="font-heading text-4xl sm:text-5xl font-light mb-5 text-balance">{config.text("heading", "Beyond the basics.")}</h2>
+          <h2 className="font-heading text-4xl sm:text-5xl font-normal mb-5 text-balance">{config.text("heading", "Beyond the basics.")}</h2>
           <p className="text-varkaya-text leading-relaxed mb-8 max-w-lg">{config.text("description", "We believe everyday clothing deserves thoughtful design. Through considered silhouettes, refined details and versatile pieces, Varkaya brings a contemporary perspective to the modern wardrobe.")}</p>
           <dl className="border-t border-varkaya-dark/15 mb-8">
             {details.map((d) => <div key={d.title} className="grid sm:grid-cols-[170px_1fr] gap-x-6 gap-y-1 py-3.5 border-b border-varkaya-dark/15 text-sm"><dt className="text-varkaya-dark font-medium">{d.title}</dt><dd className="text-varkaya-text-light">{d.text}</dd></div>)}
@@ -256,7 +292,7 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
         <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 sm:py-16 flex flex-col sm:flex-row items-center gap-8 text-center sm:text-left">
           <Shirt size={72} strokeWidth={0.75} className="text-varkaya-cream flex-shrink-0" />
           <div>
-            <h2 className="font-heading text-3xl sm:text-4xl font-light text-varkaya-cream mb-3">{config.text("heading", "See it on you before you buy")}</h2>
+            <h2 className="font-heading text-3xl sm:text-4xl font-normal text-varkaya-cream mb-3">{config.text("heading", "See it on you before you buy")}</h2>
             <p className="text-sm text-white/75 mb-6">{config.text("description", "Upload your photo on a product page and see how the outfit could look on you.")}</p>
             <Link href={safeHref(config.text("ctaLink"), "/products?tryon=true")} className="btn-primary">{config.text(["ctaText", "cta"], "Browse and try on")}</Link>
           </div>
@@ -279,7 +315,7 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
           {collections.map((c, i) => (
             <Link key={c.id} href={`/collections/${c.slug}`} className="group block">
               <CardPicture card={{ title: c.name, text: "", image: c.imageUrl ?? "", link: "", products: "" }} art={EDITS[i % EDITS.length].art} tone={i} className="aspect-[4/5]" />
-              <h3 className="font-heading text-xl sm:text-2xl font-light mt-4 group-hover:underline underline-offset-4 decoration-1">{c.name}</h3>
+              <h3 className="font-heading text-xl sm:text-2xl font-normal mt-4 group-hover:underline underline-offset-4 decoration-1">{c.name}</h3>
             </Link>
           ))}
         </div>
@@ -325,10 +361,10 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
     if (!heading) return null;
     return (
       <section className="bg-varkaya-primary text-center px-4 py-12 sm:py-16">
-        <h2 className="font-heading text-3xl sm:text-4xl font-light text-white mb-3">{heading}</h2>
+        <h2 className="font-heading text-3xl sm:text-4xl font-normal text-white mb-3">{heading}</h2>
         {config.text("description") && <p className="text-sm text-white/85 mb-4 max-w-md mx-auto">{config.text("description")}</p>}
         {code && <p className="text-sm text-white mb-6">Use code <strong className="font-mono bg-white/20 px-2 py-1 rounded">{code.toUpperCase()}</strong> at checkout</p>}
-        <Link href={safeHref(config.text("ctaLink"), "/products")} className="inline-block px-8 py-3.5 bg-white text-varkaya-primary text-xs tracking-[0.1em] uppercase font-semibold hover:bg-white/90">{config.text("ctaText", "Shop now")}</Link>
+        <Link href={safeHref(config.text("ctaLink"), "/products")} className="inline-block px-8 py-3.5 bg-white text-varkaya-primary font-medium hover:bg-white/90">{config.text("ctaText", "Shop now")}</Link>
       </section>
     );
   },
@@ -342,7 +378,7 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
       <section className={`${wrap} grid gap-8 items-center ${image ? "md:grid-cols-2" : ""}`}>
         {image && <img src={image} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover" />}
         <div className={image ? "" : "max-w-3xl mx-auto w-full"}>
-          {heading && <h2 className="font-heading text-3xl sm:text-4xl font-light mb-4">{heading}</h2>}
+          {heading && <h2 className="font-heading text-3xl sm:text-4xl font-normal mb-4">{heading}</h2>}
           {content && <RichText>{content}</RichText>}
           {config.text("ctaText") && <Link href={safeHref(config.text("ctaLink"), "/products")} className="btn-primary mt-6">{config.text("ctaText")}</Link>}
         </div>
@@ -352,10 +388,15 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
 
   async newsletter({ config }) {
     return (
-      <section id="newsletter" className="bg-[#E6DDD0] px-4 py-14 sm:py-20 text-center scroll-mt-20">
-        <h2 className="font-heading text-4xl sm:text-5xl font-light mb-3 text-balance">{config.text("heading", "A little more Varkaya.")}</h2>
-        <p className="text-sm sm:text-base text-varkaya-text mb-7 max-w-md mx-auto">{config.text(["description", "subtitle"], "Be the first to discover new releases, collections and stories from Varkaya.")}</p>
-        <NewsletterForm placeholder={config.text("placeholder", "Your email address")} buttonText={config.text("buttonText", "Subscribe")} />
+      <section id="newsletter" className="relative overflow-hidden bg-[#D3D0CB] scroll-mt-10">
+        <img src={imageUrl(config.text("imageUrl"), 2000) ?? "/images/rail/evening.webp"} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover object-[57%_0] sm:object-right-top" />
+        <div className="relative max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-16 lg:py-24 min-h-[640px] lg:min-h-[820px] flex flex-col justify-between gap-16">
+          <h2 className="font-heading text-[2.6rem] sm:text-7xl lg:text-[5.75rem] leading-none tracking-[-0.035em] text-balance max-w-[7.5em]">{config.text("heading", "Be first to wear it.")}</h2>
+          <div className="max-w-md">
+            <p className="text-lg mb-5">{config.text(["description", "subtitle"], "Leave your email and we will write when the first pieces are ready to order.")}</p>
+            <NewsletterForm placeholder={config.text("placeholder", "Your email address")} buttonText={config.text("buttonText", "Tell me")} />
+          </div>
+        </div>
       </section>
     );
   },
@@ -391,7 +432,7 @@ async function productSection(config: SectionConfig, title: string, filter: stri
 }
 
 /** The homepage of a shop that has not saved one yet. */
-const DEFAULT_SECTIONS: Section[] = ["hero_carousel", "category_tiles", "new_collection", "wardrobe_edits", "shop_the_look", "brand_story", "ai_features", "gallery", "newsletter"].map((type, order) => ({ id: type, type, order, config: {} }));
+const DEFAULT_SECTIONS: Section[] = ["outfit_rail", "shop_the_look", "colour_studio", "made_to_order", "gallery", "newsletter"].map((type, order) => ({ id: type, type, order, config: {} }));
 
 export default async function HomePage() {
   const [saved, { brandName, tagline, logoUrl }] = await Promise.all([orElse(fetchContent<Section[]>("/sections/homepage"), []), getSite()]);
@@ -403,7 +444,7 @@ export default async function HomePage() {
 
   return (
     <>
-      {!shown.some((b) => b.type === "hero_carousel") && <h1 className="sr-only">{brandName}{tagline && ` — ${tagline}`}</h1>}
+      {!shown.some((b) => b.type === "hero_carousel" || b.type === "outfit_rail") && <h1 className="sr-only">{brandName}{tagline && ` — ${tagline}`}</h1>}
       {shown.map((b) => <div key={b.id}>{b.block}</div>)}
       {shown.length === 0 && (
         <div className="text-center px-4 py-24">

@@ -26,11 +26,11 @@ export default async function CollectionPage({ params }: Props) {
   const { name, description, products } = collection;
   return (
     <>
-      <div className={`relative flex items-center justify-center overflow-hidden px-4 text-center ${collection.imageUrl ? "min-h-80 py-14 bg-varkaya-dark text-white" : "py-16 sm:py-24 bg-[#E6DDD0]"}`}>
+      <div className={`relative flex items-center justify-center overflow-hidden px-4 text-center ${collection.imageUrl ? "min-h-80 py-14 bg-varkaya-dark text-white" : "py-16 sm:py-24 bg-[#E1E3E0]"}`}>
         {collection.imageUrl && <img src={imageUrl(collection.imageUrl, 2000)} alt="" className="absolute inset-0 w-full h-full object-cover" />}
         {collection.imageUrl && <div className="absolute inset-0 bg-black/40" />}
         <div className="relative">
-          <h1 className="font-heading text-4xl sm:text-6xl font-light text-balance">{name}</h1>
+          <h1 className="font-heading text-4xl sm:text-6xl font-normal text-balance">{name}</h1>
           {description && <p className="text-sm sm:text-base opacity-85 mt-3 max-w-lg mx-auto">{description}</p>}
         </div>
       </div>

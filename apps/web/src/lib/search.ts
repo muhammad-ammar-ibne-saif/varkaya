@@ -1,4 +1,4 @@
-import { isSoldOut } from "./product";
+import { isComingSoon, isSoldOut } from "./product";
 import { fact, matchSlugs } from "./product-info";
 import type { Category, ProductSummary } from "./types";
 
@@ -33,7 +33,8 @@ function match(query: string, products: ProductSummary[], categories: Category[]
   const scored = products.flatMap((p) => {
     const variants = (p.variants ?? []).filter((v) => v.stock !== 0 && (!size || v.size?.toUpperCase() === size) && (!colors.length || colors.some((c) => words(v.color ?? "").includes(c))));
     // Colour, size, price and stock are never guessed: what does not meet them is not shown.
-    if (isSoldOut(p) || ((size || colors.length > 0) && variants.length === 0) || (max && Number(p.price) > max) || (min && Number(p.price) < min)) return [];
+    // A piece that is announced but not for sale yet can be found.
+    if ((isSoldOut(p) && !isComingSoon(p)) || ((size || colors.length > 0) && variants.length === 0) || (max && Number(p.price) > max) || (min && Number(p.price) < min)) return [];
     const category = categories.find((c) => c.slug === p.category?.slug);
     const parent = categories.find((c) => c.id === category?.parentId);
     const type = new Set(words(`${p.name} ${category?.name ?? ""} ${parent?.name ?? ""}`));

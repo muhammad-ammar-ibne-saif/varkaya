@@ -43,7 +43,7 @@ export function Drawer({ open, onClose, side = "right", title, children }: {
         role="dialog"
         aria-modal="true"
         inert={!open}
-        className={`fixed top-0 ${side === "left" ? "left-0" : "right-0"} h-full w-[400px] max-w-[88vw] bg-white z-[90] shadow-2xl transition-transform duration-300 ease-out flex flex-col ${open ? "translate-x-0" : hidden}`}
+        className={`fixed top-0 ${side === "left" ? "left-0" : "right-0"} h-full w-[400px] max-w-[88vw] bg-white z-[90] transition-transform duration-300 ease-out flex flex-col ${open ? "translate-x-0 shadow-2xl" : hidden}`}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 className="font-heading text-xl text-varkaya-dark">{title}</h2>

@@ -19,9 +19,8 @@ async function main() {
   const settings = [
     { key: "brand_name", value: "VARKAYA" },
     { key: "logo_url", value: "/logo.png" },
-    { key: "fonts", value: { heading: "Cormorant Garamond", body: "Inter" } },
     // The API replaces the content of the first shop once. A new shop starts with the new content.
-    { key: "content_version", value: 2 },
+    { key: "content_version", value: 3 },
     ...Object.entries(content.settings).map(([key, value]) => ({ key, value })),
   ];
 

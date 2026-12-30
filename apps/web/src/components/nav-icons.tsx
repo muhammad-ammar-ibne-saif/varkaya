@@ -11,14 +11,14 @@ import { SearchBar } from "./search-bar";
 export function NavIcons({ searchTags }: { searchTags: string[] }) {
   const { itemCount, setMiniCartOpen, setMiniWishlistOpen } = useCart();
   const { customer } = useAuth();
-  const icon = "p-2 text-varkaya-dark hover:opacity-70";
+  const icon = "p-2.5 text-varkaya-dark hover:opacity-70";
 
   return (
     <>
-      <div className="flex items-center gap-1 sm:gap-2 -mr-2">
+      <div className="flex items-center justify-self-end -mr-2.5">
         <SearchBar tags={searchTags} />
         <Link href={customer ? "/account" : "/login"} aria-label={customer ? "My account" : "Sign in"} className={`${icon} hidden sm:block`}><User size={19} strokeWidth={1.5} /></Link>
-        <button onClick={() => setMiniWishlistOpen(true)} aria-label="Wishlist" className={icon}><Heart size={19} strokeWidth={1.5} /></button>
+        <button onClick={() => setMiniWishlistOpen(true)} aria-label="Wishlist" className={`${icon} hidden sm:block`}><Heart size={19} strokeWidth={1.5} /></button>
         <button onClick={() => setMiniCartOpen(true)} aria-label={`Bag, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} className={`${icon} relative`}>
           <ShoppingBag size={19} strokeWidth={1.5} />
           {itemCount > 0 && (

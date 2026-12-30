@@ -28,7 +28,7 @@ export function MobileMenu({ items, logo }: { items: { label: string; href: stri
         <nav className="flex-1 overflow-y-auto py-3" aria-label="Main">
           {items.map((item) => (
             <div key={item.label + item.href}>
-              <Link href={item.href} onClick={close} className="block px-6 py-3 text-sm tracking-wider uppercase text-varkaya-text hover:bg-gray-50 hover:text-varkaya-primary">{item.label}</Link>
+              <Link href={item.href} onClick={close} className="block px-6 py-3 text-lg text-varkaya-dark hover:bg-gray-50 hover:text-varkaya-primary">{item.label}</Link>
               {item.groups.map((group) => (
                 <details key={group.title} className="pl-6 pr-4">
                   <summary className="py-2.5 pl-3 text-sm text-varkaya-text-light cursor-pointer">{group.title || "More"}</summary>

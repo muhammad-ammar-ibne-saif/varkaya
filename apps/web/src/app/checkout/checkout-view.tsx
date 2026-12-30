@@ -185,7 +185,7 @@ export function CheckoutView() {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 sm:py-24 text-center">
         <div className="w-16 h-16 mx-auto mb-6 bg-varkaya-green/10 text-varkaya-green flex items-center justify-center"><Icon size={30} /></div>
-        <h1 className="font-heading text-4xl font-light mb-3">{placed.confirmed ? "Thank you, your order is confirmed" : "Order received, payment needed"}</h1>
+        <h1 className="font-heading text-4xl font-normal mb-3">{placed.confirmed ? "Thank you, your order is confirmed" : "Order received, payment needed"}</h1>
         <p className="text-sm mb-2">Order number <strong className="font-mono">{placed.orderNumber}</strong></p>
         <p className="text-sm text-varkaya-text-light mb-6">We are sending the details to {placed.email}.</p>
         {placed.instructions && <div className="bg-varkaya-gold/15 border border-varkaya-gold/40 p-5 mb-6 text-left text-sm"><strong className="block mb-1">How to pay</strong>{placed.instructions}</div>}
@@ -201,7 +201,7 @@ export function CheckoutView() {
   if (items.length === 0) {
     return (
       <div className="px-4 py-24 text-center">
-        <h1 className="font-heading text-3xl font-light mb-6">Your bag is empty</h1>
+        <h1 className="font-heading text-3xl font-normal mb-6">Your bag is empty</h1>
         <Link href="/products" className="btn-primary">Shop all</Link>
       </div>
     );
@@ -220,7 +220,7 @@ export function CheckoutView() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 sm:py-12">
-      <h1 className="font-heading text-3xl sm:text-4xl font-light mb-2">Checkout</h1>
+      <h1 className="font-heading text-3xl sm:text-4xl font-normal mb-2">Checkout</h1>
       {!customer && <p className="text-sm text-varkaya-text-light">Have an account? <Link href="/login?next=/checkout" className="text-varkaya-primary underline">Sign in</Link>, or continue as a guest.</p>}
 
       <form ref={formRef} onSubmit={placeOrder} noValidate className="grid lg:grid-cols-3 gap-8 lg:gap-12 items-start mt-8">

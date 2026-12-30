@@ -58,7 +58,7 @@ export function RequestForm() {
   if (status === "sent") {
     return (
       <div role="status" className="py-10 text-center">
-        <h3 className="font-heading text-3xl font-light mb-3">We have your request</h3>
+        <h3 className="font-heading text-3xl font-normal mb-3">We have your request</h3>
         <p className="text-varkaya-text max-w-md mx-auto">We will look at it and send you a quotation with the price and the time it takes. There is nothing to pay until you approve it.</p>
         <button onClick={() => { setForm({ ...EMPTY, name: form.name, email: form.email, phone: form.phone }); setStatus("idle"); }} className="text-link mt-8">Send another request</button>
       </div>

@@ -1,0 +1,116 @@
+/*
+ * The clothes are drawn in one set of units, so they always fit together: a shirt is 320 wide and 454 high,
+ * trousers are 240 by 636, and an outfit is 990 high. --u is the length of one unit on this screen.
+ */
+.stage {
+  --rail: calc(var(--header-h) + 12px);
+  --u: min(1.28vw, 0.86px, calc((100svh - 372px) / 990));
+  --gap: 5.9cqw;
+  --edge: 10px;
+  --top-turn: 0.2;
+  --bottom-turn: 0.25;
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  background: #dadcd9;
+}
+.clothes {
+  position: relative;
+  height: calc(var(--rail) + 1010 * var(--u));
+}
+.bar {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--rail);
+  height: 2px;
+  background: rgb(var(--vk-dark));
+}
+.shadow {
+  position: absolute;
+  left: calc(50% - 52 * var(--u));
+  top: calc(var(--rail) + 14 * var(--u));
+  height: calc(986 * var(--u));
+  width: auto;
+  max-width: none;
+  opacity: 0.3;
+  transform: skewX(-13deg);
+  transform-origin: 50% 100%;
+}
+.piece {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--rail) + 2px);
+  z-index: 2;
+  transform-origin: 50% 0;
+  transition: transform 1.1s cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+.piece img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(6px 9px 7px rgb(23 24 26 / 0.24));
+}
+.top {
+  width: calc(320 * var(--u));
+  height: calc(454 * var(--u));
+  margin-left: calc(-160 * var(--u));
+  transform: translateX(calc(-50cqw + var(--edge) + var(--i) * var(--gap))) scale(var(--top-turn), 0.92);
+}
+.bottom {
+  width: calc(240 * var(--u));
+  height: calc(636 * var(--u));
+  margin-left: calc(-120 * var(--u));
+  transform: translateX(calc(50cqw - var(--edge) - (var(--n) - 1 - var(--i)) * var(--gap))) scale(var(--bottom-turn), 0.92);
+}
+/* The chosen piece turns to the front. The waistband goes behind the hem of the shirt. */
+.top[aria-pressed="true"] {
+  z-index: 5;
+  transform: none;
+}
+.bottom[aria-pressed="true"] {
+  z-index: 4;
+  transform: translateY(calc(358 * var(--u)));
+}
+.words {
+  position: relative;
+  z-index: 6;
+  padding: 0 1rem 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .words {
+    padding: 0 2rem 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    --height: clamp(640px, calc(100svh - 40px), 940px);
+    --u: calc((var(--height) - var(--rail) - 14px) / 1000);
+    --gap: min(5cqw, 76px);
+    --edge: max(72px, calc((100cqw - 1440px) / 2 + 72px));
+    --top-turn: 0.25;
+    --bottom-turn: 0.32;
+    height: var(--height);
+  }
+  .clothes {
+    height: 100%;
+  }
+  .bar {
+    height: 3px;
+  }
+  .words {
+    position: absolute;
+    inset: auto 0 0;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding: 0 3rem 3rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .words > * {
+    pointer-events: auto;
+  }
+}

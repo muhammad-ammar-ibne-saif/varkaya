@@ -1,29 +1,33 @@
 {
   "settings": {
-    "tagline": "Contemporary dressing, designed for every season",
+    "tagline": "Formal shirts and trousers for women, made when you order",
     "colors": {
-      "primary": "#1F1B18",
-      "background": "#FAF7F2",
-      "dark": "#1F1B18",
-      "gold": "#8C7A68",
-      "green": "#5F6656",
-      "text": "#3B342F",
-      "textLight": "#6E645C"
+      "primary": "#5A0F14",
+      "background": "#F1F2F0",
+      "dark": "#17181A",
+      "gold": "#7C8284",
+      "green": "#4F5B52",
+      "text": "#3A3D40",
+      "textLight": "#55595C"
     },
     "footer": {
-      "about": "A contemporary women's fashion label. Everyday essentials, distinctive silhouettes and modern tailoring for every season.",
+      "about": "Formal shirts and trousers for women, made when you order.",
       "note": "Designed in Pakistan"
     },
     "seo": {
-      "title": "Varkaya | Contemporary Women's Fashion in Pakistan",
-      "description": "Shirts, polos, trousers, statement tops and modern tailoring for every season. Designed by Varkaya and delivered across Pakistan."
+      "title": "Varkaya | Formal Shirts and Trousers for Women",
+      "description": "Formal shirts and trousers for women, made when you order and delivered across Pakistan."
+    },
+    "fonts": {
+      "heading": "Hanken Grotesk",
+      "body": "Hanken Grotesk"
     }
   },
   "announcement": {
     "text": "Complimentary delivery on orders above Rs. 5,000",
     "link": "/shipping",
-    "backgroundColor": "#1F1B18",
-    "textColor": "#FAF7F2"
+    "backgroundColor": "#17181A",
+    "textColor": "#F1F2F0"
   },
   "slide": {
     "title": "Dress beyond the expected.",
@@ -33,13 +37,10 @@
     "ctaLink": "/products"
   },
   "homepage": [
-    "hero_carousel",
-    "category_tiles",
-    "new_collection",
-    "wardrobe_edits",
+    "outfit_rail",
     "shop_the_look",
-    "brand_story",
-    "ai_features",
+    "colour_studio",
+    "made_to_order",
     "gallery",
     "newsletter"
   ],
@@ -160,12 +161,9 @@
     }
   ],
   "searches": [
-    "trousers",
-    "shirts",
-    "polos",
-    "wide-leg pants",
-    "draped blouse",
-    "skirts"
+    "formal shirts",
+    "straight trousers",
+    "wide-leg trousers"
   ],
   "faqs": [
     {
@@ -261,8 +259,9 @@
         "everyday-edit"
       ],
       "images": [
-        "https://images.unsplash.com/photo-1760551937420-f34b764b1256?auto=format&fit=crop&w=1200&q=75",
-        "https://images.unsplash.com/photo-1598992616544-87216d4f4a8b?auto=format&fit=crop&w=1200&q=75"
+        "/images/products/drawn/line-shirt-1.webp",
+        "/images/products/drawn/line-shirt-2.webp",
+        "/images/products/drawn/line-shirt-3.webp"
       ]
     },
     {
@@ -277,8 +276,8 @@
       ],
       "description": "A clean, tailored silhouette designed for everyday versatility. Its structured waist and straight-leg cut make it easy to style with a formal shirt, a polo or a statement top.",
       "images": [
-        "https://images.unsplash.com/photo-1624468470821-04cfd6c26097?auto=format&fit=crop&w=1200&q=75",
-        "https://images.unsplash.com/photo-1604914509708-597b24972d0e?auto=format&fit=crop&w=1200&q=75"
+        "/images/products/drawn/straight-trouser-1.webp",
+        "/images/products/drawn/straight-trouser-2.webp"
       ]
     },
     {
@@ -292,8 +291,8 @@
         "statement-edit"
       ],
       "images": [
-        "https://images.unsplash.com/photo-1767362828069-3a8c5324be53?auto=format&fit=crop&w=1200&q=75",
-        "https://images.unsplash.com/photo-1767362829004-a2d7da9eaabf?auto=format&fit=crop&w=1200&q=75"
+        "/images/products/drawn/wide-leg-trouser-1.webp",
+        "/images/products/drawn/wide-leg-trouser-2.webp"
       ]
     },
     {

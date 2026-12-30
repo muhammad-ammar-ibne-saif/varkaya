@@ -39,13 +39,14 @@ export function sectionConfig(raw: unknown) {
         .filter((i) => i.title);
       return items.length ? items : fallback;
     },
-    cards(fallback: (Partial<CardItem> & { title: string })[]): CardItem[] {
+    /** A section with more than one list of cards gives the others a key of their own. */
+    cards(fallback: (Partial<CardItem> & { title: string })[], key = "cards"): CardItem[] {
       const read = (source: unknown[]) => source.map((raw) => {
         const c = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
         const text = (key: string) => (typeof c[key] === "string" ? (c[key] as string).trim() : "");
         return { title: text("title"), text: text("text"), image: text("image"), link: text("link"), products: text("products") };
       }).filter((c) => c.title || c.image);
-      const saved = Array.isArray(data.cards) ? read(data.cards) : [];
+      const saved = Array.isArray(data[key]) ? read(data[key]) : [];
       return saved.length ? saved : read(fallback);
     },
   };

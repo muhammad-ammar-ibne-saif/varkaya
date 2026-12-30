@@ -18,7 +18,7 @@ export function WhatsAppButton({ url }: { url: string }) {
   }
 
   return (
-    <button onClick={open} aria-label="Ask us on WhatsApp" title="Ask us on WhatsApp" className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 w-12 h-12 rounded-full bg-varkaya-dark text-varkaya-cream border border-white/40 shadow-lg flex items-center justify-center hover:opacity-85">
+    <button onClick={open} aria-label="Ask us on WhatsApp" title="Ask us on WhatsApp" className={`fixed ${pathname.startsWith("/products/") ? "bottom-24 lg:bottom-6" : "bottom-4 sm:bottom-6"} right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-varkaya-dark text-varkaya-cream border border-white/40 shadow-lg flex items-center justify-center hover:opacity-85`}>
       <MessageCircle size={21} strokeWidth={1.5} />
     </button>
   );

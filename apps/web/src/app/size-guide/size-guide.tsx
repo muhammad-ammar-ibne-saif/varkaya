@@ -54,12 +54,12 @@ export function SizeGuide({ charts }: { charts: Chart[] }) {
       )}
       {chart && !/^men/i.test(chart.name) && (
         <section className="mt-14">
-          <h2 className="font-heading text-3xl font-light mb-4">Find your size</h2>
+          <h2 className="font-heading text-3xl font-normal mb-4">Find your size</h2>
           <SizeFinder chart={chart.rows} />
         </section>
       )}
       <section className="mt-14">
-        <h2 className="font-heading text-3xl font-light mb-3">Body and garment measurements</h2>
+        <h2 className="font-heading text-3xl font-normal mb-3">Body and garment measurements</h2>
         <p className="text-varkaya-text leading-relaxed mb-5">The chart above shows your <strong className="font-medium">body</strong>. A finished piece is larger, because you need room to move, and how much depends on the fit. Product pages list the <strong className="font-medium">garment</strong> measurements where we have them. Compare those with a piece you already own.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -68,8 +68,8 @@ export function SizeGuide({ charts }: { charts: Chart[] }) {
           </table>
         </div>
       </section>
-      <div className="mt-14 p-6 sm:p-8 bg-[#E6DDD0]">
-        <h2 className="font-heading text-3xl font-light mb-2">Need your own size?</h2>
+      <div className="mt-14 p-6 sm:p-8 bg-[#E1E3E0]">
+        <h2 className="font-heading text-3xl font-normal mb-2">Need your own size?</h2>
         <p className="text-varkaya-text mb-6">Coats and selected pieces can be made to your measurements.</p>
         <Link href="/custom-tailoring" className="btn-primary">Custom tailoring</Link>
       </div>
