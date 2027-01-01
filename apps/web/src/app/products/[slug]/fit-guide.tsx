@@ -42,10 +42,10 @@ export function FitGuide({ table, finished, kind, size, onSize }: { table: strin
   return (
     <section id="fit" className="scroll-mt-24 w-full max-w-[1240px] mx-auto px-4 sm:px-8 lg:px-12 py-16 lg:py-32 grid lg:grid-cols-2 gap-10 lg:gap-24 items-center">
       <div className={kind ? "" : "lg:col-span-2 w-full max-w-2xl mx-auto"}>
-        <h2 className="font-heading text-4xl sm:text-6xl leading-[1.04]">Size {row[0]}, in inches</h2>
+        <h2 className="display">Size {row[0]}, in inches</h2>
         <p className="mt-4 mb-6 max-w-[38ch] text-varkaya-text-light">{finished ? "The finished piece, laid flat. Compare it with one you like to wear." : "Our size chart. Measure around your body, with the tape level but not tight."}</p>
         <div role="group" aria-label="Show the measurements of size" className="flex flex-wrap gap-2 mb-6">
-          {rows.map((r) => <button key={r[0]} onClick={() => onSize(r[0])} aria-pressed={r === row} className={`min-w-12 h-11 px-3 border ${r === row ? "bg-varkaya-dark text-white border-varkaya-dark" : "border-varkaya-dark/40 hover:border-varkaya-dark"}`}>{r[0]}</button>)}
+          {rows.map((r) => <button key={r[0]} onClick={() => onSize(r[0])} aria-pressed={r === row} className={`min-w-12 h-11 px-3 border ${r === row ? "bg-varkaya-dark text-white border-varkaya-dark" : "border-varkaya-dark/50 hover:border-varkaya-dark"}`}>{r[0]}</button>)}
         </div>
         <dl aria-live="polite" className="text-lg">
           {columns.map(({ name, i }) => <div key={name} className="flex justify-between border-t border-varkaya-dark py-3.5"><dt>{name}</dt><dd className="font-medium tabular-nums">{row[i]}</dd></div>)}

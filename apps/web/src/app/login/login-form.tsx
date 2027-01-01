@@ -32,15 +32,15 @@ export function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <AuthCard title="Welcome back" subtitle="Sign in to see your orders and wishlist">
-      <form onSubmit={submit} className="space-y-4">
+    <AuthCard title="Sign in" subtitle="See your orders and the pieces you saved.">
+      <form onSubmit={submit} className="space-y-[18px]">
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <div className="text-right"><Link href="/forgot-password" className="text-sm text-varkaya-primary hover:underline">Forgot your password?</Link></div>
+        <div><Link href="/forgot-password" className="inline-block py-2 underline underline-offset-4">Forgot your password?</Link></div>
         <FormError message={error} />
         <button type="submit" disabled={loading} className="btn-primary w-full">{loading ? "Signing in…" : "Sign in"}</button>
       </form>
-      <p className="text-sm text-center mt-6 text-varkaya-text-light">New here? <Link href={`/register?next=${encodeURIComponent(next)}`} className="text-varkaya-primary underline">Create an account</Link></p>
+      <p className="mt-6 text-lg">New here? <Link href={`/register?next=${encodeURIComponent(next)}`} className="underline underline-offset-4">Create an account</Link></p>
     </AuthCard>
   );
 }

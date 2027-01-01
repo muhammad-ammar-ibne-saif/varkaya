@@ -18,7 +18,7 @@ export function MegaMenu({ label, href, groups }: { label: string; href: string;
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const link = <Link href={href} onClick={() => setOpen(false)} className="py-2.5 text-varkaya-dark hover:opacity-60 transition-opacity whitespace-nowrap">{label}</Link>;
+  const link = <Link href={href} onClick={() => setOpen(false)} className="py-2.5 hover:opacity-60 transition-opacity whitespace-nowrap">{label}</Link>;
   if (groups.length === 0) return link;
 
   return (
@@ -31,10 +31,10 @@ export function MegaMenu({ label, href, groups }: { label: string; href: string;
       onBlur={(e) => { if (!container.current?.contains(e.relatedTarget)) setOpen(false); }}
     >
       {link}
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${label} menu`} className="p-1 text-varkaya-text"><ChevronDown size={13} /></button>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${label} menu`} className="p-1"><ChevronDown size={13} /></button>
       {open && (
         <div className="absolute left-0 top-full pt-4 z-[60]">
-          <div className="bg-varkaya-cream shadow-xl border border-black/10 p-8 flex gap-12">
+          <div className="bg-varkaya-cream text-varkaya-dark shadow-xl border border-black/10 p-8 flex gap-12">
             {groups.map((group) => (
               <div key={group.title} className="min-w-[130px]">
                 {group.title && <div className="text-varkaya-dark font-medium mb-3">{group.href ? <Link href={group.href} onClick={() => setOpen(false)} className="hover:underline underline-offset-4">{group.title}</Link> : group.title}</div>}

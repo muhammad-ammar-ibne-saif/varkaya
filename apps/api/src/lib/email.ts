@@ -214,3 +214,16 @@ export function contactEmail(to: string, data: { name: string; email: string; me
       <p style="font-size:13px;color:#333;white-space:pre-wrap;">${escHtml(data.message)}</p>`),
   };
 }
+
+/** The plan itself is a page of the shop, so it looks the same everywhere and can be improved later. */
+export function outfitPlanEmail(to: string): Mail {
+  return {
+    to,
+    subject: "Your outfit plan: three pieces, five days",
+    html: baseTemplate("Your outfit plan", `
+      <h2 style="font-size:24px;color:#17181A;margin:0 0 12px;">Three pieces, five days</h2>
+      <p style="font-size:16px;line-height:1.55;color:#3A3D40;margin:0 0 20px;">Here is the plan you asked for. One shirt and two trousers, with a scarf or a tie to change them each morning.</p>
+      <p style="margin:0 0 24px;"><a href="${SITE_URL}/outfit-plan" style="display:inline-block;background:#5A0F14;color:#ffffff;text-decoration:none;padding:16px 28px;font-size:16px;">Open the plan</a></p>
+      <p style="font-size:13px;line-height:1.5;color:#55595C;margin:0;">You receive this email once, because your address was entered on our website. If that was not you, you can ignore it.</p>`),
+  };
+}

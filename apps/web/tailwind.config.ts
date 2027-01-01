@@ -17,6 +17,8 @@ export default {
           text: color("text"),
           "text-light": color("textLight"),
         },
+        // Plain blocks of colour behind the clothes
+        block: { sky: "#9DB4C4", clay: "#C8A98A", stone: "#C9BFB0", bark: "#3A231C", night: "#1B1213", steel: "#55748B" },
       },
       opacity: { 3: "0.03", 6: "0.06" },
       fontFamily: {

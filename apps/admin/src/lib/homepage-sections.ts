@@ -9,10 +9,24 @@ const items = (hint?: string): FieldDef => ({ key: "items", label: "Items", type
 const cards = (parts: FieldDef["parts"], hint = "Without cards the shop shows its standard ones."): FieldDef => ({ key: "cards", label: "Cards", type: "cards", parts, hint });
 const count: FieldDef = { key: "count", label: "Number of products", type: "number", min: 1, max: 24, placeholder: "4" };
 
+const STANDARD = "Without cards the shop shows its standard ones.";
+const CUTOUT = "Use pictures with a transparent background.";
 const RAIL = "Each card is one hanger, six at most: the title is the colour, the picture a cut-out with a transparent background, and the product its web address.";
 
 /** The settings of every homepage section. The names must match what the shop reads in its homepage. */
 export const HOMEPAGE_SECTIONS: Record<string, { label: string; about: string; fields: FieldDef[] }> = {
+  hero_outfits: { label: "Opening screen", about: "A figure between two lines of very large type. Visitors page through outfits.", fields: [
+    title, subtitle, { key: "ctaText", label: "Button text", max: 40 }, { ...cards(["image", "products"], `${CUTOUT} ${STANDARD}`), label: "Outfits" },
+  ] },
+  collection_fan: { label: "Collection fan", about: "Tilted cards that visitors turn through. Needs three cards or more.", fields: [title, cards(["image", "link"], STANDARD)] },
+  outfit_builder: { label: "The whole outfit", about: "A figure with its pieces beside it and one price. A scarf and a tie can be added once those products are published.", fields: [title, { ...cards(["image", "products"], `${CUTOUT} ${STANDARD}`), label: "Outfits" }] },
+  fitting_room: { label: "Fitting room", about: "A before and after picture that opens the fitting room.", fields: [title, description, { key: "ctaText", label: "Button text", max: 40 }] },
+  the_cut: { label: "One piece, very large", about: "A single piece in front of large type. Hidden while its product is not published.", fields: [
+    title, subtitle, { key: "product", label: "Product", max: 100, placeholder: "oversized-shirt", hint: "The last part of the product's web address." }, cards(["image"], `${CUTOUT} Without cards the shop shows its standard picture.`),
+  ] },
+  clothes_rail: { label: "Clothes rail", about: "Clothes hang side-on and turn to face the visitor. Needs three pieces or more.", fields: [title, cards(["image", "products"], `${CUTOUT} Nine at most. ${STANDARD}`)] },
+  golden_hour: { label: "Day to evening", about: "The sky changes from day to dusk while visitors scroll.", fields: [title, description, { key: "imageUrl", label: "Figure, as a cut-out", type: "image", folder: "content" }, ...button] },
+  outfit_plan: { label: "Free outfit plan", about: "Sends the five-day plan by email. Addresses appear under Newsletter only if the person asked for news.", fields: [title, description] },
   outfit_rail: { label: "Outfit rail", about: "Shirts and trousers on a clothing rail. Visitors put an outfit together.", fields: [
     title, subtitle,
     { ...cards(["image", "products"], `${RAIL} Without cards the shop shows its drawings.`), key: "tops", label: "Shirts, on the left" },

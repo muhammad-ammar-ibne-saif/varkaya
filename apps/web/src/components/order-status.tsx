@@ -1,16 +1,16 @@
 const STATUSES: Record<string, { label: string; color: string }> = {
-  pending: { label: "Waiting for payment", color: "bg-yellow-100 text-yellow-900" },
-  needs_verification: { label: "Waiting for confirmation", color: "bg-yellow-100 text-yellow-900" },
-  confirmed: { label: "Confirmed", color: "bg-blue-100 text-blue-900" },
-  processing: { label: "Processing", color: "bg-indigo-100 text-indigo-900" },
-  shipped: { label: "Dispatched", color: "bg-purple-100 text-purple-900" },
-  delivered: { label: "Delivered", color: "bg-green-100 text-green-900" },
-  cancelled: { label: "Cancelled", color: "bg-red-100 text-red-900" },
+  pending: { label: "Waiting for payment", color: "text-[#7A4B00]" },
+  needs_verification: { label: "Waiting for confirmation", color: "text-[#7A4B00]" },
+  confirmed: { label: "Confirmed", color: "text-varkaya-primary" },
+  processing: { label: "Being sewn", color: "text-varkaya-primary" },
+  shipped: { label: "On its way", color: "text-varkaya-primary" },
+  delivered: { label: "Delivered", color: "text-[#3F5A48]" },
+  cancelled: { label: "Cancelled", color: "text-red-800" },
 };
 
 export function OrderStatus({ status }: { status: string }) {
-  const s = STATUSES[status] ?? { label: status, color: "bg-gray-100 text-gray-800" };
-  return <span className={`inline-block px-2.5 py-1 text-xs rounded-full whitespace-nowrap ${s.color}`}>{s.label}</span>;
+  const s = STATUSES[status] ?? { label: status, color: "" };
+  return <span className={`block text-[28px] lg:text-[40px] leading-none font-medium tracking-[-0.04em] ${s.color}`}>{s.label}</span>;
 }
 
 const METHODS: Record<string, string> = { cod: "Cash on delivery", jazzcash: "JazzCash", easypaisa: "EasyPaisa" };

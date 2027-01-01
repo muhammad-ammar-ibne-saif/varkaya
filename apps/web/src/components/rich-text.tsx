@@ -21,9 +21,9 @@ function fromHtml(source: string): string {
 function inline(text: string): ReactNode {
   return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\))/).map((part, i) => {
     const link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
-    if (link) return <Link key={i} href={safeHref(link[2])} className="text-varkaya-primary hover:underline">{link[1]}</Link>;
+    if (link) return <Link key={i} href={safeHref(link[2])} className="underline underline-offset-4">{link[1]}</Link>;
     const bold = part.match(/^\*\*([^*]+)\*\*$/);
-    if (bold) return <strong key={i} className="font-semibold text-varkaya-dark">{bold[1]}</strong>;
+    if (bold) return <strong key={i} className="font-medium">{bold[1]}</strong>;
     return <Fragment key={i}>{part}</Fragment>;
   });
 }
@@ -49,7 +49,7 @@ export function RichText({ children }: { children: string }) {
     if (!lines[i].trim()) {
       i++;
     } else if (/^#{1,6}\s/.test(lines[i])) {
-      blocks.push(<h2 key={start} className="font-heading text-xl sm:text-2xl text-varkaya-dark pt-5 first:pt-0">{inline(lines[i++].replace(/^#+\s+/, ""))}</h2>);
+      blocks.push(<h2 key={start} className="text-[26px] lg:text-[32px] leading-tight font-medium tracking-[-0.03em] text-varkaya-dark pt-7 first:pt-0">{inline(lines[i++].replace(/^#+\s+/, ""))}</h2>);
     } else if (BULLET.test(lines[i])) {
       blocks.push(<ul key={start} className="list-disc pl-5 space-y-2">{take((l) => BULLET.test(l)).map((l, j) => <li key={j}>{inline(l.replace(BULLET, ""))}</li>)}</ul>);
     } else if (NUMBER.test(lines[i])) {
@@ -59,5 +59,5 @@ export function RichText({ children }: { children: string }) {
       blocks.push(<p key={start} className="whitespace-pre-line">{inline(text.join("\n"))}</p>);
     }
   }
-  return <div className="space-y-4 text-sm sm:text-base text-varkaya-text leading-relaxed">{blocks}</div>;
+  return <div className="space-y-4 text-lg lg:text-xl leading-relaxed">{blocks}</div>;
 }

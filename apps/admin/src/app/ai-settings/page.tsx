@@ -3,16 +3,16 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useAction } from "@/components/toast";
-import { Button, Card, Input, Load, Page, Select, Toggle } from "@/components/ui";
+import { Button, Card, Input, Load, Page, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { Loaded, useLoad } from "@/lib/use-load";
 
-interface AiSettings { tryon_enabled?: boolean; tryon_quality?: string; style_match_enabled?: boolean; search_trending_tags?: string[] }
+interface AiSettings { tryon_enabled?: boolean; style_match_enabled?: boolean; search_trending_tags?: string[] }
 const MAX_TAGS = 12;
 
 export default function AiSettingsPage() {
   const state = useLoad<AiSettings>("/api/admin/content/ai-settings");
-  return <Page title="AI features" subtitle="Virtual try-on, style match and search suggestions."><Load state={state}>{(settings) => <Editor settings={settings} state={state} />}</Load></Page>;
+  return <Page title="AI features" subtitle="Fitting room, style match and search suggestions."><Load state={state}>{(settings) => <Editor settings={settings} state={state} />}</Load></Page>;
 }
 
 function Editor({ settings, state }: { settings: AiSettings; state: Loaded<AiSettings> }) {
@@ -35,10 +35,9 @@ function Editor({ settings, state }: { settings: AiSettings; state: Loaded<AiSet
 
   return (
     <div className="space-y-5">
-      <Card title="Virtual try-on">
+      <Card title="Fitting room">
         <div className="space-y-4">
-          <Toggle label="Customers can use virtual try-on" hint="Only for products that have it switched on. Each picture costs money at Replicate." checked={settings.tryon_enabled !== false} disabled={busy} onChange={(v) => save("tryon_enabled", v)} />
-          <Select label="Picture quality" wrapperClass="max-w-xs" hint="Better pictures take longer and cost more." disabled={busy} value={settings.tryon_quality ?? "medium"} onChange={(e) => save("tryon_quality", e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></Select>
+          <Toggle label="Customers can use their own photo" hint="Only for products that have it switched on. Each picture costs about 4 US cents at Replicate. Without it, the fitting room still works with your model." checked={settings.tryon_enabled !== false} disabled={busy} onChange={(v) => save("tryon_enabled", v)} />
         </div>
       </Card>
       <Card title="Style match"><Toggle label="Suggest matching products on product pages" checked={settings.style_match_enabled !== false} disabled={busy} onChange={(v) => save("style_match_enabled", v)} /></Card>

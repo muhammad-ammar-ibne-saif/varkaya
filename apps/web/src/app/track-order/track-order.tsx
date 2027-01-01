@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { AuthCard, FormError } from "@/components/auth-card";
+import { AskBand, FormError } from "@/components/auth-card";
 import { Field } from "@/components/field";
-import { OrderStatus, paymentText } from "@/components/order-status";
+import { paymentText } from "@/components/order-status";
 import { OrderTimeline } from "@/components/order-timeline";
 import { errorMessage, request } from "@/lib/client-api";
 import { formatDate, formatPrice } from "@/lib/format";
+import { slugOfName } from "@/lib/standard-clothes";
 
 interface TrackedOrder {
   orderNumber: string;
@@ -18,6 +20,7 @@ interface TrackedOrder {
   createdAt: string;
   items: { name: string; quantity: number; size: string | null; color: string | null }[];
 }
+const TITLES: Record<string, string> = { pending: "We have your order", needs_verification: "We have your order", confirmed: "Your order is confirmed", processing: "Being sewn now", shipped: "On its way to you", delivered: "It is yours", cancelled: "This order was cancelled" };
 
 export function TrackOrder() {
   const [orderNumber, setOrderNumber] = useState("");
@@ -32,7 +35,7 @@ export function TrackOrder() {
     setOrder(null);
     setLoading(true);
     try {
-      setOrder(await request<TrackedOrder>("/api/checkout/track", { method: "POST", body: { orderNumber, email } }));
+      setOrder(await request<TrackedOrder>("/api/checkout/track", { method: "POST", body: { orderNumber: orderNumber.trim(), email: email.trim() } }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -41,23 +44,30 @@ export function TrackOrder() {
   }
 
   return (
-    <AuthCard title="Track your order" subtitle="You find the order number in your confirmation email">
-      <form onSubmit={submit} className="space-y-4">
-        <Field label="Order number" required maxLength={40} placeholder="VK-…" value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />
-        <Field label="Email used for the order" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <FormError message={error} />
-        <button type="submit" disabled={loading} className="btn-primary w-full">{loading ? "Searching…" : "Show order"}</button>
-      </form>
+    <>
+      <AskBand title="Where is it?">
+        <form onSubmit={submit} className="grid lg:grid-cols-[1fr_1fr_auto] gap-3.5 items-end">
+          <Field label="Order number" required maxLength={40} placeholder="VK-" value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />
+          <Field label="Email used for the order" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button type="submit" disabled={loading} className="min-h-[54px] px-8 bg-white text-varkaya-dark text-lg font-medium hover:opacity-90 disabled:opacity-60">{loading ? "Looking…" : "Find my order"}</button>
+        </form>
+        <p className="mt-4">The number is in your confirmation email.</p>
+        <div className="mt-4 max-w-2xl"><FormError message={error} /></div>
+      </AskBand>
       {order && (
-        <div role="status" className="mt-8 bg-white border border-gray-100 p-5 text-sm space-y-3">
-          <div className="flex justify-between items-center gap-3"><strong className="font-mono">{order.orderNumber}</strong><OrderStatus status={order.status} /></div>
-          <OrderTimeline status={order.status} />
-          <p className="text-varkaya-text-light">Ordered on {formatDate(order.createdAt)}</p>
-          {order.trackingNumber && <p>Courier tracking number: <strong className="font-mono">{order.trackingNumber}</strong></p>}
-          <ul className="border-t border-gray-100 pt-3 space-y-1">{order.items.map((i, n) => <li key={n}>{i.quantity} × {i.name}{(i.size || i.color) && ` (${[i.size, i.color].filter(Boolean).join(", ")})`}</li>)}</ul>
-          <p className="border-t border-gray-100 pt-3 flex justify-between gap-3"><span>{paymentText(order.paymentMethod, order.paymentStatus)}</span><strong>{formatPrice(order.total)}</strong></p>
-        </div>
+        <section role="status" className="bg-block-stone">
+          <div className="max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 py-10 lg:py-[70px]">
+            <div className="flex flex-wrap justify-between items-end gap-3 mb-8 lg:mb-10"><h2 className="display">{TITLES[order.status] ?? order.status}</h2><p className="text-lg">{order.orderNumber}, ordered on {formatDate(order.createdAt)}</p></div>
+            <OrderTimeline status={order.status} slugs={order.items.flatMap((i) => slugOfName(i.name) ?? [])} />
+            <div className="flex flex-wrap justify-between gap-5 mt-6 lg:mt-12 pt-5 border-t border-varkaya-dark text-lg">
+              <ul>{order.items.map((i, n) => <li key={n}>{i.quantity} × {i.name}{(i.size || i.color) && `, ${[i.color, i.size && `size ${i.size}`].filter(Boolean).join(", ")}`}</li>)}</ul>
+              <p>{paymentText(order.paymentMethod, order.paymentStatus)}<br />{formatPrice(order.total)}</p>
+              {order.trackingNumber && <p>Courier number<br /><strong className="font-medium">{order.trackingNumber}</strong></p>}
+              <Link href="/contact" className="underline underline-offset-4">Ask about this order</Link>
+            </div>
+          </div>
+        </section>
       )}
-    </AuthCard>
+    </>
   );
 }

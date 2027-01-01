@@ -16,11 +16,11 @@ export function SearchHint({ words }: { words: string[] }) {
   }, [words.length]);
 
   const line = (at: number) => (
-    <>Search {words.length > 0 ? <b className="font-semibold capitalize">&ldquo;{words[at % words.length]}&rdquo;</b> : "products"}</>
+    <>Search {words.length > 0 ? <>&ldquo;{words[at % words.length]}&rdquo;</> : "products"}</>
   );
 
   return (
-    <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden text-sm text-varkaya-text-light">
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden text-base">
       {step > 0 && <span key={step - 1} className="absolute inset-0 flex animate-hint-out items-center"><span className="truncate">{line(step - 1)}</span></span>}
       <span key={step} className={`absolute inset-0 flex items-center ${step > 0 ? "animate-hint-in" : ""}`}><span className="truncate">{line(step)}</span></span>
     </span>

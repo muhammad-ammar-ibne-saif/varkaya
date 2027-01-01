@@ -1,5 +1,6 @@
 import type { CartItem } from "./cart-context";
 import type { ProductFacts } from "./product-info";
+import { picturesOf } from "./standard-clothes";
 import type { ProductSummary } from "./types";
 
 /** Announced, but without any sizes yet, so nobody can order it. */
@@ -36,6 +37,13 @@ export function bySize(a: string, b: string) {
 export function cartItem(product: Product, variant: Variant): Omit<CartItem, "quantity"> {
   return {
     productId: product.id, variantId: variant.id, name: product.name, slug: product.slug, price: Number(product.price),
-    image: product.images[0]?.url ?? "", size: variant.size ?? undefined, color: variant.color ?? undefined,
+    image: picturesOf(product, variant.color)[0] ?? "", size: variant.size ?? undefined, color: variant.color ?? undefined,
   };
+}
+
+/** What can be ordered in a colour, by size. A product without colours comes in the one that is shown. */
+export function sizesIn(product: Product, colour: string | null): Variant[] {
+  return product.variants
+    .filter((v) => v.stock > 0 && (!colour || !v.color || v.color.toLowerCase() === colour.toLowerCase()))
+    .sort((a, b) => bySize(a.size ?? "", b.size ?? ""));
 }

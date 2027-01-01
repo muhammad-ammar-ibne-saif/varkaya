@@ -67,33 +67,33 @@ export function RequestForm() {
 
   const pieces = PIECES.includes(form.piece) ? PIECES : [form.piece, ...PIECES];
   return (
-    <form onSubmit={submit} noValidate className="space-y-8">
+    <form onSubmit={submit} noValidate className="space-y-12">
       <fieldset className="grid sm:grid-cols-3 gap-4">
-        <legend className="text-sm font-medium text-varkaya-dark mb-3">1. Your piece</legend>
+        <legend className="text-[26px] font-medium tracking-[-0.03em] mb-4">1. Your piece</legend>
         <div><label htmlFor="piece" className="field-label">Piece</label><select id="piece" value={form.piece} onChange={(e) => setForm({ ...form, piece: e.target.value })} className="field">{pieces.map((p) => <option key={p}>{p}</option>)}</select></div>
         <Field label="Fabric (optional)" maxLength={100} placeholder="Wool blend" {...field("fabric")} />
         <Field label="Colour (optional)" maxLength={60} placeholder="Charcoal" {...field("color")} />
       </fieldset>
       <fieldset>
-        <legend className="text-sm font-medium text-varkaya-dark mb-1">2. Your measurements in inches</legend>
-        <p className="text-sm text-varkaya-text-light mb-3">The <Link href="/size-guide" className="underline">size guide</Link> explains how to measure.</p>
+        <legend className="text-[26px] font-medium tracking-[-0.03em] mb-1">2. Your measurements in inches</legend>
+        <p className="text-varkaya-text-light mb-3">The <Link href="/size-guide" className="underline">size guide</Link> explains how to measure.</p>
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-          {BODY.map((b) => <label key={b} className="text-xs text-varkaya-text">{b}<input type="number" inputMode="decimal" min={5} max={100} step={0.5} disabled={helpMeasuring} value={body[b] ?? ""} onChange={(e) => { setBody({ ...body, [b]: e.target.value }); setErrors({ ...errors, body: undefined }); }} className="field mt-1 px-3 py-2.5 text-base sm:text-sm disabled:opacity-40" /></label>)}
+          {BODY.map((b) => <label key={b} className="font-medium">{b}<input type="number" inputMode="decimal" min={5} max={100} step={0.5} disabled={helpMeasuring} value={body[b] ?? ""} onChange={(e) => { setBody({ ...body, [b]: e.target.value }); setErrors({ ...errors, body: undefined }); }} className="field mt-1 px-3 disabled:opacity-40" /></label>)}
         </div>
-        {errors.body && <p role="alert" className="text-xs text-red-700 mt-2">{errors.body}</p>}
-        <label className="flex items-center gap-2 mt-4 text-sm"><input type="checkbox" checked={helpMeasuring} onChange={(e) => setHelpMeasuring(e.target.checked)} className="accent-varkaya-primary w-4 h-4" />I would like help with measuring</label>
+        {errors.body && <p role="alert" className="text-red-700 mt-2">{errors.body}</p>}
+        <label className="flex items-center gap-2 mt-4 min-h-11"><input type="checkbox" checked={helpMeasuring} onChange={(e) => setHelpMeasuring(e.target.checked)} className="accent-varkaya-primary w-[22px] h-[22px]" />I would like help with measuring</label>
       </fieldset>
       <fieldset className="grid sm:grid-cols-3 gap-4">
-        <legend className="text-sm font-medium text-varkaya-dark mb-3">3. About you</legend>
+        <legend className="text-[26px] font-medium tracking-[-0.03em] mb-4">3. About you</legend>
         <Field label="Name" autoComplete="name" maxLength={100} {...field("name")} />
         <Field label="Email" type="email" autoComplete="email" maxLength={254} {...field("email")} />
         <Field label="Mobile number" type="tel" autoComplete="tel" maxLength={20} placeholder="0300 1234567" {...field("phone")} />
         <div className="sm:col-span-3"><label htmlFor="details" className="field-label">Anything else we should know (optional)</label><textarea id="details" rows={4} maxLength={1000} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} className="field resize-y" /></div>
       </fieldset>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-red-700">{error}</p>}
       <div>
         <button type="submit" disabled={status === "sending"} className="btn-primary">{status === "sending" ? "Sending…" : "Ask for a quotation"}</button>
-        <p className="text-xs text-varkaya-text-light mt-3">We use your measurements only for this request. See our <Link href="/privacy" className="underline">privacy policy</Link> and <Link href="/custom-order-policy" className="underline">custom order policy</Link>.</p>
+        <p className="text-varkaya-text-light mt-3">We use your measurements only for this request. See our <Link href="/privacy" className="underline">privacy policy</Link> and <Link href="/custom-order-policy" className="underline">custom order policy</Link>.</p>
       </div>
     </form>
   );

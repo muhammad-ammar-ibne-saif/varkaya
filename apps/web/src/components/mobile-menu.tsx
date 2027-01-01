@@ -1,57 +1,62 @@
 "use client";
 
-import { Heart, Menu, Package, Ruler, Search, ShoppingBag, User } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { ReactNode, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
-import { Drawer } from "./drawer";
 import type { MenuGroup } from "./mega-menu";
 
-export function MobileMenu({ items, logo }: { items: { label: string; href: string; groups: MenuGroup[] }[]; logo: ReactNode }) {
+/** The menu of phones and tablets. It fills the screen with large links. */
+export function MobileMenu({ items }: { items: { label: string; href: string; groups: MenuGroup[] }[] }) {
   const [open, setOpen] = useState(false);
   const { customer, logout } = useAuth();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
 
-  const shortcuts = [
-    { href: "/search", label: "Search", icon: Search },
-    { href: customer ? "/account" : "/login", label: customer ? "My account" : "Sign in", icon: User },
-    { href: "/wishlist", label: "Wishlist", icon: Heart },
-    { href: "/cart", label: "Bag", icon: ShoppingBag },
-    { href: "/track-order", label: "Track order", icon: Package },
-    { href: "/size-guide", label: "Size guide", icon: Ruler },
+  useEffect(() => {
+    if (!open) return;
+    const opener = openButton.current;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    closeButton.current?.focus();
+    return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); opener?.focus(); };
+  }, [open]);
+
+  const more = [
+    { href: customer ? "/account" : "/login", label: customer ? "Account" : "Sign in" },
+    { href: "/track-order", label: "Track an order" },
+    { href: "/custom-tailoring", label: "Made to measure" },
+    { href: "/size-guide", label: "Size guide" },
+    { href: "/contact", label: "Contact" },
+    { href: "/faqs", label: "Help" },
   ];
 
   return (
     <div className="lg:hidden">
-      <button onClick={() => setOpen(true)} className="p-2 -ml-2 text-varkaya-dark" aria-label="Menu" aria-expanded={open}><Menu size={22} strokeWidth={1.5} /></button>
-      <Drawer open={open} onClose={close} side="left" title={<Link href="/" onClick={close} className="block">{logo}</Link>}>
-        <nav className="flex-1 overflow-y-auto py-3" aria-label="Main">
-          {items.map((item) => (
-            <div key={item.label + item.href}>
-              <Link href={item.href} onClick={close} className="block px-6 py-3 text-lg text-varkaya-dark hover:bg-gray-50 hover:text-varkaya-primary">{item.label}</Link>
-              {item.groups.map((group) => (
-                <details key={group.title} className="pl-6 pr-4">
-                  <summary className="py-2.5 pl-3 text-sm text-varkaya-text-light cursor-pointer">{group.title || "More"}</summary>
-                  <ul className="pl-6 pb-2">
-                    {group.href && <li><Link href={group.href} onClick={close} className="block py-2 text-sm text-varkaya-text hover:text-varkaya-primary">All {group.title.toLowerCase()}</Link></li>}
-                    {group.items.map((link) => <li key={link.label + link.href}><Link href={link.href} onClick={close} className="block py-2 text-sm text-varkaya-text hover:text-varkaya-primary">{link.label}</Link></li>)}
+      <button ref={openButton} onClick={() => setOpen(true)} className="w-11 h-11 -ml-2.5 flex items-center justify-center" aria-label="Open the menu" aria-expanded={open}><Menu size={24} strokeWidth={1.5} /></button>
+      {open && createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-[90] bg-varkaya-primary text-white overflow-y-auto px-5 sm:px-8 pt-2 pb-10">
+          <div className="flex justify-end"><button ref={closeButton} onClick={close} aria-label="Close the menu" className="w-11 h-11 -mr-2.5 flex items-center justify-center"><X size={24} strokeWidth={1.5} /></button></div>
+          <nav aria-label="Main">
+            {items.map((item) => (
+              <div key={item.label + item.href}>
+                <Link href={item.href} onClick={close} className="block py-1.5 text-5xl font-medium leading-[1.05] tracking-[-0.05em]">{item.label}</Link>
+                {item.groups.some((g) => g.items.length) && (
+                  <ul className="flex flex-wrap gap-x-5 pb-2 text-lg text-white/85">
+                    {item.groups.flatMap((g) => g.items).map((link) => <li key={link.label + link.href}><Link href={link.href} onClick={close} className="inline-block py-2">{link.label}</Link></li>)}
                   </ul>
-                </details>
-              ))}
-            </div>
-          ))}
-          <div className="border-t border-gray-100 mt-3 pt-3">
-            {shortcuts.map(({ href, label, icon: Icon }) => (
-              <Link key={label} href={href} onClick={close} className="flex items-center gap-3 px-6 py-3 text-sm text-varkaya-text hover:bg-gray-50"><Icon size={17} strokeWidth={1.5} />{label}</Link>
+                )}
+              </div>
             ))}
-          </div>
-        </nav>
-        {customer && (
-          <div className="border-t border-gray-100 px-6 py-3">
-            <button onClick={() => { logout(); close(); }} className="text-sm text-red-600 hover:underline py-2">Sign out</button>
-          </div>
-        )}
-      </Drawer>
+            <ul className="grid grid-cols-2 mt-8 text-lg">
+              {more.map((link) => <li key={link.label}><Link href={link.href} onClick={close} className="block py-2.5">{link.label}</Link></li>)}
+              {customer && <li><button onClick={() => { logout(); close(); }} className="py-2.5">Sign out</button></li>}
+            </ul>
+          </nav>
+        </div>, document.body)}
     </div>
   );
 }
