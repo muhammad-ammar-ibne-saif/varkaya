@@ -37,12 +37,15 @@
     "ctaLink": "/products"
   },
   "homepage": [
-    "outfit_rail",
-    "shop_the_look",
-    "colour_studio",
-    "made_to_order",
+    "hero_outfits",
+    "collection_fan",
+    "outfit_builder",
+    "fitting_room",
+    "the_cut",
+    "clothes_rail",
+    "golden_hour",
     "gallery",
-    "newsletter"
+    "outfit_plan"
   ],
   "categories": [
     {
@@ -161,8 +164,9 @@
     }
   ],
   "searches": [
-    "formal shirts",
-    "straight trousers",
+    "black trousers",
+    "shirts under 6,000",
+    "something for the office",
     "wide-leg trousers"
   ],
   "faqs": [
@@ -217,11 +221,11 @@
       ]
     },
     {
-      "name": "Preview on me",
+      "name": "Fitting room",
       "icon": "sparkles",
       "items": [
         [
-          "What does “Preview on me” show?",
+          "What does the fitting room show?",
           "An illustration of how a piece could look on your photo. It does not show the real fit or your size."
         ],
         [
@@ -338,6 +342,107 @@
       "images": [
         "https://images.unsplash.com/photo-1762342676026-09e25daaf607?auto=format&fit=crop&w=1200&q=75",
         "https://images.unsplash.com/photo-1762342678733-b0a6b50f757b?auto=format&fit=crop&w=1200&q=75"
+      ]
+    }
+  ],
+  "drafts": [
+    {
+      "name": "The Wrap Blouse",
+      "slug": "wrap-blouse",
+      "sku": "VK-008",
+      "price": 6490,
+      "category": "draped-blouses",
+      "images": [
+        "/images/pieces/wrap-blouse-cream.webp",
+        "/images/pieces/wrap-blouse-cream-worn.webp"
+      ]
+    },
+    {
+      "name": "The Ruffle Blouse",
+      "slug": "ruffle-blouse",
+      "sku": "VK-009",
+      "price": 6990,
+      "category": "draped-blouses",
+      "images": [
+        "/images/pieces/ruffle-blouse-oxblood.webp",
+        "/images/pieces/ruffle-blouse-oxblood-worn.webp"
+      ]
+    },
+    {
+      "name": "The Oversized Shirt",
+      "slug": "oversized-shirt",
+      "sku": "VK-010",
+      "price": 6490,
+      "category": "shirts",
+      "images": [
+        "/images/pieces/oversized-shirt-brown.webp",
+        "/images/pieces/oversized-shirt-brown-worn.webp"
+      ]
+    },
+    {
+      "name": "The Draped Top",
+      "slug": "draped-top",
+      "sku": "VK-011",
+      "price": 5490,
+      "category": "half-sleeve-tops",
+      "images": [
+        "/images/pieces/draped-top-sky.webp",
+        "/images/pieces/draped-top-sky-worn.webp"
+      ]
+    },
+    {
+      "name": "The Cap Sleeve Knit",
+      "slug": "cap-sleeve-knit",
+      "sku": "VK-012",
+      "price": 4990,
+      "category": "half-sleeve-tops",
+      "images": [
+        "/images/pieces/cap-sleeve-knit-cream.webp",
+        "/images/pieces/cap-sleeve-knit-cream-worn.webp"
+      ]
+    },
+    {
+      "name": "The Pinstripe Skirt",
+      "slug": "pinstripe-skirt",
+      "sku": "VK-013",
+      "price": 6490,
+      "category": "skirts",
+      "images": [
+        "/images/pieces/pinstripe-skirt-navy.webp",
+        "/images/pieces/pinstripe-skirt-navy-worn.webp"
+      ]
+    },
+    {
+      "name": "The Long Skirt",
+      "slug": "long-skirt",
+      "sku": "VK-014",
+      "price": 6490,
+      "category": "skirts",
+      "images": [
+        "/images/pieces/long-skirt-black.webp",
+        "/images/pieces/long-skirt-black-worn.webp"
+      ]
+    },
+    {
+      "name": "The Scarf",
+      "slug": "scarf",
+      "sku": "VK-015",
+      "price": 1490,
+      "category": "scarves",
+      "images": [
+        "/images/pieces/scarf-oxblood.webp",
+        "/images/pieces/scarf-oxblood-worn.webp"
+      ]
+    },
+    {
+      "name": "The Tie",
+      "slug": "tie",
+      "sku": "VK-016",
+      "price": 1290,
+      "category": "ties",
+      "images": [
+        "/images/pieces/tie-oxblood.webp",
+        "/images/pieces/tie-oxblood-worn.webp"
       ]
     }
   ]

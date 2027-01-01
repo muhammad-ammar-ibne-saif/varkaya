@@ -1,0 +1,52 @@
+.rail {
+  --gap: 62px;
+  --open: 66px;
+  --w: 230px;
+  --top: 36px;
+  position: relative;
+  height: 430px;
+}
+.bar {
+  position: absolute;
+  inset: var(--top) 0 auto 0;
+  height: 3px;
+  background: rgb(var(--vk-dark));
+}
+/* On a phone the chosen piece is always in the middle. */
+.piece {
+  --place: calc((var(--i) - var(--at)) * var(--gap));
+  position: absolute;
+  top: calc(var(--top) - 2px);
+  left: 50%;
+  width: var(--w);
+  aspect-ratio: 340 / 400;
+  margin-left: calc(var(--w) / -2);
+  transform: translateX(calc(var(--place) + var(--side) * var(--open)));
+  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.1, 1);
+  pointer-events: none;
+}
+.long { --w: 208px; aspect-ratio: 300 / 560; }
+.picture {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(10px 14px 12px rgb(23 24 26 / 0.25));
+}
+.touch {
+  position: absolute;
+  inset: 0 calc(50% - 30px);
+  pointer-events: auto;
+  cursor: pointer;
+}
+@media (min-width: 1024px) {
+  .rail {
+    --w: 340px;
+    --open: 60px;
+    --top: 64px;
+    --gap: min(128px, (100vw - 300px) / var(--n));
+    height: 640px;
+  }
+  .bar { height: 5px; }
+  .piece { --place: calc((var(--i) - (var(--n) - 1) / 2) * var(--gap)); top: calc(var(--top) - 3px); }
+  .long { --w: 300px; }
+  .touch { inset: 0 calc(50% - 56px); }
+}

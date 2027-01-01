@@ -21,7 +21,27 @@ const upload = multer({
   },
 });
 
-const TRY_ON_MODEL = "cuuupid/idm-vton:0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985";
+// This model may be used in a shop, and it takes several pictures at once. The one before it was for research only.
+const TRY_ON_MODEL = (process.env.TRYON_MODEL || "google/nano-banana") as `${string}/${string}`;
+/** A top, a bottom, a scarf and a tie. */
+export const MAX_PIECES = 4;
+
+/** Which products were sent: one id in "productId", or several in "productIds" with commas between them. */
+export function requestedPieces(body: { productId?: unknown; productIds?: unknown } | undefined): string[] {
+  const ids = [body?.productIds, body?.productId].flatMap((v) => (typeof v === "string" ? v.split(",") : [])).map((id) => id.trim()).filter((id) => id && id.length <= 50);
+  return [...new Set(ids)];
+}
+
+export function tryOnPrompt(names: string[]): string {
+  const pieces = names.map((name, i) => `picture ${i + 2} shows "${name.replace(/["\n]/g, " ")}"`).join(", ");
+  return [
+    "Picture 1 is a photo of a person.", `The other pictures are clothes: ${pieces}.`,
+    "Make a realistic photo of the same person wearing all of these clothes together as one outfit.",
+    "Keep the face, hair, head covering, skin, body shape, pose, background and light of picture 1 exactly as they are.",
+    "Keep the colour, pattern, collar, sleeves and length of every piece as in its picture. Clothes that are not replaced stay as they are in picture 1.",
+    "Ignore the mannequin, hanger and background in the pictures of the clothes. Show the person fully dressed from head to toe. Add no text.",
+  ].join(" ");
+}
 
 /** The type that a browser sends can be anything, so look at how the file begins. */
 function isPhoto(file: Buffer) {
@@ -34,56 +54,55 @@ function isPhoto(file: Buffer) {
 const MAX_AT_ONCE = 8;
 let running = 0;
 const oneOfFew: RequestHandler = (_req, res, next) => {
-  if (running >= MAX_AT_ONCE) throw new HttpError(503, "Virtual try-on is busy. Please try again in a minute.");
+  if (running >= MAX_AT_ONCE) throw new HttpError(503, "The fitting room is busy. Please try again in a minute.");
   running++;
   res.on("close", () => { running--; });
   next();
 };
 
 const checkTryOn: RequestHandler = async (req, res, next) => {
-  const productId = queryString(req.body.productId, 50);
-  if (!req.file || !productId) throw new HttpError(400, "A photo and a product are required");
+  const ids = requestedPieces(req.body);
+  if (!req.file || !ids.length) throw new HttpError(400, "A photo and a product are required");
+  if (ids.length > MAX_PIECES) throw new HttpError(400, `Please choose ${MAX_PIECES} pieces at most`);
   if (!isPhoto(req.file.buffer)) throw new HttpError(400, "Please upload a JPG, PNG or WebP photo");
 
-  const [settings, product] = await Promise.all([
-    prisma.aiSetting.findMany({ where: { key: { in: ["tryon_enabled", "tryon_quality"] } } }),
-    prisma.product.findFirst({
-      where: { id: productId, status: "published", aiTryOnEnabled: true },
+  const [enabled, found] = await Promise.all([
+    prisma.aiSetting.findUnique({ where: { key: "tryon_enabled" } }),
+    prisma.product.findMany({
+      where: { id: { in: ids }, status: "published", aiTryOnEnabled: true },
       include: { images: { orderBy: { order: "asc" }, take: 1 } },
     }),
   ]);
-  const setting = (key: string) => settings.find((s) => s.key === key)?.value;
-  if (setting("tryon_enabled") === false) throw new HttpError(503, "Virtual try-on is switched off at the moment");
-  const image = product?.images[0]?.url;
-  if (!product || !image) throw new HttpError(404, "Virtual try-on is not available for this product");
-  if (!process.env.REPLICATE_API_TOKEN) throw new HttpError(503, "Virtual try-on is not available right now");
+  if (enabled?.value === false) throw new HttpError(503, "The fitting room is closed at the moment");
+  // In the order in which they were sent, so the same outfit always asks the same question.
+  const garments = ids.flatMap((id) => { const p = found.find((x) => x.id === id); return p?.images[0]?.url ? [{ name: p.name, url: p.images[0].url.startsWith("http") ? p.images[0].url : `${SITE_URL}${p.images[0].url}` }] : []; });
+  if (garments.length !== ids.length) throw new HttpError(404, ids.length > 1 ? "One of these pieces cannot be shown on a photo yet" : "This piece cannot be shown on a photo yet");
+  if (!process.env.REPLICATE_API_TOKEN) throw new HttpError(503, "The fitting room is not available right now");
 
-  res.locals.steps = { low: 20, medium: 30, high: 40 }[String(setting("tryon_quality"))] ?? 30;
-  res.locals.garment = { description: product.name, url: image.startsWith("http") ? image : `${SITE_URL}${image}` };
+  res.locals.garments = garments;
   next();
 };
 
 // The daily cap comes after the checks, so only requests that will really cost money count towards it.
 aiRouter.post("/try-on", tryOnLimiter, oneOfFew, upload.single("photo"), checkTryOn, tryOnDailyCap, async (req, res) => {
   const file = req.file!;
-  const garment = res.locals.garment as { description: string; url: string };
+  const garments = res.locals.garments as { name: string; url: string }[];
   try {
     const output = await new Replicate({ auth: process.env.REPLICATE_API_TOKEN }).run(TRY_ON_MODEL, {
       input: {
-        human_img: `data:${file.mimetype};base64,${file.buffer.toString("base64")}`,
-        garm_img: garment.url,
-        garment_des: garment.description,
-        category: "upper_body",
-        seed: 42,
-        steps: res.locals.steps as number,
+        prompt: tryOnPrompt(garments.map((g) => g.name)),
+        image_input: [`data:${file.mimetype};base64,${file.buffer.toString("base64")}`, ...garments.map((g) => g.url)],
+        aspect_ratio: "match_input_image",
+        output_format: "jpg",
       },
     });
     // The SDK returns file objects, whose address is only available through toString()
     const first = Array.isArray(output) ? output[0] : output;
+    if (!first) throw new Error("The model returned no picture");
     res.json({ result: String(first), success: true });
   } catch (err) {
     console.error("AI try-on error:", err instanceof Error ? err.message : err);
-    throw new HttpError(503, "Virtual try-on is temporarily unavailable. Please try again later.");
+    throw new HttpError(503, "The picture could not be made. Please try again, or use another photo.");
   }
 });
 

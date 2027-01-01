@@ -126,6 +126,7 @@ contentRouter.put("/sections/:id", async (req, res) => {
 });
 
 const SECTION_TYPES = [
+  "hero_outfits", "collection_fan", "outfit_builder", "fitting_room", "the_cut", "clothes_rail", "golden_hour", "outfit_plan",
   "outfit_rail", "colour_studio", "made_to_order",
   "hero_carousel", "brand_features", "ai_tryon_banner", "trending_products", "featured_products", "collections_grid",
   "category_tiles", "new_collection", "wardrobe_edits", "shop_the_look", "brand_story", "gallery", "ai_features", "designer_spotlight", "promo_banner", "why_us", "text_block", "newsletter",

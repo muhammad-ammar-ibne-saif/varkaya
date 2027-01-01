@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+import { ScrollMotion } from "@/components/scroll-motion";
 import { ToastProvider } from "@/components/toast";
 import { AuthProvider } from "@/lib/auth-context";
 import { CartProvider } from "@/lib/cart-context";
@@ -11,7 +12,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <ToastProvider>
       <AuthProvider>
         <CartProvider>
-          <WishlistProvider>{children}</WishlistProvider>
+          <WishlistProvider>{children}<ScrollMotion /></WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </ToastProvider>

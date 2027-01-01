@@ -47,6 +47,10 @@ async function main() {
   for (const [order, c] of content.collections.entries()) collectionIds[c.slug] = (await prisma.collection.create({ data: { ...c, order, featured: true } })).id;
 
   // ── Products. They are "Coming soon" until they have sizes and stock ──
+  // The prices of these pieces are only examples. They stay drafts until someone has checked them.
+  for (const { category, images, ...product } of content.drafts) {
+    await prisma.product.create({ data: { ...product, status: "draft", images: { create: images.map((url, order) => ({ url, alt: product.name, order })) }, categoryId: categoryIds[category] } });
+  }
   for (const { category, collections, images, ...product } of content.products) {
     await prisma.product.create({ data: { ...product, status: product.price > 0 ? "published" : "draft", images: { create: images.map((url, order) => ({ url, alt: product.name, order })) }, categoryId: categoryIds[category], collections: { create: collections.map((slug) => ({ collectionId: collectionIds[slug] })) } } });
   }

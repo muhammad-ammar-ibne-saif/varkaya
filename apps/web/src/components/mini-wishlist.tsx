@@ -4,9 +4,10 @@ import { Heart, X } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
-import { formatPrice, imageUrl } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
 import { useWishlist } from "@/lib/wishlist-context";
 import { Drawer } from "./drawer";
+import { ProductThumb } from "./product-picture";
 
 export function MiniWishlist() {
   const { token } = useAuth();
@@ -20,28 +21,26 @@ export function MiniWishlist() {
     <Drawer open={miniWishlistOpen} onClose={close} title={`Wishlist (${products.length})`}>
       {message ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-          <Heart size={48} strokeWidth={1} className="text-gray-300 mb-4" />
-          <p className="text-sm text-varkaya-text-light mb-3">{message}</p>
-          {!token ? <Link href="/login" onClick={close} className="btn-primary">Sign in</Link> : !loading && <Link href="/products" onClick={close} className="text-sm text-varkaya-primary hover:underline">Browse products</Link>}
+          <Heart size={48} strokeWidth={1} className="mb-4" />
+          <p className="text-lg mb-4">{message}</p>
+          {!token ? <Link href="/login" onClick={close} className="btn-primary">Sign in</Link> : !loading && <Link href="/products" onClick={close} className="btn-primary">Shop all</Link>}
         </div>
       ) : (
         <>
-          <div className="flex-1 overflow-y-auto divide-y divide-gray-100 px-6">
+          <div className="flex-1 overflow-y-auto divide-y divide-varkaya-dark/20 px-6">
             {products.map((p) => (
               <div key={p.id} className="flex gap-4 py-4">
-                <Link href={`/products/${p.slug}`} onClick={close} className="w-16 h-20 bg-gray-100 flex-shrink-0 overflow-hidden" tabIndex={-1} aria-hidden="true">
-                  {p.images[0] && <img src={imageUrl(p.images[0].url, 200)} alt="" className="w-full h-full object-cover" />}
-                </Link>
+                <Link href={`/products/${p.slug}`} onClick={close} className="w-[72px] flex-shrink-0" tabIndex={-1} aria-hidden="true"><ProductThumb product={p} className="h-24" /></Link>
                 <div className="flex-1 min-w-0">
-                  <Link href={`/products/${p.slug}`} onClick={close} className="text-sm font-medium text-varkaya-dark hover:text-varkaya-primary line-clamp-2">{p.name}</Link>
-                  <p className="text-sm font-semibold mt-1">{formatPrice(p.price)}</p>
-                  <Link href={`/products/${p.slug}`} onClick={close} className="text-xs text-varkaya-primary hover:underline">Choose size</Link>
+                  <Link href={`/products/${p.slug}`} onClick={close} className="font-medium hover:underline underline-offset-4">{p.name}</Link>
+                  <p>{formatPrice(p.price)}</p>
+                  <Link href={`/products/${p.slug}`} onClick={close} className="inline-block py-1.5 underline underline-offset-4">Choose a size</Link>
                 </div>
-                <button onClick={() => toggle(p.id)} aria-label={`Remove ${p.name} from wishlist`} className="p-2 self-start text-gray-500 hover:text-red-600"><X size={16} /></button>
+                <button onClick={() => toggle(p.id)} aria-label={`Remove ${p.name} from wishlist`} className="w-11 h-11 flex items-center justify-center self-start hover:bg-black/5"><X size={20} strokeWidth={1.5} /></button>
               </div>
             ))}
           </div>
-          <div className="border-t border-gray-100 px-6 py-4">
+          <div className="border-t border-varkaya-dark/20 px-6 py-4">
             <Link href="/wishlist" onClick={close} className="btn-outline w-full">View full wishlist</Link>
           </div>
         </>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import content from "@varkaya/database/content/varkaya.json";
-import { BEFORE, hasStandardImages, isStandardHomepage, settingsToChange } from "./new-look";
+import { BEFORE, LOOK_3, hasStandardImages, isStandardHomepage, settingsToChange } from "./new-look";
 
 const untouched = Object.entries(BEFORE.settings).map(([key, value]) => ({ key, value }));
 const sections = BEFORE.homepage.map((type) => ({ type, visible: true, config: "{}" }));
@@ -26,6 +26,22 @@ describe("new look", () => {
     expect(isStandardHomepage(sections.slice(1))).toBe(false);
     expect(isStandardHomepage(sections.map((s, i) => (i ? s : { ...s, visible: false })))).toBe(false);
     expect(isStandardHomepage(sections.map((s, i) => (i ? s : { ...s, config: '{"title":"Mine"}' })))).toBe(false);
+  });
+
+  it("replaces the homepage of version 3 only while nobody has edited it", () => {
+    const third = LOOK_3.homepage.map((type) => ({ type, visible: true, config: "{}" }));
+    expect(isStandardHomepage(third)).toBe(false);
+    expect(isStandardHomepage(third, LOOK_3.homepage)).toBe(true);
+    expect(isStandardHomepage(third.slice(1), LOOK_3.homepage)).toBe(false);
+    expect(isStandardHomepage(content.homepage.map((type) => ({ type, visible: true, config: "{}" })), LOOK_3.homepage)).toBe(false);
+  });
+
+  it("gives every draft its own address and number, and a category that exists", () => {
+    const all = [...content.products, ...content.drafts];
+    expect(new Set(all.map((p) => p.slug)).size).toBe(all.length);
+    expect(new Set(all.map((p) => p.sku)).size).toBe(all.length);
+    const slugs = content.categories.flatMap((c) => [c.slug, ...c.children.map((x) => x[1])]);
+    for (const p of content.drafts) expect(slugs).toContain(p.category);
   });
 
   it("only replaces the stock photos a product started with", () => {

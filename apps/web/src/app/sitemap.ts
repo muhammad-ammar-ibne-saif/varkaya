@@ -5,7 +5,7 @@ import type { Category, Collection } from "@/lib/types";
 
 export const revalidate = 3600;
 
-const PAGES = ["", "/products", "/collections", "/custom-tailoring", "/about", "/contact", "/faqs", "/size-guide", "/shipping", "/refund", "/custom-order-policy", "/privacy", "/terms"];
+const PAGES = ["", "/products", "/collections", "/fitting-room", "/custom-tailoring", "/about", "/contact", "/faqs", "/size-guide", "/shipping", "/refund", "/custom-order-policy", "/privacy", "/terms"];
 const MAX_PRODUCT_PAGES = 100;
 
 type Products = { products: { slug: string; updatedAt: string }[]; pages: number };

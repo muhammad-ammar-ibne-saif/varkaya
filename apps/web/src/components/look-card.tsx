@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/format";
 import { bySize, cartItem, isComingSoon, Product } from "@/lib/product";
+import { useAddToCart } from "@/lib/use-add-to-cart";
 import { useToast } from "./toast";
 
-/** Pieces that are worn together. Each one needs a size, then they go into the bag one by one or all at once. */
+/** Pieces that are worn together. Each one needs a size, then they go into the cart one by one or all at once. */
 export function LookPieces({ pieces }: { pieces: Product[] }) {
-  const { addItem } = useCart();
+  const { add: put } = useAddToCart();
   const { toast } = useToast();
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const options = (p: Product) => p.variants.filter((v) => v.stock > 0).sort((a, b) => (a.color ?? "").localeCompare(b.color ?? "") || bySize(a.size ?? "", b.size ?? ""));
@@ -20,7 +20,7 @@ export function LookPieces({ pieces }: { pieces: Product[] }) {
   function add(list: Product[]) {
     const missing = list.filter((p) => !variantOf(p));
     if (missing.length) return toast(`Please choose a size for ${missing.map((p) => p.name).join(" and ")}`, "error");
-    for (const p of list) addItem(cartItem(p, variantOf(p)!));
+    void put(list.map((p) => cartItem(p, variantOf(p)!)));
   }
 
   return (
@@ -40,7 +40,7 @@ export function LookPieces({ pieces }: { pieces: Product[] }) {
                       {list.map((v) => <option key={v.id} value={v.id}>{[v.size, v.color].filter(Boolean).join(", ") || "One size"}</option>)}
                     </select>
                   )}
-                  <button onClick={() => add([p])} aria-label={`Add ${p.name} to bag`} className="font-medium underline underline-offset-4 min-h-11 px-1">Add</button>
+                  <button onClick={() => add([p])} aria-label={`Add ${p.name} to cart`} className="font-medium underline underline-offset-4 min-h-11 px-1">Add</button>
                 </>
               )}
             </li>

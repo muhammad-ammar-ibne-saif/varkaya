@@ -30,7 +30,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <AuthCard title="Choose a new password">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-[18px]">
         <Field label="New password (at least 8 characters)" type="password" autoComplete="new-password" maxLength={72} required value={password} onChange={(e) => setPassword(e.target.value)} />
         <FormError message={error} />
         <button type="submit" disabled={status === "saving"} className="btn-primary w-full">{status === "saving" ? "Saving…" : "Save password"}</button>

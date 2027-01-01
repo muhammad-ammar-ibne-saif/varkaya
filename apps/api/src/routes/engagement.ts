@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@varkaya/database";
 import { DEFAULT_SETTINGS } from "../lib/default-content";
-import { contactEmail } from "../lib/email";
+import { contactEmail, outfitPlanEmail } from "../lib/email";
 import { createRouter, HttpError } from "../lib/http";
 import { emailJob, queue } from "../lib/jobs";
 import { notifyAdmins } from "../lib/notify";
@@ -33,6 +33,15 @@ engagementRouter.post("/contact", messageLimiter, async (req, res) => {
   await notifyAdmins({ type: "customer", title: `Message from ${name}`, message: `${message}\n\nReply to: ${parsed.data.email}`, data: { email: parsed.data.email } });
   res.status(201).json({ success: true });
   contactAddress().then((to) => queue(emailJob(contactEmail(to, parsed.data)))).catch((err) => console.error("The contact email could not be saved:", err));
+});
+
+/** Sends the free outfit plan. Only people who also ask for news become subscribers. */
+engagementRouter.post("/outfit-plan", messageLimiter, async (req, res) => {
+  const parsed = email.safeParse(req.body?.email);
+  if (!parsed.success) throw new HttpError(400, "Enter a valid email address");
+  if (req.body.news === true) await prisma.newsletterSubscriber.upsert({ where: { email: parsed.data }, update: {}, create: { email: parsed.data } });
+  await queue(emailJob(outfitPlanEmail(parsed.data)));
+  res.status(201).json({ success: true });
 });
 
 engagementRouter.post("/newsletter", messageLimiter, async (req, res) => {

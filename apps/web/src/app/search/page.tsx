@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { ProductGrid } from "@/components/product-grid";
 import { allProducts, getCategories } from "@/lib/catalog";
@@ -19,28 +18,33 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const [all, categories, { searchTags }] = await Promise.all([query ? allProducts({ sort: "trending" }) : [], getCategories(), getAiSettings()]);
   const { products, understood } = searchProducts(query, all, categories);
   const chips = [
-    ...understood.colors,
+    ...understood.colors.map((c) => `Colour: ${c}`),
     understood.size && `Size ${understood.size}`,
     understood.min && `Over ${formatPrice(understood.min)}`,
-    understood.max && `Under ${formatPrice(understood.max)}`,
-  ].filter(Boolean);
+    understood.max && `Up to ${formatPrice(understood.max)}`,
+  ].filter((c): c is string => !!c);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
-      <PageHeader title="Search" />
-      <SearchForm key={query} initialQuery={query} />
-      {query ? (
-        <div className="mt-10">
-          <p className="text-sm text-varkaya-text-light text-center mb-3">{products.length} {products.length === 1 ? "result" : "results"} for &ldquo;{query}&rdquo;</p>
-          {chips.length > 0 && <div className="flex justify-center flex-wrap gap-2 mb-8">{chips.map((c) => <span key={String(c)} className="px-3 py-1 bg-varkaya-dark/5 text-xs capitalize">{c}</span>)}</div>}
-          {products.length > 0 ? <ProductGrid products={products.slice((page - 1) * PER_PAGE, page * PER_PAGE)} /> : <p className="text-center py-12 text-sm">We have nothing like this in stock. Try other words, or <Link href="/products" className="underline">see everything</Link>.</p>}
+    <>
+      <section data-under-header="light" className="bg-block-sky text-varkaya-dark">
+        <div className="max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 pt-[calc(var(--header-h)+1.5rem)] lg:pt-[calc(var(--header-h)+3rem)] pb-8 lg:pb-14">
+          <SearchForm key={query} initialQuery={query} />
+          <div className="flex flex-wrap gap-2 mt-4 min-h-11">
+            {chips.map((c) => <span key={c} className="inline-flex items-center min-h-10 px-3.5 bg-varkaya-dark text-white">{c}</span>)}
+            {!query && searchTags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}`} className="inline-flex items-center min-h-11 px-4 border border-varkaya-dark hover:bg-varkaya-dark hover:text-white">{tag}</Link>)}
+          </div>
+        </div>
+      </section>
+      {query && (
+        <div className="max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 py-7 lg:py-11 lg:pb-24">
+          {products.length > 0 ? (
+            <><p className="text-lg mb-5">{products.length === 1 ? "1 piece" : `${products.length} pieces`}</p><ProductGrid products={products.slice((page - 1) * PER_PAGE, page * PER_PAGE)} /></>
+          ) : (
+            <div className="py-6"><h2 className="display">Nothing matches that yet</h2><p className="mt-4 text-[19px]">Try one word, like “shirt”, or a colour. You can also <Link href="/products" className="underline underline-offset-4">see everything</Link>.</p></div>
+          )}
           <Pagination page={page} pages={Math.ceil(products.length / PER_PAGE)} href={(p) => `/search?${new URLSearchParams({ q: query, page: String(p) })}`} />
         </div>
-      ) : searchTags.length > 0 && (
-        <div className="flex justify-center gap-3 mt-8 flex-wrap">
-          {searchTags.map((tag) => <Link key={tag} href={`/search?q=${encodeURIComponent(tag)}`} className="px-4 py-2 border border-varkaya-dark/20 text-sm capitalize hover:border-varkaya-dark">{tag}</Link>)}
-        </div>
       )}
-    </div>
+    </>
   );
 }

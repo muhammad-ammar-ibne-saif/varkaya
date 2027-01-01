@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --header-h: 60px;
+    --header-h: 112px;
   }
   @media (min-width: 1024px) {
     :root { --header-h: 84px; }
@@ -20,13 +20,20 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-primary text-varkaya-cream text-base font-medium hover:opacity-85 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center px-8 min-h-[56px] py-3.5 bg-varkaya-primary text-varkaya-cream text-lg font-medium hover:opacity-85 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center px-8 py-3.5 border border-varkaya-primary text-varkaya-primary text-base font-medium hover:bg-varkaya-primary hover:text-white transition-colors;
+    @apply inline-flex items-center justify-center px-8 min-h-[56px] py-3.5 border border-current text-lg font-medium hover:bg-black/5 transition-colors;
   }
   .btn-dark {
     @apply inline-flex items-center justify-center px-8 py-3.5 bg-varkaya-dark text-varkaya-cream text-base font-medium hover:opacity-85 transition-opacity;
+  }
+  /* What a button does on the left, and what it costs on the right */
+  .buy-button {
+    @apply flex items-center justify-between gap-4 w-full min-h-16 px-6 bg-varkaya-primary text-white text-lg font-medium text-left hover:opacity-90 transition-opacity disabled:bg-varkaya-dark/15 disabled:text-varkaya-text-light disabled:cursor-not-allowed;
+  }
+  .line-button {
+    @apply flex items-center justify-center w-full min-h-[52px] px-6 border border-current text-[17px] font-medium hover:bg-black/5;
   }
   .eyebrow {
     @apply text-sm text-varkaya-text-light;
@@ -35,10 +42,10 @@
     @apply text-base font-medium text-varkaya-dark border-b border-varkaya-dark/40 pb-1 hover:border-varkaya-dark;
   }
   .field {
-    @apply w-full px-4 py-3 border border-gray-200 bg-white text-sm focus:outline-none focus:border-varkaya-primary aria-[invalid=true]:border-red-400;
+    @apply w-full min-h-[54px] px-4 py-3 border border-varkaya-dark/50 bg-white text-varkaya-dark text-[17px] focus:outline-none focus:border-varkaya-dark focus:ring-1 focus:ring-varkaya-dark aria-[invalid=true]:border-red-600;
   }
   .field-label {
-    @apply block text-xs text-gray-600 mb-1;
+    @apply block font-medium mb-1.5;
   }
 }
 
@@ -105,3 +112,69 @@ body:has([data-under-header]) [data-header="top"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- Very large type, blocks of colour and window light ---- */
+.giant {
+  font-weight: 500;
+  line-height: 0.84;
+  letter-spacing: -0.065em;
+  white-space: nowrap;
+}
+.beam {
+  position: absolute;
+  top: -20%;
+  height: 150%;
+  pointer-events: none;
+  transform: skewX(-20deg);
+  filter: blur(8px);
+  background: linear-gradient(90deg, transparent, #ffe6c8 12%, #ffe6c8 46%, transparent 47%, transparent 52%, #ffe6c8 53%, #ffe6c8 88%, transparent);
+}
+
+/* The logo and the links turn white over a dark opening. */
+body:has([data-under-header="dark"]) [data-header="top"] {
+  color: #fff;
+  background: linear-gradient(180deg, rgb(20 10 10 / 0.62), rgb(20 10 10 / 0.3) 60%, rgb(20 10 10 / 0));
+}
+body:has([data-under-header="dark"]) [data-header="top"] [data-logo] {
+  filter: brightness(0) invert(1);
+}
+.search-field:focus-within {
+  background: #fff;
+  color: rgb(var(--vk-dark));
+}
+
+/* A product on a colour. It is worn when someone looks closer. */
+.worn { opacity: 0; transition: opacity 0.45s; }
+.hanging { transition: opacity 0.45s; }
+@media (hover: hover) {
+  .group:hover .worn { opacity: 1; }
+  .group:hover .hanging { opacity: 0; }
+}
+.group:focus-within .worn { opacity: 1; }
+.group:focus-within .hanging { opacity: 0; }
+
+/* The mirror of the fitting room */
+.mirror { box-shadow: 0 0 0 8px #2c1f1e, 0 50px 90px rgb(0 0 0 / 0.5); }
+.mirror, .mirror-wall { background: #e4e5e2 url(/images/rail/wall-phone.webp) center / cover; }
+
+/* From day to dusk while the section passes */
+.sunset { --t: 0.35; --gold: 0.77; --dusk: 0; background: linear-gradient(180deg, #6c8fa8, #d9d3c4); }
+.sunset .gold, .sunset .dusk { position: absolute; inset: 0; }
+.sunset .gold { opacity: var(--gold); background: linear-gradient(180deg, #a35c3c 0%, #e8ac74 58%, #f6ddb6 100%); }
+.sunset .dusk { opacity: var(--dusk); background: linear-gradient(180deg, #2a1218 0%, #6b1f24 48%, #c9643f 86%, #e9a566 100%); }
+.sunset .sun { position: absolute; border-radius: 50%; background: radial-gradient(circle, #fff4dc 0 38%, #ffd9a0 62%, rgb(255 200 130 / 0) 72%); transform: translateY(calc(-60% + var(--t) * 225%)); }
+.sunset .figure { filter: drop-shadow(40px 22px 26px rgb(30 12 8 / 0.35)) brightness(calc(1 - var(--dusk) * 0.28)) sepia(calc(var(--gold) * 0.22)); }
+.sunset .line { color: color-mix(in srgb, #fff clamp(0%, calc((var(--dusk) - 0.35) * 900%), 100%), #17181a); }
+
+/* Headings inside a page */
+.display {
+  font-size: clamp(2.5rem, 5.4vw, 4.75rem);
+  font-weight: 500;
+  line-height: 0.94;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+/* The light that moves down the mirror while a picture is made */
+@keyframes scan { from { transform: translateY(-60%); } to { transform: translateY(230%); } }
+.animate-scan { animation: scan 1.5s ease-in-out infinite alternate; }

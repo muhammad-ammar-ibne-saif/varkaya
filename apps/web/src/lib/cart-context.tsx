@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, Dispatch, ReactNode, SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth-context";
 import { request, RequestError } from "./client-api";
 
@@ -46,6 +46,9 @@ interface CartContextType {
   /** Updates prices and stock, which may have changed since the items were added. */
   refresh: () => Promise<void>;
   itemCount: number;
+  /** Pieces still on their way to the cart icon, which are not counted there yet. */
+  landing: number;
+  setLanding: Dispatch<SetStateAction<number>>;
   subtotal: number;
   miniCartOpen: boolean;
   setMiniCartOpen: (open: boolean) => void;
@@ -100,6 +103,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [syncedToken, setSyncedToken] = useState<string | null>(null);
   const [miniCartOpen, setMiniCartOpen] = useState(false);
   const [miniWishlistOpen, setMiniWishlistOpen] = useState(false);
+  const [landing, setLanding] = useState(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
@@ -148,7 +152,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [...prev, { ...item, quantity: 1 }].slice(-MAX_LINES);
     });
-    setMiniCartOpen(true);
   }, []);
 
   const removeItem = useCallback((key: string) => setItems((prev) => prev.filter((i) => itemKey(i) !== key)), []);
@@ -189,6 +192,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <CartContext.Provider
       value={{
         items, ready, addItem, removeItem, updateQuantity, clearCart, refresh,
+        landing, setLanding,
         itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
         subtotal: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
         miniCartOpen, setMiniCartOpen, miniWishlistOpen, setMiniWishlistOpen,

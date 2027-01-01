@@ -237,7 +237,7 @@ export function ProductForm({ saved }: { saved?: SavedProduct }) {
               {categories.error && <ErrorBox message={categories.error} retry={() => void categories.reload()} />}
               <Toggle label="Featured" hint="Appears in the Featured section" checked={form.featured} onChange={(v) => set("featured", v)} />
               <Toggle label="Trending" hint="Appears in the Trending section" checked={form.trending} onChange={(v) => set("trending", v)} />
-              <Toggle label="Virtual try-on" hint="Needs a clear first picture" checked={form.aiTryOnEnabled} onChange={(v) => set("aiTryOnEnabled", v)} />
+              <Toggle label="Customers can see it on their photo" hint="In the fitting room. Needs a clear first picture" checked={form.aiTryOnEnabled} onChange={(v) => set("aiTryOnEnabled", v)} />
             </div>
           </Card>
           <div className="flex gap-2">

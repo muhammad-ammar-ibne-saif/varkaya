@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSearch } from "./ai";
+import { parseSearch, requestedPieces, tryOnPrompt } from "./ai";
 
 describe("parseSearch", () => {
   it("separates colour, price limit and words", () => {
@@ -17,5 +17,20 @@ describe("parseSearch", () => {
 
   it("handles symbols without failing", () => {
     expect(parseSearch("%$#@").text).toBe("");
+  });
+});
+
+describe("the fitting room", () => {
+  it("accepts one piece or several, each only once", () => {
+    expect(requestedPieces({ productId: "a" })).toEqual(["a"]);
+    expect(requestedPieces({ productIds: "a, b,,a", productId: "b" })).toEqual(["a", "b"]);
+    expect(requestedPieces({ productIds: ["a"] })).toEqual([]);
+    expect(requestedPieces(undefined)).toEqual([]);
+  });
+
+  it("names every piece with the picture that shows it", () => {
+    const prompt = tryOnPrompt(["The Line Shirt", 'A "quoted"\nname']);
+    expect(prompt).toContain('picture 2 shows "The Line Shirt"');
+    expect(prompt).toContain('picture 3 shows "A  quoted  name"');
   });
 });

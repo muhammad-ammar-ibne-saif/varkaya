@@ -27,14 +27,14 @@ export function ForgotPasswordForm() {
 
   return (
     <AuthCard title="Forgot your password?" subtitle="Enter your email address and we send you a link to choose a new one">
-      {message ? <p role="status" className="bg-varkaya-green/10 p-4 text-sm">{message} The link works for one hour. Please also check your spam folder.</p> : (
-        <form onSubmit={submit} className="space-y-4">
+      {message ? <p role="status" className="bg-varkaya-green/10 p-4 ">{message} The link works for one hour. Please also check your spam folder.</p> : (
+        <form onSubmit={submit} className="space-y-[18px]">
           <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <FormError message={error} />
           <button type="submit" disabled={loading} className="btn-primary w-full">{loading ? "Sending…" : "Send link"}</button>
         </form>
       )}
-      <p className="text-sm text-center mt-6"><Link href="/login" className="text-varkaya-primary underline">Back to sign in</Link></p>
+      <p className="text-lg mt-6"><Link href="/login" className="underline underline-offset-4">Back to sign in</Link></p>
     </AuthCard>
   );
 }

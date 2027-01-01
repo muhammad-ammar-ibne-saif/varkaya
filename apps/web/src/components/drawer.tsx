@@ -43,12 +43,12 @@ export function Drawer({ open, onClose, side = "right", title, children }: {
         role="dialog"
         aria-modal="true"
         inert={!open}
-        className={`fixed top-0 ${side === "left" ? "left-0" : "right-0"} h-full w-[400px] max-w-[88vw] bg-white z-[90] transition-transform duration-300 ease-out flex flex-col ${open ? "translate-x-0 shadow-2xl" : hidden}`}
+        className={`fixed top-0 ${side === "left" ? "left-0" : "right-0"} h-full w-[440px] max-w-[92vw] bg-varkaya-cream text-varkaya-dark z-[90] transition-transform duration-300 ease-out flex flex-col ${open ? "translate-x-0 shadow-2xl" : hidden}`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h2 className="font-heading text-xl text-varkaya-dark">{title}</h2>
-          <button ref={closeButton} onClick={onClose} aria-label="Close" className="p-2 -mr-2 hover:bg-gray-100 rounded-full transition-colors">
-            <X size={20} strokeWidth={1.5} />
+        <div className="flex items-center justify-between px-6 py-4 border-b border-varkaya-dark/20">
+          <h2 className="text-[26px] font-medium tracking-[-0.03em]">{title}</h2>
+          <button ref={closeButton} onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2.5 flex items-center justify-center hover:bg-black/5">
+            <X size={24} strokeWidth={1.5} />
           </button>
         </div>
         {children}

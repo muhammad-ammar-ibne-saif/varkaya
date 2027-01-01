@@ -35,24 +35,24 @@ export function ContactForm() {
 
   if (status === "sent") {
     return (
-      <div role="status" className="bg-varkaya-green/10 p-6 self-start">
-        <h2 className="font-heading text-2xl mb-2">Thank you</h2>
-        <p className="text-sm mb-4">We received your message and will answer by email.</p>
-        <button onClick={() => setStatus("idle")} className="text-sm text-varkaya-primary underline">Send another message</button>
+      <div role="status" className="bg-block-sky p-7 self-start">
+        <h2 className="text-[28px] font-medium tracking-[-0.03em] mb-2">Thank you</h2>
+        <p className="text-lg mb-4">We received your message and will answer by email.</p>
+        <button onClick={() => setStatus("idle")} className="min-h-11 underline underline-offset-4">Send another message</button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-[18px]">
       <Field label="Name" autoComplete="name" maxLength={100} value={form.name} error={errors.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
       <Field label="Email" type="email" autoComplete="email" maxLength={254} value={form.email} error={errors.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
       <div>
         <label htmlFor="message" className="field-label">Message</label>
         <textarea id="message" rows={6} maxLength={1800} aria-invalid={!!errors.message} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="field resize-y" />
-        {errors.message && <p className="text-xs text-red-600 mt-1">{errors.message}</p>}
+        {errors.message && <p className="text-red-700 mt-1.5">{errors.message}</p>}
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-red-700">{error}</p>}
       <button type="submit" disabled={status === "sending"} className="btn-primary w-full">{status === "sending" ? "Sending…" : "Send message"}</button>
     </form>
   );

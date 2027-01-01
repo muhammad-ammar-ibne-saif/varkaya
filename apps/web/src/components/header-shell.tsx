@@ -13,5 +13,5 @@ export function HeaderShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  return <header data-header={top ? "top" : "scrolled"} className="sticky top-0 z-50 h-[var(--header-h)] border-b border-varkaya-dark/10 bg-varkaya-cream transition-colors duration-300">{children}</header>;
+  return <header data-header={top ? "top" : "scrolled"} className="sticky top-0 z-50 h-[var(--header-h)] border-b border-varkaya-dark/10 bg-varkaya-cream text-varkaya-dark transition-colors duration-300">{children}</header>;
 }

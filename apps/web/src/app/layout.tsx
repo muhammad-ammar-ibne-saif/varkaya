@@ -7,6 +7,7 @@ import { MegaMenu, MenuGroup } from "@/components/mega-menu";
 import { MobileMenu } from "@/components/mobile-menu";
 import { NavIcons } from "@/components/nav-icons";
 import { PaymentIcons } from "@/components/payment-icons";
+import { SearchBar } from "@/components/search-bar";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { fetchContent, orElse } from "@/lib/api";
 import { categoryTree, CategoryNode, getCategories, getCollections, shownCollections } from "@/lib/catalog";
@@ -55,13 +56,13 @@ const HELP: MenuGroup = { title: "Help", items: [
 ] };
 const BRAND: MenuGroup = { title: "Varkaya", items: [
   { label: "Our story", href: "/about" },
-  { label: "Custom tailoring", href: "/custom-tailoring" },
+  { label: "Made to measure", href: "/custom-tailoring" },
   { label: "Privacy policy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
 ] };
 /** Used until the admin panel has a menu of its own. */
 const DEFAULT_MENU: NavItem[] = [
-  { label: "Shirts", href: "/products?category=shirts" }, { label: "Trousers", href: "/products?category=bottoms" }, { label: "Outfits", href: "/#outfits" }, { label: "Find your fit", href: "/size-guide" }, { label: "Our story", href: "/about" },
+  { label: "Shop", href: "/products" }, { label: "Collections", href: "/collections" }, { label: "Outfits", href: "/#outfits" }, { label: "Fitting room", href: "/fitting-room" }, { label: "Our story", href: "/about" },
 ].map((i) => ({ ...i, id: i.label, parentId: null, children: [] }));
 
 // Try-on is part of every product page now. Menus saved earlier may still list its old page.
@@ -70,7 +71,7 @@ const links = (items: { label: string; href: string }[]) => items.map((i) => ({ 
 
 function footerColumns(items: NavItem[]): MenuGroup[] {
   if (items.length === 0) {
-    return [{ title: "Shop", items: [...DEFAULT_MENU.filter((i) => i.href !== "/about"), { label: "Shop all", href: "/products" }].map(({ label, href }) => ({ label, href })) }, HELP, BRAND];
+    return [{ title: "Shop", items: [{ label: "Shop all", href: "/products" }, { label: "Shirts", href: "/products?category=shirts" }, { label: "Trousers", href: "/products?category=bottoms" }, { label: "Outfits", href: "/#outfits" }, { label: "Fitting room", href: "/fitting-room" }] }, HELP, BRAND];
   }
   const single = items.filter((i) => i.children.length === 0);
   return [
@@ -100,7 +101,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const tree = categoryTree(categories);
   const [header, mobile, footer] = [savedHeader, savedMobile, savedFooter].map(withoutOldPage);
   const toMenu = (items: NavItem[]) => items.map((i) => ({ label: i.label, href: safeHref(i.href), groups: menuGroups(i, tree) }));
-  const headerItems = toMenu(header.length ? header : DEFAULT_MENU);
+  // The standard menu is short, so it opens no lists. A menu from the admin panel can have them.
+  const headerItems = header.length ? toMenu(header) : DEFAULT_MENU.map((i) => ({ label: i.label, href: i.href, groups: [] }));
   const mobileItems = mobile.length ? toMenu(mobile) : headerItems;
   const { brandName, contact, colors, fonts } = site;
   const logo = imageUrl(site.logoUrl);
@@ -156,24 +158,25 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           )}
 
           <HeaderShell>
-            <div className="relative h-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+            <div className="relative h-[60px] lg:h-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
               <div className="flex items-center">
-                <MobileMenu items={mobileItems} logo={<img src={logo} alt={brandName} className="h-7 w-auto max-w-[180px] object-contain" />} />
+                <MobileMenu items={mobileItems} />
                 <nav aria-label="Main" className="hidden lg:flex items-center gap-4 xl:gap-7 text-[15px] xl:text-base">
                   {headerItems.map((item) => <MegaMenu key={item.label + item.href} {...item} />)}
                 </nav>
               </div>
-              <Link href="/"><img src={logo} alt={brandName} className="h-7 lg:h-9 w-auto max-w-[45vw] sm:max-w-[200px] object-contain" /></Link>
+              <Link href="/"><img data-logo src={logo} alt={brandName} className="h-7 lg:h-9 w-auto max-w-[45vw] sm:max-w-[200px] object-contain" /></Link>
               <NavIcons searchTags={searches} />
             </div>
+            <div className="lg:hidden px-3 sm:px-8"><SearchBar tags={searches} /></div>
           </HeaderShell>
 
           <main id="main" className="flex-1">{children}</main>
 
           {whatsapp && <WhatsAppButton url={whatsapp} />}
 
-          <footer className="bg-varkaya-primary text-white/80">
-            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-16 lg:pt-28 pb-14 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-12">
+          <footer className="bg-varkaya-dark text-white/80">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-12 lg:pt-20 pb-10 grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-12">
               <div className="col-span-2">
                 <p className="font-heading text-3xl lg:text-4xl leading-[1.15] text-white max-w-sm text-balance mb-7">Not sure about a size or a fabric? Ask us before you order.</p>
                 <a href={whatsapp ?? "/contact"} {...(whatsapp && { target: "_blank", rel: "noopener noreferrer" })} className="inline-flex items-center px-7 py-3.5 bg-white text-varkaya-primary font-medium hover:opacity-85">{whatsapp ? "Message us on WhatsApp" : "Contact us"}</a>
@@ -201,11 +204,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
             {payments.length > 0 && (
               <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pb-10">
-                <h2 className="sr-only">We accept</h2>
+                <h2 className="font-medium text-white mb-3">Pay with</h2>
                 <PaymentIcons methods={[...payments, ...cards]} />
               </div>
             )}
-            {largeLogo && <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-6 pb-10"><img src={largeLogo} alt="" loading="lazy" width={2000} height={354} className="w-full h-auto" /></div>}
+            {largeLogo && <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pb-10"><img src={largeLogo} alt="" loading="lazy" width={2000} height={354} className="w-full h-auto" /></div>}
             <div className="border-t border-white/15">
               <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-5 flex flex-col sm:flex-row justify-between items-center gap-2 text-sm">
                 <p>&copy; {new Date().getFullYear()} {brandName}. All rights reserved.</p>

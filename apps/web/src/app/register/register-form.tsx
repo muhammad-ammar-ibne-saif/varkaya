@@ -44,7 +44,7 @@ export function RegisterForm({ next }: { next: string }) {
 
   return (
     <AuthCard title="Create an account" subtitle="Follow your orders and save the pieces you love">
-      <form onSubmit={submit} noValidate className="space-y-4">
+      <form onSubmit={submit} noValidate className="space-y-[18px]">
         <Field label="Full name" autoComplete="name" maxLength={100} {...field("name")} />
         <Field label="Email" type="email" autoComplete="email" maxLength={254} {...field("email")} />
         <Field label="Mobile number (optional)" type="tel" autoComplete="tel" maxLength={20} placeholder="0300 1234567" {...field("phone")} />
@@ -52,7 +52,7 @@ export function RegisterForm({ next }: { next: string }) {
         <FormError message={error} />
         <button type="submit" disabled={loading} className="btn-primary w-full">{loading ? "Creating account…" : "Create account"}</button>
       </form>
-      <p className="text-sm text-center mt-6 text-varkaya-text-light">Already have an account? <Link href={`/login?next=${encodeURIComponent(next)}`} className="text-varkaya-primary underline">Sign in</Link></p>
+      <p className="mt-6 text-lg">Already have an account? <Link href={`/login?next=${encodeURIComponent(next)}`} className="underline underline-offset-4">Sign in</Link></p>
     </AuthCard>
   );
 }

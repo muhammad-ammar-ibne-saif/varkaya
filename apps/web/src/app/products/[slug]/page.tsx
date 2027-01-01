@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ProductGrid } from "@/components/product-grid";
@@ -7,8 +6,9 @@ import { fetchProducts, orElse, orNull } from "@/lib/api";
 import { absoluteUrl, API_URL, formatPrice, imageUrl, jsonLd, SITE_URL } from "@/lib/format";
 import { getAiSettings, getShipping, getSite } from "@/lib/site";
 import type { ProductPage, ProductSummary } from "@/lib/types";
-import { LookPieces } from "@/components/look-card";
-import { getCategories } from "@/lib/catalog";
+import { ClothesRail } from "@/components/home/clothes-rail";
+import { standardRail } from "@/components/home/sections";
+import { BLOCKS } from "@/lib/standard-clothes";
 import { isComingSoon, type Product } from "@/lib/product";
 import { matchSlugs } from "@/lib/product-info";
 import { ProductDetails } from "./product-details";
@@ -43,20 +43,22 @@ async function getRecommendations(id: string): Promise<ProductSummary[]> {
 export default async function ProductDetailPage({ params }: Props) {
   const product = await getProduct((await params).slug);
   if (!product) notFound();
-  const [suggested, ai, shipping, { brandName, sizeCharts }, categories, matches] = await Promise.all([
-    orElse(getRecommendations(product.id), []), getAiSettings(), getShipping(), getSite(), getCategories(),
+  const [suggested, shipping, { brandName, sizeCharts }, matches] = await Promise.all([
+    orElse(getRecommendations(product.id), []), getShipping(), getSite(),
     // Chosen by hand in the admin panel, so these really go together.
     Promise.all(matchSlugs(product).slice(0, 5).map((slug) => orElse(getProduct(slug), null))),
   ]);
   const look = matches.filter((m): m is Product => !!m && m.id !== product.id);
   const recommendations = suggested.filter((r) => !look.some((l) => l.id === r.id));
   const slug = product.category?.slug ?? "";
-  const parent = categories.find((c) => c.id === product.category?.parentId)?.slug ?? product.category?.slug ?? "";
   const kind = slug === "shirts" ? "shirt" : /pants|trousers/.test(slug) ? "trousers" : null;
   // Without pieces chosen by hand, a shirt is shown with trousers and trousers with a shirt.
   const partners: ProductSummary[] = look.length ? look : kind ? (await orElse(fetchProducts<ProductPage>(`?category=${kind === "shirt" ? "bottoms" : "shirts"}&limit=2`), { products: [], total: 0, page: 1, pages: 0 })).products : [];
-  // One row of suggestions is enough.
-  const others = partners.length ? [] : recommendations;
+  // One partner, a scarf and a tie are enough to choose from.
+  const wanted = [...new Set([...partners.slice(0, look.length || 1).map((p) => p.slug), "scarf", "tie"])].filter((s) => s !== product.slug);
+  const extras = (await Promise.all(wanted.slice(0, 5).map((s) => orElse(getProduct(s), null)))).filter((p): p is Product => !!p);
+  const rail = await standardRail(product.slug);
+  const others = recommendations;
   const chart = sizeCharts.find((c) => Array.isArray(c?.rows) && c.rows.every(Array.isArray) && !/^men/i.test(c.name))?.rows ?? [];
 
   const url = `${SITE_URL}/products/${product.slug}`;
@@ -90,32 +92,10 @@ export default async function ProductDetailPage({ params }: Props) {
   return (
     <div className="flex flex-col">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schema)} />
-      <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-2 text-sm text-varkaya-text-light px-4 sm:px-8 lg:px-12 pb-3 pt-1">
-        {crumbs.map((c) => <span key={c.href} className="flex gap-2"><Link href={c.href} className="hover:text-varkaya-primary">{c.name}</Link>/</span>)}
-        <span className="text-varkaya-text">{product.name}</span>
-      </nav>
-
-      <ProductDetails key={product.id} product={product} tryOn={ai.tryOnEnabled && product.aiTryOnEnabled && product.images.length > 0} freeAbove={shipping.freeAbove} estimatedDays={shipping.estimatedDays} chart={chart} lowerBody={parent === "bottoms"} kind={kind} />
-
-      {partners.length > 0 && (
-        <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-14 lg:pb-32">
-          <h2 className="font-heading text-4xl sm:text-6xl leading-[1.04] mb-7 lg:mb-12">Wear it with</h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-8">
-            {partners.slice(0, 2).map((p) => (
-              <Link key={p.id} href={`/products/${p.slug}`} className="group">
-                <div className="aspect-[4/5] overflow-hidden bg-varkaya-gold/15">{p.images[0] && <img src={imageUrl(p.images[0].url, 1000)} alt="" loading="lazy" className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-700" />}</div>
-                <p className="mt-3.5 sm:text-lg flex flex-col sm:flex-row justify-between gap-x-4 text-varkaya-dark"><span className="group-hover:underline underline-offset-4">{p.name}</span><span className="font-medium whitespace-nowrap">{formatPrice(p.price)}</span></p>
-                <p className="text-varkaya-text-light">{formatPrice(Number(p.price) + Number(product.price))} together</p>
-              </Link>
-            ))}
-          </div>
-          {look.length > 0 && <div className="mt-10 max-w-2xl"><LookPieces pieces={look} /></div>}
-        </section>
-      )}
-
-      {others.length > 0 && (
-        <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pb-20 lg:pb-32">
-          <h2 className="font-heading text-4xl sm:text-6xl leading-[1.04] mb-7 lg:mb-12">You may also like</h2>
+      <ProductDetails key={product.id} product={product} extras={extras} freeAbove={shipping.freeAbove} estimatedDays={shipping.estimatedDays} chart={chart} kind={kind} />
+      {rail.length > 2 ? <ClothesRail title="Goes with it" items={rail} background={BLOCKS.clay} /> : others.length > 0 && (
+        <section className="w-full max-w-[1680px] mx-auto px-5 sm:px-8 lg:px-12 pb-16 lg:pb-28">
+          <h2 className="display mb-7 lg:mb-12">You may also like</h2>
           <ProductGrid products={others} />
         </section>
       )}

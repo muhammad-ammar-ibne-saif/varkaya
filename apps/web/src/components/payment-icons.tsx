@@ -69,7 +69,7 @@ export function PaymentIcons({ methods }: { methods: { method: string; label: st
         return (
           <li key={method}>
             {icon ? (
-              <svg viewBox="0 0 60 38" role="img" aria-label={icon.name} className="block h-[38px] w-[60px] rounded bg-white"><title>{icon.name}</title>{icon.art}</svg>
+              <svg viewBox="0 0 60 38" role="img" aria-label={icon.name} className="block h-[46px] w-[72px] rounded bg-white"><title>{icon.name}</title>{icon.art}</svg>
             ) : (
               <span className="flex h-[38px] items-center rounded bg-white/10 px-2.5 text-xs">{label}</span>
             )}

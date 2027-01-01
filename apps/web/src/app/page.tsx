@@ -4,6 +4,7 @@ import { ReactNode } from "react";
 import { ColourStudio } from "@/components/colour-studio";
 import { Garment, GarmentArt } from "@/components/garment-art";
 import { HeroCarousel, Slide } from "@/components/hero-carousel";
+import { findProduct, HOME_SECTIONS } from "@/components/home/sections";
 import { LookPieces } from "@/components/look-card";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { OutfitRail, RailPiece } from "@/components/outfit-rail";
@@ -21,8 +22,6 @@ import { getAiSettings, getShipping, getSite } from "@/lib/site";
 import type { Collection, ProductPage, ProductSummary } from "@/lib/types";
 
 const wrap = "max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-16 sm:py-28";
-
-const findProduct = (slug: string) => (slug ? orElse(orNull(fetchProducts<Product>(`/${encodeURIComponent(slug)}`)), null) : null);
 
 function Heading({ title, subtitle, eyebrow, href, linkText = "View all", align = "center" }: { title: string; subtitle?: string; eyebrow?: string; href?: string; linkText?: string; align?: "left" | "center" }) {
   return (
@@ -67,6 +66,8 @@ const EDITS: { card: Partial<CardItem> & { title: string }; art: Garment[] }[] =
 ];
 /** Every section is chosen, ordered and worded in the admin panel under Homepage. */
 const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<ReactNode>> = {
+  ...HOME_SECTIONS,
+
   async hero_carousel({ config }) {
     const slides = await orElse(fetchContent<Slide[]>("/carousel"), []);
     if (slides.length === 0) return null;
@@ -328,7 +329,7 @@ const SECTIONS: Record<string, (props: { config: SectionConfig }) => Promise<Rea
     const features = [
       { title: "Smart search", text: "Search the way you speak, such as “black trousers under 7000”.", icon: Search },
       ...(styleMatchEnabled ? [{ title: "Style match", text: "See the pieces that go with the one you are looking at.", icon: Wand2 }] : []),
-      ...(tryOnEnabled ? [{ title: "Preview on me", text: "Get an idea of how a piece could look on your own photo.", icon: Shirt }] : []),
+      ...(tryOnEnabled ? [{ title: "Fitting room", text: "Get an idea of how a piece could look on your own photo.", icon: Shirt }] : []),
     ];
     return (
       <section className={wrap}>
@@ -432,7 +433,7 @@ async function productSection(config: SectionConfig, title: string, filter: stri
 }
 
 /** The homepage of a shop that has not saved one yet. */
-const DEFAULT_SECTIONS: Section[] = ["outfit_rail", "shop_the_look", "colour_studio", "made_to_order", "gallery", "newsletter"].map((type, order) => ({ id: type, type, order, config: {} }));
+const DEFAULT_SECTIONS: Section[] = ["hero_outfits", "collection_fan", "outfit_builder", "fitting_room", "the_cut", "clothes_rail", "golden_hour", "gallery", "outfit_plan"].map((type, order) => ({ id: type, type, order, config: {} }));
 
 export default async function HomePage() {
   const [saved, { brandName, tagline, logoUrl }] = await Promise.all([orElse(fetchContent<Section[]>("/sections/homepage"), []), getSite()]);
@@ -444,7 +445,7 @@ export default async function HomePage() {
 
   return (
     <>
-      {!shown.some((b) => b.type === "hero_carousel" || b.type === "outfit_rail") && <h1 className="sr-only">{brandName}{tagline && ` — ${tagline}`}</h1>}
+      {!shown.some((b) => ["hero_carousel", "outfit_rail", "hero_outfits"].includes(b.type)) && <h1 className="sr-only">{brandName}{tagline && ` — ${tagline}`}</h1>}
       {shown.map((b) => <div key={b.id}>{b.block}</div>)}
       {shown.length === 0 && (
         <div className="text-center px-4 py-24">

@@ -24,7 +24,7 @@ export interface FieldDef {
   parts?: ("image" | "link" | "products")[];
 }
 
-const LINKS = ["/products", "/products?sort=newest", "/products?sort=popular", "/products?sale=true", "/products?tryon=true", "/collections", "/custom-tailoring", "/size-guide", "/about", "/contact", "/faqs", "/shipping", "/refund", "/custom-order-policy", "/track-order"];
+const LINKS = ["/products", "/products?sort=newest", "/products?sort=popular", "/products?sale=true", "/fitting-room", "/collections", "/custom-tailoring", "/size-guide", "/about", "/contact", "/faqs", "/shipping", "/refund", "/custom-order-policy", "/track-order"];
 export const isLink = (value: string) => /^(\/(?!\/)|#|https?:\/\/|mailto:|tel:)/i.test(value);
 
 /** Draws a form from a list of fields, so every editor looks and behaves the same. */

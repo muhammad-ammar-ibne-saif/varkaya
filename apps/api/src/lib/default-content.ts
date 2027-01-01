@@ -108,7 +108,7 @@ When you use Varkaya, we collect the information you give us: your name, email a
 
 ## AI Try-On Photos
 
-When you use “Preview on me”, your photo is sent securely to Replicate, the company that runs the AI model for us, which creates the picture. Varkaya does not save your photo. Replicate keeps submitted photos and results for a limited time under its own privacy policy. Please only upload photos of yourself, or of someone who has agreed.
+When you use your photo in the fitting room, it is sent securely to Replicate, the company that runs an AI model made by Google for us, which creates the picture. Varkaya does not save your photo. Replicate keeps submitted photos and results for a limited time under its own privacy policy. Please only upload photos of yourself, or of someone who has agreed.
 
 ## Who We Share Information With
 
